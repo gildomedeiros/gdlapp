@@ -299,6 +299,7 @@ public final class MainActivity extends Activity {
         addSetting(settingsPanel,values,FmService.LIVE_GPS_JUMP_KMH);
         addSetting(settingsPanel,values,FmService.WAVE_RIDE_THRESHOLD_KMH);
         addSetting(settingsPanel,values,FmService.LIVE_GPS_STATIONARY_MS);
+        addSetting(settingsPanel,values,FmService.LIVE_GPS_DEPARTURE_RADIUS);
         addSetting(settingsPanel,values,FmService.LIVE_PAN_LEAD);
         addSetting(settingsPanel,values,FmService.SIMULATOR_SHOT_WIDTH);
 
@@ -1201,7 +1202,7 @@ public final class MainActivity extends Activity {
         if(index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
             ||index==FmService.LIVE_PAN_LEAD||index==FmService.SIMULATOR_SHOT_WIDTH||index==FmService.LIVE_MIN_RANGE
             ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN
-            ||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
+            ||index==FmService.LIVE_GPS_DEPARTURE_RADIUS||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         if(index==FmService.LIVE_GPS_HOLD||index==FmService.LIVE_GPS_STATIONARY_MS||index==FmService.MANUAL_RECORDING_RESOLUTION)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);

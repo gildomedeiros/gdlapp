@@ -21,7 +21,8 @@ public final class FmService extends Service {
     static final int HS_GAP_WARNING=22, TILT_DISABLE=23, LIVE_TILT_SPEED=24, LIVE_GPS_HOLD=25,
         LIVE_GPS_STATIONARY_MS=26, LIVE_PAN_LEAD=27, SIMULATOR_SHOT_WIDTH=28, LIVE_MIN_RANGE=37, MANUAL_CAMERA=38,
         LIVE_PAN_SPEED_MULTIPLIER=39, CANON_POLL_SECONDS=40, VIDEO_INPUT=41, LIVE_GPS_JUMP_KMH=42,
-        WAVE_RIDE_THRESHOLD_KMH=43, CANON_RIDE_OFF_MIN=44, CANON_FHD_MIN=45, CANON_HEAT_MIN=46, MANUAL_RECORDING_RESOLUTION=47, PR_DISTANCE=48, PR_DELAY=49;
+        WAVE_RIDE_THRESHOLD_KMH=43, CANON_RIDE_OFF_MIN=44, CANON_FHD_MIN=45, CANON_HEAT_MIN=46, MANUAL_RECORDING_RESOLUTION=47, PR_DISTANCE=48, PR_DELAY=49,
+        LIVE_GPS_DEPARTURE_RADIUS=50;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
@@ -33,15 +34,17 @@ public final class FmService extends Service {
         "Canon zoom bands (JSON)","Canon zoom mapping (JSON)","Canon zoom scales","Canon zoom scale interval (s)","Minimum surfer-to-mount distance (m)","Manual camera",
         "Live pan speed multiplier","Canon SX polling interval (s)","Video input","Live GPS jump cutoff (km/h)",
         "Wave ride speed threshold (km/h)","Canon ride OFF delay (minutes)","Canon Full HD interval (minutes)",
-        "Canon heat cooldown (minutes)","Manual recording resolution","PR distance (m)","PR delay (s)"};
+        "Canon heat cooldown (minutes)","Manual recording resolution","PR distance (m)","PR delay (s)",
+        "Live GPS Rule 3 departure radius (m)"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
         Integer.toString(LiveGpsFilter.DEFAULT_HOLD_FIXES),
         Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_CONFIRMATION_MS),
         Integer.toString(LiveGpsFilter.DEFAULT_PAN_LEAD_M),Integer.toString(LiveFraming.DEFAULT_SHOT_WIDTH_M),
-        "20","bands","40","1.648",CameraSettings.DEFAULT_BANDS,ZoomMapping.DEFAULT,"[1.0]","10","5","false","1.1","2","hdmi input",
-        Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","5","30"};
+        "20","bands","40","1.648",CameraSettings.DEFAULT_BANDS,ZoomMapping.DEFAULT,"[1.0]","10","5","false","1.1","2",VideoInput.CANON.label,
+        Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","5","30",
+        Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M)};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -1382,7 +1385,7 @@ public final class FmService extends Service {
             mapPan=new MapPan(null,"Awaiting encoder");
         if(settings!=null) {
             for(int key:new int[]{MountCoordinates.LATITUDE,MountCoordinates.LONGITUDE,3,
-                LIVE_GPS_HOLD,LIVE_GPS_STATIONARY_MS,LIVE_PAN_LEAD,LIVE_GPS_JUMP_KMH}) {
+                LIVE_GPS_HOLD,LIVE_GPS_STATIONARY_MS,LIVE_PAN_LEAD,LIVE_GPS_JUMP_KMH,LIVE_GPS_DEPARTURE_RADIUS}) {
                 if(!settings[key].equals(values[key])) { idleSimulatorFilter=null; break; }
             }
         }
@@ -1695,7 +1698,7 @@ public final class FmService extends Service {
     private VideoInput videoInput() {
         VideoInput active=activeVideoInput;
         CameraSettings current=cameraSettings;
-        return active!=null?active:current==null?VideoInput.HDMI:current.videoInput;
+        return active!=null?active:current==null?VideoInput.CANON:current.videoInput;
     }
 
     boolean manualCamera() { return videoInput()==VideoInput.PHONE || (cameraSettings!=null && cameraSettings.manual); }
@@ -1742,7 +1745,8 @@ public final class FmService extends Service {
             if(!Geo.valid(mount.lat(),mount.lon())) return;
             if(idleSimulatorFilter==null)
                 idleSimulatorFilter=new LiveGpsFilter(mount,liveGpsHold(settings),number(3),
-                    stationaryConfirmationMs(settings),livePanLead(settings),liveJumpCutoff(settings),(event,fields)->{});
+                    stationaryConfirmationMs(settings),livePanLead(settings),liveJumpCutoff(settings),
+                    stationaryDepartureRadius(settings),(event,fields)->{});
         } catch(IllegalArgumentException unavailable) {
             return;
         }
@@ -1890,6 +1894,7 @@ public final class FmService extends Service {
         liveJumpCutoff(values);
         waveRideThreshold(values);
         stationaryConfirmationMs(values);
+        stationaryDepartureRadius(values);
         livePanLead(values);
         simulatorShotWidth(values);
         if(number(values,LIVE_MIN_RANGE)<0) throw new IllegalArgumentException(KEYS[LIVE_MIN_RANGE]+" must be non-negative");
@@ -1937,6 +1942,12 @@ public final class FmService extends Service {
         if(count<0||count>Integer.MAX_VALUE||count!=Math.rint(count))
             throw new IllegalArgumentException(KEYS[LIVE_GPS_HOLD]+" must be a non-negative whole number");
         return (int)count;
+    }
+
+    static double stationaryDepartureRadius(String[] values) {
+        double radius=number(values,LIVE_GPS_DEPARTURE_RADIUS);
+        if(radius<0) throw new IllegalArgumentException(KEYS[LIVE_GPS_DEPARTURE_RADIUS]+" must be non-negative");
+        return radius;
     }
 
     private static int stationaryConfirmationMs(String[] values) {
@@ -2139,6 +2150,7 @@ public final class FmService extends Service {
             int holdCount=liveGpsHold(values);
             double cutoff=liveJumpCutoff(values);
             int confirmationMs=stationaryConfirmationMs(values);
+            double departureRadius=stationaryDepartureRadius(values);
             double minimumRange=number(values,LIVE_MIN_RANGE);
             double panSpeedMultiplier=livePanSpeedMultiplier(values);
             double lead=livePanLead(values), shotWidth=simulatorShotWidth(values);
@@ -2147,11 +2159,12 @@ public final class FmService extends Service {
             log.event("live_tracking_ready","initialPanSpeed",GoTo.MAX_HS_SIDEREAL,"restartSpeedSource","surfer-to-mount distance",
                 "panSpeedMultiplier",panSpeedMultiplier,"tiltDisabled",disableTilt,"tiltSpeed",tiltSpeed,
                 "tiltPeriod",tiltPeriod,"maxGpsAgeMs",maximumGpsAge,"gpsSmallStepHold",holdCount,
-                "gpsStationaryConfirmationMs",confirmationMs,"gpsJumpCutoffKmh",cutoff,"panLeadM",lead,"simulatorShotWidthM",shotWidth,"minimumSurferRangeM",minimumRange);
+                "gpsStationaryConfirmationMs",confirmationMs,"stationaryDepartureRadiusM",departureRadius,
+                "gpsJumpCutoffKmh",cutoff,"panLeadM",lead,"simulatorShotWidthM",shotWidth,"minimumSurferRangeM",minimumRange);
             LiveTracking controller=new LiveTracking(mount,panCpr,panTiming,tiltPeriod,disableTilt,panSpeedMultiplier,this::liveActive,this::updateResult);
             readyToTrack=true;
             idleSimulatorFilter=null;
-            LiveGpsFilter filter=new LiveGpsFilter(pointing.pivot(),holdCount,maximumGpsAge,confirmationMs,lead,cutoff,
+            LiveGpsFilter filter=new LiveGpsFilter(pointing.pivot(),holdCount,maximumGpsAge,confirmationMs,lead,cutoff,departureRadius,
                 (event,fields)->{if(workerGpsPad==null || event.equals("live_gps_jump_rejected")) log.event(event,fields);});
             LiveRangeGate rangeGate=new LiveRangeGate(pointing.pivot(),minimumRange);
             LiveSpeedReport speedReport=new LiveSpeedReport(pointing.pivot(),panCpr,pointing.panSign(),
@@ -3229,6 +3242,7 @@ public final class FmService extends Service {
             case 1,2,5 -> port(values,index);
             case 3,10,11,20 -> number(values,index);
             case PR_DISTANCE,PR_DELAY -> recoverySetting(values,index);
+            case LIVE_GPS_DEPARTURE_RADIUS -> stationaryDepartureRadius(values);
             case LIVE_GPS_JUMP_KMH -> liveJumpCutoff(values);
             case WAVE_RIDE_THRESHOLD_KMH -> waveRideThreshold(values);
             case 16,17 -> {

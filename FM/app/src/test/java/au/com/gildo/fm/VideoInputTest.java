@@ -22,13 +22,13 @@ public class VideoInputTest {
         }
     }
 
-    @Test public void upgradeAddsHdmiAndAllThreeChoicesRoundTrip() throws Exception {
+    @Test public void upgradeDefaultsToCanonAndAllThreeChoicesRoundTrip() throws Exception {
         String[] defaults=FmService.DEFAULTS.clone();
         JSONObject old=SettingsFile.settingsDocument(defaults).getJSONObject("settings");
         old.remove("Video input");
         String[] upgraded=SettingsFile.decode(old,defaults);
         assertTrue(SettingsFile.upgradeSettingsFields(old,upgraded));
-        assertEquals("hdmi input",old.getString("Video input"));
+        assertEquals("canon",old.getString("Video input"));
         for(VideoInput input:VideoInput.values()) {
             old.put("Video input",input.label);
             String[] loaded=SettingsFile.decode(old,defaults);

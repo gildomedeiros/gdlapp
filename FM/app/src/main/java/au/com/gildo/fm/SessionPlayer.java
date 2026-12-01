@@ -31,9 +31,10 @@ final class SessionPlayer {
         long start=clock.getAsLong(),origin=run.origin(),press=start+(run.press-origin),end=start+run.duration();
         BooleanSupplier canMove=()->active.getAsBoolean() && clock.getAsLong()<end;
         var lt=new LiveTracking(gt,cpr,drive.panTiming(),drive.tiltPeriod(),tilt,Double.parseDouble(settings[LIVE_PAN_SPEED_MULTIPLIER]),canMove,s->{});
+        double departureRadius=stationaryDepartureRadius(settings);
         var gp=new LiveGpsFilter(pivot,(int)Double.parseDouble(settings[LIVE_GPS_HOLD]),age,
             (int)Double.parseDouble(settings[LIVE_GPS_STATIONARY_MS]),Double.parseDouble(settings[LIVE_PAN_LEAD]),
-            Double.parseDouble(settings[LIVE_GPS_JUMP_KMH]),log);
+            Double.parseDouble(settings[LIVE_GPS_JUMP_KMH]),departureRadius,log);
         var gate=new LiveRangeGate(pivot,minimum);
         var speeds=new LiveSpeedReport(pivot,cpr,ref.panSign(),age,lt.panFeedback,Double.parseDouble(settings[WAVE_RIDE_THRESHOLD_KMH]));
         var cameraSettings=new CameraSettings(settings);
@@ -45,6 +46,7 @@ final class SessionPlayer {
         log.event("replay_configuration","waveRideThresholdKmh",Double.parseDouble(settings[WAVE_RIDE_THRESHOLD_KMH]),
             "jumpCutoffKmh",Double.parseDouble(settings[LIVE_GPS_JUMP_KMH]),"panLeadM",Double.parseDouble(settings[LIVE_PAN_LEAD]),
             "gpsMaxAgeMs",age,"holdCount",settings[LIVE_GPS_HOLD],"stationaryMs",settings[LIVE_GPS_STATIONARY_MS],
+            "stationaryDepartureRadiusM",departureRadius,
             "minimumRangeM",minimum,"panMultiplier",settings[LIVE_PAN_SPEED_MULTIPLIER],"videoInput",cameraSettings.videoInput.label,
             "initialHeadingDeg",GoTo.panHeading(initialEncoder.count(),ref,cpr),"initialPanEncoder",initialEncoder.count(),
             "referencePanEncoder",ref.pan(),"referenceTiltEncoder",ref.tilt(),"panCpr",cpr,"tiltCpr",drive.tiltCpr(),

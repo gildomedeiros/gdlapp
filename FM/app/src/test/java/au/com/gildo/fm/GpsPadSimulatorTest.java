@@ -212,7 +212,10 @@ public class GpsPadSimulatorTest {
         // The first riding fix is still within 1 m of the saved sitting position.
         assertNull(filter.latest());
         assertEquals(3, filter.currentRule().rule());
-        var departure = feed(simulator, tracker, source, filter, mount, 5000);
+        feed(simulator, tracker, source, filter, mount, 5000);
+        assertNull(filter.latest());
+        assertEquals(3, filter.currentRule().rule());
+        var departure = feed(simulator, tracker, source, filter, mount, 5500);
         assertEquals(departure.sequence, filter.latest().fix().packet().sequence);
         assertEquals(LiveGpsSource.Direction.CLOCKWISE, filter.latest().direction());
         assertTrue(filter.latest().rules().contains("GPS_DATA_FILTER_RULE_3"));

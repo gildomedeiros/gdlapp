@@ -15,7 +15,7 @@ final class LiveGpsFilter {
     static final int DEFAULT_STATIONARY_CONFIRMATION_MS = 2_000;
     private static final int REQUIRED_DIRECTION_FIXES = 3;
     private static final double STATIONARY_RADIUS_M = 1.5;
-    private static final double STATIONARY_DEPARTURE_M = 1;
+    static final int DEFAULT_STATIONARY_DEPARTURE_M = 3;
     private static final double SMALL_STEP_M = 1, BEARING_ROUNDING_DEG = 1e-7;
 
     enum State { MOVING, STATIONARY }
@@ -36,6 +36,7 @@ final class LiveGpsFilter {
     private final int maxHeld;
     private final double maxAgeMs;
     private final int stationaryConfirmationMs;
+    private final double stationaryDepartureRadiusM;
     private final double panLeadM;
     private final GoTo.Trace log;
     private LiveGpsSource.Fix previous;
@@ -55,11 +56,13 @@ final class LiveGpsFilter {
 
     LiveGpsFilter(GoTo.Point mount, int maxHeld, double maxAgeMs, int stationaryConfirmationMs,
                   double panLeadM, GoTo.Trace log) {
-        this(mount, maxHeld, maxAgeMs, stationaryConfirmationMs, panLeadM, DEFAULT_JUMP_CUTOFF_KMH, log);
+        this(mount, maxHeld, maxAgeMs, stationaryConfirmationMs, panLeadM, DEFAULT_JUMP_CUTOFF_KMH,
+            DEFAULT_STATIONARY_DEPARTURE_M, log);
     }
 
     LiveGpsFilter(GoTo.Point mount, int maxHeld, double maxAgeMs, int stationaryConfirmationMs,
-                  double panLeadM, double jumpCutoffKmh, GoTo.Trace log) {
+                  double panLeadM, double jumpCutoffKmh, double stationaryDepartureRadiusM, GoTo.Trace log) {
+        this.stationaryDepartureRadiusM = stationaryDepartureRadiusM;
         this.jumpCutoffKmh = jumpCutoffKmh;
         this.mount = mount;
         this.maxHeld = maxHeld;
@@ -205,16 +208,16 @@ final class LiveGpsFilter {
 
         if (stationaryBearing != null && candidate != null) {
             double departureM = Geo.distance(stationaryPosition.lat(), stationaryPosition.lon(), point.lat(), point.lon());
-            if (departureM <= STATIONARY_DEPARTURE_M) {
-                decision(3, packet, "hold", "Fix within 1 m of the Stationary reference",
-                    "distanceFromStationaryM", departureM, "thresholdM", STATIONARY_DEPARTURE_M);
+            if (departureM <= stationaryDepartureRadiusM) {
+                decision(3, packet, "hold", "Fix within the Stationary departure radius",
+                    "distanceFromStationaryM", departureM, "thresholdM", stationaryDepartureRadiusM);
                 refresh(packet, State.STATIONARY, input.receivedAt(), 3, 7);
-                showRule(3, packet, "Holding a fix within 1 m of the Stationary reference");
+                showRule(3, packet, "Holding a fix within " + LiveGpsSource.formatMetres(stationaryDepartureRadiusM) + " m of the Stationary reference");
                 return;
             }
-            decision(3, packet, "confirm", "First eligible bearing change beyond 1 m from Stationary",
+            decision(3, packet, "confirm", "First eligible bearing change outside the Stationary departure radius",
                 "referenceBearingDeg", stationaryBearing, "direction", candidate.name(),
-                "distanceFromStationaryM", departureM, "thresholdM", STATIONARY_DEPARTURE_M);
+                "distanceFromStationaryM", departureM, "thresholdM", stationaryDepartureRadiusM);
             stationaryBearing = null;
             stationaryPosition = null;
             publish(input, candidate, now, 4, 0, 3, 6);

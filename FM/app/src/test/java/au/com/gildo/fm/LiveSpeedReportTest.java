@@ -99,7 +99,7 @@ public class LiveSpeedReportTest {
     }
 
     @Test public void rejectedRepeatsNeverRefreshOrSeedTheNextCheck() {
-        var filter=new LiveGpsFilter(mount,8,2000,2000,13,50,log);
+        var filter=new LiveGpsFilter(mount,8,2000,2000,13,50,LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M,log);
         var initial=fix(1,1000,0xffffff00L,100,0);
         assertTrue(filter.accept(initial,1000));
         for(int i=2;i<=4;i++) assertTrue(filter.accept(fix(i,i*500+500,(0xffffff00L+(i-1)*500)&0xffffffffL,100,i-1),i*500+500));

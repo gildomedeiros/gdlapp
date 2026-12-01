@@ -18,7 +18,12 @@ public class LiveGpsFilterTest {
     }
 
     private LiveGpsFilter newFilter(int confirmationMs, int maxHeld, double leadM) {
-        return new LiveGpsFilter(MOUNT, maxHeld, 2000, confirmationMs, leadM, (event, fields) -> {
+        return newFilter(confirmationMs, maxHeld, leadM, LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M);
+    }
+
+    private LiveGpsFilter newFilter(int confirmationMs, int maxHeld, double leadM, double departureRadiusM) {
+        return new LiveGpsFilter(MOUNT, maxHeld, 2000, confirmationMs, leadM,
+            LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH, departureRadiusM, (event, fields) -> {
             if (event.equals("live_gps_filter_decision")) decisions.add(fields[1] + " " + fields[5]);
         });
     }
@@ -74,7 +79,8 @@ public class LiveGpsFilterTest {
         assertEquals(2, filter.latest().revision());
     }
 
-    @Test public void stationaryKeepsThePublishedTargetThenOneFixMayReverse() {
+    @Test public void oneMetreSettingAllowsAReversalInsideTheStationaryEntryRadius() {
+        filter = newFilter(2000, 4, 0, 1);
         startClockwise();
         LiveGpsFilter.Snapshot atMove = filter.latest();
         for (int seq = 5; seq <= 8; seq++) {
@@ -112,14 +118,37 @@ public class LiveGpsFilterTest {
         assertEquals(original.direction(), filter.latest().direction());
         assertSame(original.panTarget(), filter.latest().panTarget());
         assertEquals(6500, filter.latest().freshAt());
-        assertRule(3, 13, "Holding a fix within 1 m");
+        assertRule(3, 13, "Holding a fix within 3 m");
         assertTrue(decisions.contains("GPS_DATA_FILTER_RULE_3 hold"));
 
-        input(14, anchor + Math.toDegrees(1.1 / 100), 100);
+        input(14, anchor + Math.toDegrees(2.99 / 100), 100);
+        assertRule(3, 14, "Holding a fix within 3 m");
+        assertEquals(original.revision(), filter.latest().revision());
+
+        input(15, anchor - Math.toDegrees(3.01 / 100), 100);
         assertEquals(LiveGpsFilter.State.MOVING, filter.latest().state());
         assertEquals(original.revision() + 1, filter.latest().revision());
-        assertEquals(14, filter.latest().fix().packet().sequence);
-        assertEquals(CLOCKWISE, filter.latest().direction());
+        assertEquals(15, filter.latest().fix().packet().sequence);
+        assertEquals(COUNTERCLOCKWISE, filter.latest().direction());
+    }
+
+    @Test public void departureRadiusUpgradesAndRoundTripsThroughSettings() throws Exception {
+        int key = FmService.LIVE_GPS_DEPARTURE_RADIUS;
+        String[] defaults = FmService.DEFAULTS.clone();
+        var fields = SettingsFile.settingsDocument(defaults).getJSONObject("settings");
+        fields.remove(FmService.KEYS[key]);
+        fields.put("Video input", "hdmi input");
+        String[] loaded = SettingsFile.decode(fields, defaults);
+        assertTrue(SettingsFile.upgradeSettingsFields(fields, loaded));
+        assertEquals(3, fields.getDouble(FmService.KEYS[key]), 0);
+        assertEquals("hdmi input", fields.getString("Video input"));
+
+        fields.put(FmService.KEYS[key], 2.5);
+        loaded = SettingsFile.decode(fields, defaults);
+        assertEquals(2.5, FmService.stationaryDepartureRadius(loaded), 0);
+        assertEquals(2.5, SettingsFile.settingsDocument(loaded).getJSONObject("settings").getDouble(FmService.KEYS[key]), 0);
+        fields.put(FmService.KEYS[key], -1);
+        assertThrows(IllegalArgumentException.class, () -> SettingsFile.decode(fields, defaults));
     }
 
     @Test public void firstStationaryDeparturePublishesPositionAndDirectionTogether() {
