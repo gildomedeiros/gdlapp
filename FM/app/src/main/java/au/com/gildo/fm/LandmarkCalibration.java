@@ -57,15 +57,46 @@ record LandmarkCalibration(double bearing, double elevation) {
     static final class Session {
         private String[] captured;
         private String reason="New FM session";
+        private TargetElevationCheck.Reading elevationCheck;
+
+        synchronized void beginSightCheck() { elevationCheck=null; }
+
+        synchronized void checkTargetValue(String[] values) {
+            if (elevationCheck!=null && !sameHeight(values,elevationCheck.proposed())) elevationCheck=null;
+        }
+
+        private boolean sameHeight(String[] values,double height) {
+            try { return Double.parseDouble(values[TargetElevationCheck.TARGET])==height; }
+            catch (NumberFormatException e) { return false; }
+        }
+
+        synchronized String surferSetupBlock(String[] values) {
+            if(reasonFor(values)!=null) return "Calibrate here before aiming at the surfer.";
+            if(checkedElevation(values)==null) return "Adjust target elevation and confirm the framing before tracking.";
+            return "";
+        }
+
+        synchronized void verifiedElevation(String[] values,TargetElevationCheck.Reading reading) {
+            if (reasonFor(values)!=null || !sameHeight(values,reading.proposed()))
+                throw new IllegalStateException("Calibration or target elevation changed before confirmation");
+            elevationCheck=reading;
+        }
+
+        synchronized TargetElevationCheck.Reading checkedElevation(String[] values) {
+            return reasonFor(values)==null && elevationCheck!=null && sameHeight(values,elevationCheck.proposed())
+                ? elevationCheck : null;
+        }
 
         synchronized String reason() { return reason; }
 
         synchronized void captured(String[] values) {
+            elevationCheck=null;
             captured=values.clone();
             reason=null;
         }
 
         synchronized void require(String why) {
+            elevationCheck=null;
             captured=null;
             reason=why;
         }

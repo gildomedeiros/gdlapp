@@ -1,0 +1,147 @@
+package au.com.gildo.fm;
+
+import static org.junit.Assert.*;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.junit.Test;
+
+public class PositionRecoveryTest {
+    private static final int MID = 0x800000;
+    private final GoTo.Point pivot = new GoTo.Point(-28, 153, 0);
+    private long now = 1000, id;
+    private boolean active = true, tiltMoving, failNextTiltRead;
+    private final ReplayMount motors = new ReplayMount(() -> now, MID, MID);
+    private final List<String> commands = new ArrayList<>();
+    private final Map<String, List<Map<String,Object>>> events = new HashMap<>();
+    private final GoTo.Trace trace = (name, fields) -> {
+        if (!name.startsWith("pr_")) return;
+        var row = new HashMap<String,Object>();
+        for (int i = 0; i < fields.length; i += 2) row.put((String)fields[i], fields[i+1]);
+        events.computeIfAbsent(name, k -> new ArrayList<>()).add(row);
+    };
+    private final GoTo gt = new GoTo(new GoTo.Model() {
+        public long time() { return now; }
+        public String reply(String command, long t) throws IOException {
+            commands.add(command);
+            if (command.equals("f2") && failNextTiltRead) {
+                failNextTiltRead = false;
+                throw new IOException("missing tilt status");
+            }
+            if (command.equals("f2") && tiltMoving) return "011";
+            return motors.reply(command, t);
+        }
+    }, trace);
+    private final LiveTracking lt = new LiveTracking(gt, ReplayMount.CPR, ReplayMount.PAN, null,
+        true, 1, () -> active, s -> {});
+    private final GoTo.Reference reference = new GoTo.Reference(pivot, 0, 0, MID, MID, 1, 1);
+    private final PositionRecovery pr = new PositionRecovery(gt, reference, ReplayMount.CPR,
+        1500, 5, 30, () -> active);
+    private final LiveSpeedReport speed = new LiveSpeedReport(pivot, ReplayMount.CPR, 1, 1500, lt.panFeedback, 12);
+    private final LiveGpsSource source = new LiveGpsSource(now);
+
+    private void fix(double bearing, double range) {
+        var point = Geo.destination(pivot, bearing, range);
+        var packet = LoRaTelemetry.parse(String.format(Locale.ROOT,
+            "RX,GPS,%d,%d,%.12f,%.12f,8,1,-80,8,0",++id, now, point.lat(), point.lon()));
+        var fix = source.toFilterInput(packet, now, pivot, 0, true);
+        pr.observe(fix, range < 5, lt.lastPanSample());
+        speed.fix(fix);
+        speed.report(now, trace);
+    }
+
+    private void tick(double bearing, double range) throws IOException {
+        fix(bearing, range);
+        pr.tick(lt, speed);
+        now += 500;
+    }
+
+    private void reachTakeover() throws IOException {
+        // The second fix confirms wave OFF. Deadline = 1500 + 30000.
+        while (now < 31500) tick(20, 100);
+        assertFalse(pr.ownsMount());
+        assertFalse(commands.contains("J1"));
+        tick(20, 100);
+        assertTrue(pr.ownsMount());
+        assertEquals(30000L, events.get("pr_takeover").get(0).get("elapsedMs"));
+    }
+
+    @Test public void snapshotsOnceAndHandsBackOnlyWithBothAxesConfirmedStopped() throws Exception {
+        reachTakeover();
+        tick(20,100);
+        assertTrue(commands.contains("J1"));
+        long snapshot = id;
+        tiltMoving = true;
+        for (int i=0;i<20;i++) tick(70,100);
+        assertTrue(pr.ownsMount());
+        assertEquals(1, commands.stream().filter(c -> c.startsWith("S1")).count());
+        assertFalse(events.containsKey("pr_handover"));
+        tiltMoving = false;
+        failNextTiltRead = true;
+        tick(70,100);
+        assertTrue(pr.ownsMount());
+        tick(70,100);
+        assertFalse(pr.ownsMount());
+        var row = events.get("pr_handover").get(0);
+        assertEquals(snapshot,row.get("snapshotPacket"));
+        assertEquals(id,row.get("latestPacket"));
+        assertEquals(true,row.get("panStopped"));
+        assertEquals(true,row.get("tiltStopped"));
+        assertEquals(0L,commands.stream().filter("J2"::equals).count());
+        lt.track(new LiveTracking.Targets(id,1,GoTo.panTarget(70,reference,ReplayMount.CPR),null,1,100),false);
+        assertEquals(2L,commands.stream().filter("J1"::equals).count());
+        for(int i=0;i<10;i++) tick(70,100);
+        assertEquals(1,events.get("pr_takeover").size());
+    }
+
+    @Test public void proximityDuringMoveStopsPanAndRequiresNewTimerOutsideMinimum() throws Exception {
+        reachTakeover();
+        tick(20,100);
+        tiltMoving = true;
+        tick(20,2);
+        assertTrue(commands.contains("K1"));
+        assertTrue(pr.ownsMount());
+        tiltMoving = false;
+        tick(20,2);
+        assertFalse(pr.ownsMount());
+        for(int i=0;i<80;i++) tick(20,2);
+        for(int i=0;i<40;i++) tick(20,100);
+        assertEquals(1,events.get("pr_takeover").size());
+    }
+
+    @Test public void gpsExpiryRideAndAimCrossingEachRequireAnotherFullDelay() throws Exception {
+        for(int i=0;i<50;i++) tick(20,100);
+        now+=3000; // Reacquire between worker polls.
+        for(int i=0;i<40;i++) tick(20,100);
+        assertFalse(pr.ownsMount());
+        tick(70,100); // Accepted movement large enough to flag a ride.
+        tick(70,100);
+        assertEquals(-1,speed.confirmedOffSince(now-500));
+        for(int i=0;i<50;i++) tick(70,100);
+        assertFalse(pr.ownsMount());
+        tick(359,100); // 1 degree across north = 1.75 m from aim.
+        for(int i=0;i<50;i++) tick(20,100);
+        assertFalse(pr.ownsMount());
+        assertFalse(events.containsKey("pr_takeover"));
+    }
+
+    @Test public void stopPressedAfterTakeoverPreventsRecoveryStart() throws Exception {
+        reachTakeover();
+        active = false;
+        tick(20,100);
+        assertFalse(commands.contains("J1"));
+    }
+
+    @Test public void rideStartingBeforeSnapshotPreventsRecoveryStart() throws Exception {
+        reachTakeover();
+        now += 500;
+        tick(80,100);
+        tick(80,100);
+        assertFalse(commands.contains("J1"));
+        assertFalse(pr.ownsMount());
+    }
+}
+

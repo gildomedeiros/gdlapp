@@ -20,6 +20,9 @@ final class GoTo {
                      int panSign, int tiltSign) {}
     record PositionResult(String report,Long requiredStartsAcknowledgedAtMs) {}
     private record Reply(String payload,long receivedAtMs) {}
+    interface Model { String reply(String command,long time) throws IOException; long time(); }
+    private final Model model;
+    long time() { return model==null?now():model.time(); }
     final SocketFactory sockets;
     final InetSocketAddress endpoint;
     final Trace trace;
@@ -36,6 +39,13 @@ final class GoTo {
     }
 
     GoTo(SocketFactory sockets, InetSocketAddress endpoint, Trace trace, int retainedReplyPorts) {
+        this(sockets,endpoint,trace,retainedReplyPorts,null);
+    }
+
+    GoTo(Model model,Trace trace) { this(null,null,trace,0,java.util.Objects.requireNonNull(model)); }
+
+    private GoTo(SocketFactory sockets,InetSocketAddress endpoint,Trace trace,int retainedReplyPorts,Model model) {
+        this.model=model;
         this.sockets = sockets;
         this.endpoint = endpoint;
         this.trace = trace;
@@ -323,6 +333,13 @@ final class GoTo {
     }
 
     private Reply exchange(String command,LongConsumer starting,LongConsumer sent) throws IOException {
+        if(model!=null) {
+            long at=model.time();
+            if(starting!=null) starting.accept(at);
+            String reply=model.reply(command,at);
+            if(sent!=null) sent.accept(at);
+            return new Reply(reply,at);
+        }
         String wire=":"+command+"\r";
         byte[] bytes=wire.getBytes(StandardCharsets.US_ASCII);
         long id=++exchangeId;

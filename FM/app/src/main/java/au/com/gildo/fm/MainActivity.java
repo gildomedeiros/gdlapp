@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
-    private static final int CHOOSE_REPLAY_CSV=1, LINK_SETTINGS_FOLDER=5, CHOOSE_SIM_KML=6;
+    private static final int CHOOSE_REPLAY_CSV=1, LINK_SETTINGS_FOLDER=5, CHOOSE_SIM_KML=6, CHOOSE_SESSION_FOLDER=7;
     private static final String SETTINGS_OPEN="settingsExpanded", CALIBRATION_OPEN="calibrationExpanded", REPORT_OPEN="reportExpanded";
     private static final String REPLAY_NAME="replayCsvName";
     private static final String GPS_PAD_STEP="gpsPadStep";
@@ -41,7 +41,9 @@ public final class MainActivity extends Activity {
     private final EditText[] inputs=new EditText[FmService.KEYS.length];
     private final ArrayList<Button> buttons=new ArrayList<>();
     private TextView gpsStatus,gtiStatus,result,savedStatus,calibrationStatus,replayFileStatus;
-    private TextView replayTotalTime,replayMotion,replayFirstStart,landmarkGpsStatus;
+    private TextView replayTotalTime,replayMotion,replayFirstStart;
+    private record CaptureControls(Button cancel,TextView status) {}
+    private final EnumMap<GpsCoordinateCapture.Target,CaptureControls> captureControls=new EnumMap<>(GpsCoordinateCapture.Target.class);
     private EditText mountCoordinates,landmarkCoordinates;
     private LinearLayout settingsPanel,calibrationPanel,reportPanel;
     private TextView cameraStatus,settingsSaveStatus;
@@ -62,17 +64,25 @@ public final class MainActivity extends Activity {
     private AlertDialog discoveryDialog;
     private String lastHotspotName;
     private final SettingsAutosave autosave=new SettingsAutosave(this::writeSettingsEdit,this::settingsSaveResult);
-    private CheckBox calibrationConfirmed, disableTilt, manualCamera;
-    private Button cameraPreviewButton, liveStart, cancelCapture, stopFm, discoverCanon, chooseCsv, linkFolder;
+    private CheckBox disableTilt, manualCamera;
+    private Button videoInputButton;
+    private static final int VIDEO_PERMISSION=8, REPLAY_VIDEO_PERMISSION=9;
+    private boolean waitingForReplayVideoPermission;
+    private long videoPermissionPress=-1;
+    private Button elevationSetup,checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkSave,aimSurfer,goToMe;
+    private LinearLayout elevationPanel;
+    private EditText elevationRange;
+    private TextView sightComparison;
+    private Button cameraPreviewButton, liveStart, stopFm, discoverCanon, chooseCsv, linkFolder;
     private TextView landmarkRangeBanner;
     private LiveMapDialog liveMap;
     private boolean cameraPreviewPending;
     private Button startMonitoring,replayResults,hsResults,hsCancel,liveStop;
     private LinearLayout liveOffsetControls,gpsPadControls;
-    private Button gpsPadToggle;
+    private Button gpsPadToggle,sessionReplay;
     private Button saveSurferModes,loadSurferModes,loadKml,applySurferModes;
     private RadioButton oneHz,twoHz;
-    private Uri pendingSimKml,pendingReplayCsv;
+    private Uri pendingSimKml,pendingReplayCsv,pendingSessionFolder;
     private record ContinuousModeControls(CheckBox select,Button duration) {}
     private final EnumMap<SurferModes.Mode,ContinuousModeControls> continuousSurferModes=new EnumMap<>(SurferModes.Mode.class);
     private EditText gpsPadStep;
@@ -102,6 +112,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         prefs=getSharedPreferences("fm",MODE_PRIVATE);
         lastHotspotName=HotspotSettings.cached(prefs).name();
+        waitingForReplayVideoPermission=state!=null && state.getBoolean("waitingForReplayVideoPermission");
+        if(state!=null && state.getString("pendingSessionFolder")!=null) pendingSessionFolder=Uri.parse(state.getString("pendingSessionFolder"));
         if(state!=null && state.getString("pendingSimKml")!=null) pendingSimKml=Uri.parse(state.getString("pendingSimKml"));
         if(state!=null && state.getString("pendingReplayCsv")!=null) pendingReplayCsv=Uri.parse(state.getString("pendingReplayCsv"));
         ScrollView scroll=new ScrollView(this);
@@ -178,32 +190,11 @@ public final class MainActivity extends Activity {
         connectGti=button(root,"Connect GTi",()->afterSettings(()->service.connectGti()));
         connectSx=button(root,"Connect to SX",()->afterSettings(()->service.connectCanon()));
         savedStatus=text(root,"",15);
-        calibrationPanel=collapsibleSection(root,"Landmark calibration",state!=null&&state.getBoolean(CALIBRATION_OPEN));
-        landmarkCoordinates=addSetting(calibrationPanel,values,LandmarkCalibration.LANDMARK_LAT);
-        button(calibrationPanel,"Go to landmark",()->afterSettings(()->service.launch("Go to landmark",null,SettingsFile.cached(prefs))));
-        button(calibrationPanel,"Capture landmark from LoRa GPS",this::captureLandmarkGps);
-        text(calibrationPanel,"Capture with the LoRa unit at the landmark.",14);
-        cancelCapture=new Button(this);
-        cancelCapture.setAllCaps(false);
-        cancelCapture.setText("Cancel GPS capture");
-        cancelCapture.setOnClickListener(v->{ if(service!=null) service.cancelLandmarkCapture(); });
-        cancelCapture.setVisibility(View.GONE);
-        calibrationPanel.addView(cancelCapture);
-        landmarkGpsStatus=text(calibrationPanel,"",14);
-        landmarkGpsStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        landmarkGpsStatus.setVisibility(View.GONE);
-        addSetting(calibrationPanel,values,16);
-        addSetting(calibrationPanel,values,17);
-        text(calibrationPanel,"Centre the landmark in the preview.",14);
-        calibrationConfirmed=new CheckBox(this);
-        calibrationConfirmed.setText("Mount level and secure · Right/Up checked");
-        calibrationPanel.addView(calibrationConfirmed);
-        calibrationStatus=text(calibrationPanel,"Checking calibration…",15);
-        calibrationStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        button(calibrationPanel,"Calibrate here",()->afterSettings(()->service.calibrateHere(SettingsFile.cached(prefs),
-            mountCoordinates.getText().toString(),landmarkCoordinates.getText().toString(),calibrationConfirmed.isChecked())));
+        button(root,"Calibrate here",()->afterSettings(()->service.calibrateHere(SettingsFile.cached(prefs),
+            mountCoordinates.getText().toString(),landmarkCoordinates.getText().toString())));
+        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addElevationSetup(root);
         liveStart=button(root,"Live Tracking",this::startLiveTracking);
-        button(root,"Aim at Surfer HS",()->afterSettings(()->service.launchAim(SettingsFile.cached(prefs))));
+        aimSurfer=button(root,"Aim at Surfer HS",()->afterSettings(()->service.launchAim(SettingsFile.cached(prefs))));
         liveStop=new Button(this);
         liveStop.setAllCaps(false);
         liveStop.setText("Stop Live Tracking");
@@ -219,7 +210,7 @@ public final class MainActivity extends Activity {
         liveOffsetButton(liveOffsetControls,0.5);
         liveOffsetButton(liveOffsetControls,-0.5);
         liveOffsetStatus=text(liveOffsetControls,"",14);
-        button(root,"GoToMe",()->afterSettings(()->service.launch("GoToMe",null,SettingsFile.cached(prefs))));
+        goToMe=button(root,"GoToMe",()->afterSettings(()->service.launch("GoToMe",null,SettingsFile.cached(prefs))));
         button(root,"Go to start",()->afterSettings(()->service.launch("GoHome",null,SettingsFile.cached(prefs))));
         hsCancel=new Button(this);
         hsCancel.setAllCaps(false);
@@ -233,8 +224,18 @@ public final class MainActivity extends Activity {
         startMonitoring.setOnClickListener(v->connect());
         startMonitoring.setVisibility(View.GONE);
         root.addView(startMonitoring);
+        calibrationPanel=collapsibleSection(root,"Landmark calibration",state!=null&&state.getBoolean(CALIBRATION_OPEN));
+        landmarkCoordinates=addSetting(calibrationPanel,values,LandmarkCalibration.LANDMARK_LAT);
+        button(calibrationPanel,"Go to landmark",()->afterSettings(()->service.launch("Go to landmark",null,SettingsFile.cached(prefs))));
+        addCaptureControls(calibrationPanel,GpsCoordinateCapture.Target.LANDMARK);
+        addSetting(calibrationPanel,values,16);
+        addSetting(calibrationPanel,values,17);
+        text(calibrationPanel,"Centre the landmark in the preview.",14);
+        calibrationStatus=text(calibrationPanel,"Checking calibration…",15);
+        calibrationStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         settingsPanel=collapsibleSection(root,"Settings",state!=null&&state.getBoolean(SETTINGS_OPEN));
         mountCoordinates=addSetting(settingsPanel,values,MountCoordinates.LATITUDE);
+        addCaptureControls(settingsPanel,GpsCoordinateCapture.Target.MOUNT);
         addSetting(settingsPanel,values,LandmarkCalibration.PIVOT_ELEVATION);
         addSetting(settingsPanel,values,LandmarkCalibration.LANDMARK_HEIGHT);
         addSetting(settingsPanel,values,11);
@@ -243,6 +244,19 @@ public final class MainActivity extends Activity {
         settingsSaveStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         linkFolder=button(settingsPanel,"Link FM settings folder",this::chooseSettingsFolder);
         for(int i=0;i<6;i++) addSetting(settingsPanel,values,i);
+        videoInputButton=new Button(this);
+        videoInputButton.setAllCaps(false);
+        showVideoInput(values[FmService.VIDEO_INPUT]);
+        settingsPanel.addView(videoInputButton);
+        videoInputButton.setOnClickListener(v->{
+            String[] choices=Arrays.stream(VideoInput.values()).map(input->input.label).toArray(String[]::new);
+            new AlertDialog.Builder(this).setTitle("Video input").setItems(choices,(dialog,index)->{
+                showVideoInput(choices[index]);
+                autosave.edit(FmService.VIDEO_INPUT,choices[index]);
+                autosave.finishField(FmService.VIDEO_INPUT);
+            }).show();
+        });
+        addSetting(settingsPanel,values,CameraSettings.FIRST);
         LinearLayout canon=collapsibleSection(settingsPanel,"Canon camera",false);
         manualCamera=new CheckBox(this);
         manualCamera.setText("Manual camera");
@@ -257,9 +271,14 @@ public final class MainActivity extends Activity {
         addSetting(canon,values,7);
         cameraStatus=text(canon,"Canon waiting for FM",14);
         discoverCanon=button(canon,"Discover Canon SX",()->afterSettings(()->discover(false)));
-        for(int i=CameraSettings.FIRST;i<=CameraSettings.LAST;i++) {
+        for(int i=CameraSettings.FIRST+1;i<=CameraSettings.LAST;i++) {
             if(i!=CameraSettings.BANDS && i!=CameraSettings.MAPPING) addSetting(canon,values,i);
         }
+        addSetting(canon,values,FmService.CANON_POLL_SECONDS);
+        addSetting(canon,values,FmService.MANUAL_RECORDING_RESOLUTION);
+        addSetting(canon,values,FmService.CANON_RIDE_OFF_MIN);
+        addSetting(canon,values,FmService.CANON_FHD_MIN);
+        addSetting(canon,values,FmService.CANON_HEAT_MIN);
         button(settingsPanel,"Discover GTi",()->afterSettings(()->discover(true)));
         addSetting(settingsPanel,values,FmService.HS_GAP_WARNING);
         disableTilt=new CheckBox(this);
@@ -272,9 +291,13 @@ public final class MainActivity extends Activity {
             autosave.finishField(FmService.TILT_DISABLE);
         });
         addSetting(settingsPanel,values,FmService.LIVE_MIN_RANGE);
+        addSetting(settingsPanel,values,FmService.PR_DISTANCE);
+        addSetting(settingsPanel,values,FmService.PR_DELAY);
         addSetting(settingsPanel,values,FmService.LIVE_PAN_SPEED_MULTIPLIER);
         addSetting(settingsPanel,values,FmService.LIVE_TILT_SPEED);
         addSetting(settingsPanel,values,FmService.LIVE_GPS_HOLD);
+        addSetting(settingsPanel,values,FmService.LIVE_GPS_JUMP_KMH);
+        addSetting(settingsPanel,values,FmService.WAVE_RIDE_THRESHOLD_KMH);
         addSetting(settingsPanel,values,FmService.LIVE_GPS_STATIONARY_MS);
         addSetting(settingsPanel,values,FmService.LIVE_PAN_LEAD);
         addSetting(settingsPanel,values,FmService.SIMULATOR_SHOT_WIDTH);
@@ -298,6 +321,7 @@ public final class MainActivity extends Activity {
         reportPanel.addView(hsResults);
 
         if(state!=null) {
+            videoPermissionPress=state.getLong("videoPermissionPress",-1);
             Bundle drafts=state.getBundle("settingsDrafts");
             if(drafts!=null) for(String key:drafts.keySet()) {
                 int index=Integer.parseInt(key);
@@ -305,6 +329,7 @@ public final class MainActivity extends Activity {
                 if(inputs[index]!=null) inputs[index].setText(value);
                 else if(index==FmService.TILT_DISABLE) disableTilt.setChecked(Boolean.parseBoolean(value));
                 else if(index==FmService.MANUAL_CAMERA) manualCamera.setChecked(Boolean.parseBoolean(value));
+                else if(index==FmService.VIDEO_INPUT) showVideoInput(value);
                 autosave.edit(index,value);
             }
         }
@@ -314,12 +339,15 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putLong("videoPermissionPress",videoPermissionPress);
+        state.putBoolean("waitingForReplayVideoPermission",waitingForReplayVideoPermission);
         Bundle drafts=new Bundle();
         for(SettingsAutosave.Edit edit:autosave.drafts()) drafts.putString(Integer.toString(edit.index()),edit.value());
         state.putBundle("settingsDrafts",drafts);
         state.putBoolean(REPORT_OPEN,reportPanel.getVisibility()==View.VISIBLE);
         state.putBoolean(SETTINGS_OPEN,settingsPanel.getVisibility()==View.VISIBLE);
         state.putBoolean(CALIBRATION_OPEN,calibrationPanel.getVisibility()==View.VISIBLE);
+        if(pendingSessionFolder!=null) state.putString("pendingSessionFolder",pendingSessionFolder.toString());
         if(pendingSimKml!=null) state.putString("pendingSimKml",pendingSimKml.toString());
         if(pendingReplayCsv!=null) state.putString("pendingReplayCsv",pendingReplayCsv.toString());
         state.putString(GPS_PAD_STEP,gpsPadStep.getText().toString());
@@ -343,6 +371,14 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] result) {
         super.onRequestPermissionsResult(code,permissions,result);
+        if(code==REPLAY_VIDEO_PERMISSION) {
+            waitingForReplayVideoPermission=false;
+            if(!isFinishing()) render();
+        }
+        if(code==VIDEO_PERMISSION && !isFinishing()) {
+            if(service!=null) { service.startLocalVideo(videoPermissionPress); videoPermissionPress=-1; }
+            else videoPermissionReturned=true;
+        }
         if(code==3 && !isFinishing()) connect();
         if(code==GDL_PERMISSION && !isFinishing()) {
             if(gdlPermissionGranted()) { showGdlCredentials=true; render(); }
@@ -376,13 +412,86 @@ public final class MainActivity extends Activity {
         disconnect();
         super.onStop();
     }
+    private void addElevationSetup(LinearLayout root) {
+        elevationSetup=button(root,"Adjust target elevation",()->{
+            boolean open=elevationPanel.getVisibility()!=View.VISIBLE;
+            elevationPanel.setVisibility(open?View.VISIBLE:View.GONE);
+            if(open) render();
+        });
+        elevationPanel=new LinearLayout(this);
+        elevationPanel.setOrientation(LinearLayout.VERTICAL);
+        root.addView(elevationPanel);
+        elevationPanel.setVisibility(View.GONE);
+        text(elevationPanel,"Horizontal distance from mount (m)",14);
+        elevationRange=new EditText(this);
+        elevationRange.setSingleLine();
+        elevationRange.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        elevationRange.setText("200");
+        elevationPanel.addView(elevationRange);
+        LinearLayout panRow=new LinearLayout(this);
+        elevationPanel.addView(panRow);
+        checkPanLeft=elevationButton(panRow,"Pan left 10°",TargetElevationCheck.Action.PAN_LEFT);
+        checkPanRight=elevationButton(panRow,"Pan right 10°",TargetElevationCheck.Action.PAN_RIGHT);
+        checkAim=elevationButton(elevationPanel,"Aim at distance",TargetElevationCheck.Action.AIM);
+        LinearLayout tiltRow=new LinearLayout(this);
+        elevationPanel.addView(tiltRow);
+        checkUp=elevationButton(tiltRow,"Tilt up 0.1°",TargetElevationCheck.Action.TILT_UP);
+        checkDown=elevationButton(tiltRow,"Tilt down 0.1°",TargetElevationCheck.Action.TILT_DOWN);
+        sightComparison=text(elevationPanel,"",16);
+        sightComparison.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        checkSave=elevationButton(elevationPanel,"Confirm target elevation",TargetElevationCheck.Action.SAVE);
+        elevationRange.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {
+                renderElevationSetup(service!=null && service.ready() && !autosave.waitingForAction());
+            }
+            public void afterTextChanged(Editable s) {}
+        });
+    }
+
+    private Button elevationButton(LinearLayout parent,String label,TargetElevationCheck.Action action) {
+        return button(parent,label,()->afterSettings(()->service.adjustTarget(action,sightRange())));
+    }
+
+    private double sightRange() {
+        try { return Double.parseDouble(elevationRange.getText().toString()); }
+        catch(NumberFormatException invalid) { return Double.NaN; }
+    }
+
+    private void renderElevationSetup(boolean ready) {
+        boolean available=ready && service.canAdjustTarget();
+        elevationSetup.setEnabled(available);
+        elevationRange.setEnabled(available);
+        var reading=service==null?null:service.sightReading();
+        double range=sightRange();
+        boolean proposed=reading!=null && reading.range()==range;
+        checkPanLeft.setEnabled(available);
+        checkPanRight.setEnabled(available);
+        checkAim.setEnabled(available && Double.isFinite(range) && range>0);
+        boolean fixedTilt=disableTilt!=null && disableTilt.isChecked();
+        checkAim.setText(fixedTilt?"Check fixed tilt at distance":"Aim at distance");
+        checkUp.setEnabled(available && proposed && !fixedTilt);
+        checkDown.setEnabled(available && proposed && !fixedTilt);
+        checkSave.setEnabled(available && proposed);
+        var checked=service==null?null:service.confirmedSightReading();
+        String description=proposed?reading.comparison():checked!=null?"Saved · "+checked.comparison():
+            "Saved target elevation · "+prefs.getString(FmService.KEYS[TargetElevationCheck.TARGET],
+                FmService.DEFAULTS[TargetElevationCheck.TARGET])+" m";
+        if(!TextUtils.equals(sightComparison.getText(),description)) sightComparison.setText(description);
+        checkSave.setText(proposed && reading.saved()!=reading.proposed()
+            ?"Save "+LiveGpsSource.formatMetres(reading.saved())+" m → "+LiveGpsSource.formatMetres(reading.proposed())+" m"
+            :"Confirm current elevation");
+    }
+
     private void addConnectionFlags(LinearLayout parent) {
+        addFlagRow(parent,ConnectionFlag.Channel.VIDEO_INPUT);
         if(getResources().getConfiguration().screenWidthDp>=480) {
             addFlagRow(parent,ConnectionFlag.Channel.GDL,ConnectionFlag.Channel.GPS,ConnectionFlag.Channel.GTI,ConnectionFlag.Channel.CALIBRATION);
         } else {
             addFlagRow(parent,ConnectionFlag.Channel.GDL,ConnectionFlag.Channel.GPS);
             addFlagRow(parent,ConnectionFlag.Channel.GTI,ConnectionFlag.Channel.CALIBRATION);
         }
+        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addFlagRow(parent,ConnectionFlag.Channel.TARGET_ELEVATION);
         addFlagRow(parent,ConnectionFlag.Channel.CANON,ConnectionFlag.Channel.RECORDING,
             ConnectionFlag.Channel.EVENTS,ConnectionFlag.Channel.ZOOM);
     }
@@ -404,7 +513,12 @@ public final class MainActivity extends Activity {
     private void renderConnectionFlags() {
         for(var entry:connectionFlags.entrySet()) {
             ConnectionFlag.Channel channel=entry.getKey();
-            ConnectionFlag flag=service==null?(channel==ConnectionFlag.Channel.GDL?ConnectionFlag.failed("Disconnected"):ConnectionFlag.idle("FM offline")):service.connectionFlag(channel);
+            ConnectionFlag flag;
+            if(service!=null) flag=service.connectionFlag(channel);
+            else if(channel==ConnectionFlag.Channel.VIDEO_INPUT) {
+                String mode=prefs.getString(FmService.KEYS[FmService.VIDEO_INPUT],FmService.DEFAULTS[FmService.VIDEO_INPUT]);
+                flag=VideoInput.parse(mode).flag(ConnectionFlag.pending("FM offline"));
+            } else flag=channel==ConnectionFlag.Channel.GDL?ConnectionFlag.failed("Disconnected"):ConnectionFlag.idle("FM offline");
             TextView badge=entry.getValue();
             if(flag.equals(badge.getTag())) continue;
             badge.setTag(flag);
@@ -448,6 +562,11 @@ public final class MainActivity extends Activity {
     }
 
     private void render() {
+        if(videoPermissionReturned && service!=null) {
+            videoPermissionReturned=false;
+            service.startLocalVideo(videoPermissionPress);
+            videoPermissionPress=-1;
+        }
         if(service!=null && service.stopped()) {
             showGdlCredentials=false;
             result.setText(service.resultText());
@@ -469,6 +588,7 @@ public final class MainActivity extends Activity {
         if((service!=null && service.settingsLoaded() && formService!=service) || reloaded) {
             restoringSettings=true;
             String[] saved=SettingsFile.cached(prefs);
+            if(!autosave.hasDraft(FmService.VIDEO_INPUT)) showVideoInput(saved[FmService.VIDEO_INPUT]);
             for(int i=0;i<inputs.length;i++) if(inputs[i]!=null && !autosave.hasDraft(i)
                 && !TextUtils.equals(inputs[i].getText(),displayValue(saved,i))) inputs[i].setText(displayValue(saved,i));
             if(!autosave.hasDraft(FmService.MANUAL_CAMERA)) manualCamera.setChecked(Boolean.parseBoolean(saved[FmService.MANUAL_CAMERA]));
@@ -492,9 +612,10 @@ public final class MainActivity extends Activity {
         connectGti.setEnabled(canFindDevice);
         connectSx.setEnabled(canFindDevice && !service.manualCamera());
         stopFm.setEnabled(service!=null && !service.stopping());
-        stopFm.setText(service!=null && service.stopping()?"Waiting for full stop":"Stop FM");
+        stopFm.setText(service!=null && service.stopping()?service.resultText():"Stop FM");
         discoverCanon.setEnabled(ready && !service.manualCamera());
         manualCamera.setEnabled(editSettings);
+        videoInputButton.setEnabled(editSettings);
         chooseCsv.setEnabled(editSettings);
         linkFolder.setEnabled(editSettings && !service.linkingSettingsFolder());
         if(showGdlCredentials && hotspotAvailable && service!=null && service.settingsLoaded()) {
@@ -505,24 +626,34 @@ public final class MainActivity extends Activity {
         String block=service==null?"":service.landmarkRangeBlock();
         if(!TextUtils.equals(landmarkRangeBanner.getText(),block)) landmarkRangeBanner.setText(block);
         landmarkRangeBanner.setVisibility(block.isEmpty()?View.GONE:View.VISIBLE);
-        liveStart.setEnabled(ready&&block.isEmpty());
-        boolean capturing=service!=null&&service.capturingLandmark();
-        cancelCapture.setVisibility(capturing?View.VISIBLE:View.GONE);
-        if(service!=null && !service.captureProgress().isEmpty()) {
-            landmarkGpsStatus.setVisibility(View.VISIBLE);
-            landmarkGpsStatus.setText(service.captureProgress());
-        }
+        boolean surferReady=ready && service.surferSetupReady();
+        liveStart.setEnabled(surferReady && block.isEmpty());
+        aimSurfer.setEnabled(surferReady);
+        goToMe.setEnabled(surferReady);
+        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) renderElevationSetup(ready);
+        captureControls.forEach((target,controls)->{
+            controls.cancel().setVisibility(service!=null && service.capturing(target)?View.VISIBLE:View.GONE);
+            String progress=service==null?"":service.captureProgress(target);
+            controls.status().setText(progress);
+            controls.status().setVisibility(progress.isEmpty()?View.GONE:View.VISIBLE);
+        });
         for(EditText input:inputs) if(input!=null) input.setEnabled(editSettings);
         disableTilt.setEnabled(editSettings);
-        calibrationConfirmed.setEnabled(ready);
         hsCancel.setVisibility(service!=null&&service.canCancelHs()?View.VISIBLE:View.GONE);
         boolean tracking=service!=null&&service.canStopLiveTracking();
-        cameraPreviewButton.setEnabled((ready||tracking)&&!cameraPreviewPending&&!service.manualCamera());
+        cameraPreviewButton.setEnabled((ready||tracking||(service!=null && service.replayingSession()))&&!cameraPreviewPending&&!service.manualCamera());
         String gpsRule=tracking?service.liveGpsRuleText():"";
         liveGpsRuleStatus.setVisibility(gpsRule.isEmpty()?View.GONE:View.VISIBLE);
         if(!TextUtils.equals(liveGpsRuleStatus.getText(),gpsRule)) liveGpsRuleStatus.setText(gpsRule);
         liveStop.setVisibility(tracking?View.VISIBLE:View.GONE);
         boolean simulating=service!=null&&service.gpsSimulatorActive();
+        boolean replaying=service!=null && service.replayingSession();
+        sessionReplay.setText(replaying?"Stop replay":"Replay session");
+        sessionReplay.setEnabled(service!=null && (replaying || (service.canReplaySession() && !autosave.waitingForAction())));
+        if(pendingSessionFolder!=null && !waitingForReplayVideoPermission && service!=null && service.canReplaySession()) {
+            Uri folder=pendingSessionFolder; pendingSessionFolder=null;
+            service.replaySession(folder,getWindowManager().getDefaultDisplay().getRotation()*90);
+        }
         gpsPadToggle.setEnabled(ready||tracking);
         gpsPadToggle.setText(simulating?"Use LoRa GPS":"GP Simulator");
         gpsPadControls.setVisibility(simulating?View.VISIBLE:View.GONE);
@@ -822,6 +953,15 @@ public final class MainActivity extends Activity {
             else afterSettings(()->service.toggleGpsSimulator());
         });
         root.addView(gpsPadToggle);
+        sessionReplay=button(root,"Replay session",()->{
+            if(service!=null && service.replayingSession()) {service.stopSessionReplay();return;}
+            afterSettings(()->{
+                String block=service.replaySetupBlock();
+                if(!block.isEmpty()) { result.setText(block); Toast.makeText(this,block,Toast.LENGTH_LONG).show(); return; }
+                Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivityForResult(picker,CHOOSE_SESSION_FOLDER);
+            });
+        });
 
         gpsPadControls=new LinearLayout(this);
         gpsPadControls.setOrientation(LinearLayout.VERTICAL);
@@ -1059,9 +1199,11 @@ public final class MainActivity extends Activity {
         caption.setLabelFor(input.getId());
         if(isCoordinatePair(index)) input.setHint("e.g. "+MountCoordinates.EXAMPLE);
         if(index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
-            ||index==FmService.LIVE_PAN_LEAD||index==FmService.SIMULATOR_SHOT_WIDTH||index==FmService.LIVE_MIN_RANGE)
+            ||index==FmService.LIVE_PAN_LEAD||index==FmService.SIMULATOR_SHOT_WIDTH||index==FmService.LIVE_MIN_RANGE
+            ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN
+            ||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        if(index==FmService.LIVE_GPS_HOLD||index==FmService.LIVE_GPS_STATIONARY_MS)
+        if(index==FmService.LIVE_GPS_HOLD||index==FmService.LIVE_GPS_STATIONARY_MS||index==FmService.MANUAL_RECORDING_RESOLUTION)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         input.setText(displayValue(values,index));
         root.addView(input);
@@ -1091,7 +1233,8 @@ public final class MainActivity extends Activity {
     }
 
     private static String settingLabel(int index) {
-        if(index==CameraSettings.FIRST) return "Canon clip limit (minutes, 0 = continuous)";
+        if(index==FmService.MANUAL_RECORDING_RESOLUTION) return "Manual recording resolution (0 = Auto, 1 = Manual)";
+        if(index==CameraSettings.FIRST) return "Video clip limit (minutes, 0 = continuous)";
         if(index==CameraSettings.FIRST+1) return "Canon zoom mode (off / bands / auto-fit)";
         if(index==MountCoordinates.LATITUDE) return MountCoordinates.KEY;
         if(index==LandmarkCalibration.LANDMARK_LAT) return LandmarkCalibration.COORDINATES;
@@ -1106,24 +1249,34 @@ public final class MainActivity extends Activity {
         return index==MountCoordinates.LATITUDE||index==LandmarkCalibration.LANDMARK_LAT;
     }
 
-    private void captureLandmarkGps() {
+    private void addCaptureControls(LinearLayout parent,GpsCoordinateCapture.Target target) {
+        button(parent,"Capture "+target.name+" from LoRa GPS",()->captureCoordinates(target));
+        text(parent,"Capture with the LoRa unit at the "+target.name+".",14);
+        Button cancel=new Button(this);
+        cancel.setAllCaps(false);
+        cancel.setText("Cancel GPS capture");
+        cancel.setOnClickListener(v->{ if(service!=null) service.cancelGpsCapture(); });
+        cancel.setVisibility(View.GONE);
+        parent.addView(cancel);
+        TextView status=text(parent,"",14);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setVisibility(View.GONE);
+        captureControls.put(target,new CaptureControls(cancel,status));
+    }
+
+    private void captureCoordinates(GpsCoordinateCapture.Target target) {
         FmService connected=service;
         if(connected==null || !connected.ready() || autosave.waitingForAction()) return;
         long press=GoTo.now(),wallTime=System.currentTimeMillis();
         View focused=getCurrentFocus();
         if(focused instanceof EditText) focused.clearFocus();
-        SettingsAutosave.Edit previousDraft=autosave.draft(LandmarkCalibration.LANDMARK_LAT);
-        landmarkGpsStatus.setText("Waiting for 10 fresh LoRa GPS fixes…");
-        landmarkGpsStatus.setVisibility(View.VISIBLE);
-        autosave.afterPendingWrites(()->connected.captureLandmarkGps(press,wallTime,capture->{
+        SettingsAutosave.Edit previousDraft=autosave.draft(target.lat);
+        autosave.afterPendingWrites(()->connected.captureGpsCoordinates(target,press,wallTime,capture->{
             if(capture.coordinates()!=null) {
                 autosave.discardDraft(previousDraft);
                 formService=null; // Reload the committed pair without triggering a second write.
             }
-            if(bound && service==connected) {
-                if(capture.coordinates()!=null) landmarkCoordinates.setError(null);
-                landmarkGpsStatus.setText(capture.message());
-            }
+            if(bound && service==connected && capture.coordinates()!=null) inputs[target.lat].setError(null);
         }));
         if(autosave.waitingForAction()) render();
     }
@@ -1157,6 +1310,15 @@ public final class MainActivity extends Activity {
         if(autosave.waitingForAction()) render();
     }
 
+    private boolean videoPermissionReturned;
+    private void showVideoInput(String value) { videoInputButton.setText("Video input · "+value); }
+
+    private boolean needsVideoPermission(String[] settings) {
+        VideoInput input=VideoInput.parse(settings[FmService.VIDEO_INPUT]);
+        return checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED &&
+            (input==VideoInput.PHONE || (input==VideoInput.HDMI && HdmiCapture.attached(this)));
+    }
+
     private void startLiveTracking() {
         FmService connected=service;
         if(connected==null || !connected.ready() || autosave.waitingForAction()) return;
@@ -1165,7 +1327,15 @@ public final class MainActivity extends Activity {
         startingLive=true;
         autosave.finishAll(()->{
             startingLive=false;
-            if(service==connected && connected.ready()) connected.launchLiveTracking(SettingsFile.cached(prefs),press,pressedAt);
+            if(service==connected && connected.ready()) {
+                String[] saved=SettingsFile.cached(prefs);
+                boolean ask=needsVideoPermission(saved);
+                connected.launchLiveTracking(saved,press,pressedAt,getWindowManager().getDefaultDisplay().getRotation()*90,ask);
+                if(ask && connected.awaitingVideoPermission(press)) {
+                    videoPermissionPress=press;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO},VIDEO_PERMISSION);
+                }
+            }
             if(bound) render();
         });
         if(autosave.waitingForAction()) render();
@@ -1256,7 +1426,13 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request,code,data);
         if(code!=RESULT_OK || data==null || data.getData()==null) return;
         Uri uri=data.getData();
-        if(request==CHOOSE_SIM_KML) {
+        if(request==CHOOSE_SESSION_FOLDER) {
+            pendingSessionFolder=uri;
+            waitingForReplayVideoPermission=needsVideoPermission(SettingsFile.cached(prefs));
+            if(waitingForReplayVideoPermission)
+                requestPermissions(new String[]{Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO},REPLAY_VIDEO_PERMISSION);
+            else render();
+        } else if(request==CHOOSE_SIM_KML) {
             pendingSimKml=uri;
             render();
         } else if(request==CHOOSE_REPLAY_CSV) {

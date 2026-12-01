@@ -12,10 +12,12 @@ import java.util.UUID;
 /** Writes Canon events on the camera worker with the same time bases as FM tracking logs. */
 final class CameraLog {
     private final Context context;
+    private final String prefix;
     private AttemptDownload download;
     private boolean unavailable;
 
-    CameraLog(Context context) { this.context=context.getApplicationContext(); }
+    CameraLog(Context context) { this(context,"FM-Canon-"); }
+    CameraLog(Context context,String prefix) { this.context=context.getApplicationContext(); this.prefix=prefix; }
 
     void record(String event,Object... fields) {
         if(unavailable) return;
@@ -27,7 +29,7 @@ final class CameraLog {
         byte[] line=(LogJson.encode(row)+"\n").getBytes(StandardCharsets.UTF_8);
         try {
             if(download==null) {
-                download=AttemptDownload.create(context,"FM-Canon-"+UUID.randomUUID().toString().substring(0,8)+".jsonl");
+                download=AttemptDownload.create(context,prefix+UUID.randomUUID().toString().substring(0,8)+".jsonl");
                 File first=File.createTempFile("fm-camera-",".jsonl",context.getCacheDir());
                 try {
                     java.nio.file.Files.write(first.toPath(),line);

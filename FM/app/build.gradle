@@ -7,8 +7,9 @@ android {
         applicationId 'au.com.gildo.fm'
         minSdk 26
         targetSdk 35
-        versionCode 103
-        versionName '0.1.102'
+        versionCode 118
+        versionName '0.1.117'
+        buildConfigField 'boolean', 'TARGET_ELEVATION_SIGHT_CHECK', 'false'
     }
     buildFeatures {
         buildConfig true
@@ -19,6 +20,8 @@ android {
     }
 }
 dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'com.herohan:UVCAndroid:1.0.13'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
 }

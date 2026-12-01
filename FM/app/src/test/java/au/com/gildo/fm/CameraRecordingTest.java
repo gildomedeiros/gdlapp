@@ -18,6 +18,66 @@ public class CameraRecordingTest {
         return "{}";
     };
 
+    @Test public void stopFmStopsARecordingObservedDuringTrackingWithoutSendingStart() throws IOException {
+        CameraRecording.TrackingStop stop=new CameraRecording.TrackingStop();
+        stop.observe(recording.observe("{\"recbutton\":{\"status\":\"start\"}}",0),true);
+        recording.update(1,0,()->0,camera);
+        assertTrue(actions.isEmpty());
+        assertTrue(stop.confirm((method,path,body)->{
+            actions.add(method+" "+path);
+            if(body!=null) assertEquals("{\"action\":\"stop\"}",body);
+            return body==null?"{\"recbutton\":{\"action\":\"stop\"}}":"{}";
+        },100));
+        assertEquals(List.of("POST /shooting/control/recbutton","GET /event/polling"),actions);
+        assertFalse(stop.needed());
+    }
+
+    @Test public void ackIsInsufficientAndStopIsRetriedUntilAnEventConfirmsIt() throws IOException {
+        CameraRecording.TrackingStop stop=new CameraRecording.TrackingStop();
+        stop.claim();
+        String[] event={"{}"};
+        CameraRecording.Exchange exchange=(method,path,body)->{
+            actions.add(method);
+            return body==null?event[0]:"{}";
+        };
+        assertFalse(stop.confirm(exchange,0));
+        assertTrue(stop.pending());
+        event[0]="{\"recbutton\":{\"status\":\"start\"}}";
+        assertFalse(stop.confirm(exchange,1000));
+        event[0]="{\"recbutton\":{\"status\":\"stop\"}}";
+        assertTrue(stop.confirm(exchange,3000));
+        assertTrue(stop.confirm(exchange,4000));
+        assertEquals(List.of("POST","GET","GET","POST","GET"),actions);
+    }
+
+    @Test public void failedFinalStopKeepsRecordingPendingAndCanRecoverAfterWiFiReturns() throws IOException {
+        CameraRecording.TrackingStop stop=new CameraRecording.TrackingStop();
+        stop.claim();
+        assertThrows(IOException.class,()->stop.confirm((method,path,body)->{ throw new IOException("offline"); },0));
+        assertTrue(stop.pending());
+        assertThrows(CameraRecording.HttpError.class,()->stop.confirm((method,path,body)->{
+            if(body!=null) throw new CameraRecording.HttpError(400,"Invalid parameter");
+            return "{}";
+        },3000));
+        assertTrue(stop.needed());
+        assertTrue(stop.confirm((method,path,body)->{
+            if(body!=null) throw new IOException("lost Stop reply");
+            return "{\"recbutton\":{\"action\":\"stop\"}}";
+        },6000));
+    }
+
+    @Test public void idleCameraOrDefinitelyRejectedStartDoesNotHoldShutdownOpen() throws IOException {
+        CameraRecording.TrackingStop stop=new CameraRecording.TrackingStop();
+        stop.observe("start",false);
+        assertTrue(stop.confirm(camera,0));
+        stop.claim();
+        assertFalse(new CameraRecording.HttpError(503,"Device busy").rulesOutStart());
+        assertTrue(new CameraRecording.HttpError(503,"Mode not supported").rulesOutStart());
+        stop.discardRejectedStart();
+        assertTrue(stop.confirm(camera,1000));
+        assertTrue(actions.isEmpty());
+    }
+
     @Test public void fmDefaultsToTwentyMinutesAndAcceptsContinuousRecording() {
         String[] settings=FmService.DEFAULTS.clone();
         assertEquals(20,new CameraSettings(settings).maxRecordingMinutes);

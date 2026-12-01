@@ -24,6 +24,10 @@ final class CameraRecording {
             return new HttpError(code, message(body));
         }
 
+        boolean rulesOutStart() {
+            return (code>=400 && code<500) || (code==503 && detail.equalsIgnoreCase("Mode not supported"));
+        }
+
         HttpError(int code, String detail) {
             super("Camera HTTP " + code + (detail.isEmpty() ? "" : " · " + detail));
             this.code = code;
@@ -54,6 +58,42 @@ final class CameraRecording {
 
     long startedAt() { return startedAt; }
 
+    /** A Stop reply acknowledges the command. The Canon recording event confirms that the clip ended. */
+    static final class TrackingStop {
+        private boolean needed, pending;
+        private long nextSend;
+
+        boolean needed() { return needed; }
+        boolean pending() { return pending; }
+        void claim() { needed=true; }
+        void discardRejectedStart() { needed=false; }
+
+        void observe(String action, boolean tracking) {
+            if ("start".equals(action) && tracking) claim();
+            if ("stop".equals(action)) {
+                needed=false;
+                pending=false;
+                nextSend=0;
+            }
+        }
+
+        boolean confirm(Exchange camera,long now) throws IOException {
+            if(!needed) return true;
+            pending=true;
+            IOException sendError=null;
+            if(now>=nextSend) {
+                nextSend=now+RETRY_MS;
+                try { camera.send("POST",RECORD,STOP); }
+                catch(IOException e) { sendError=e; }
+            }
+            // A lost Stop reply can still be followed by the camera's Stop event.
+            String events=camera.send("GET","/event/polling",null);
+            observe(recordingAction(events),false);
+            if(needed && sendError!=null) throw sendError;
+            return !needed;
+        }
+    }
+
     void stop(Exchange camera) throws IOException {
         try {
             camera.send("POST", RECORD, STOP);
@@ -64,18 +104,24 @@ final class CameraRecording {
     }
 
     String observe(String json, long now) {
+        String action=recordingAction(json);
+        if ("start".equals(action) && startedAt < 0) startedAt=now;
+        if ("stop".equals(action)) startedAt=-1;
+        return action;
+    }
+
+    private static String recordingAction(String json) {
+        if(json==null || json.trim().isEmpty()) return "";
         if (ConfigJson.parse(json) instanceof Map<?, ?> events && events.get("recbutton") instanceof Map<?, ?> rec) {
             Object state = rec.containsKey("action") ? rec.get("action") : rec.get("status");
-            if ("start".equals(state)) {
-                if (startedAt < 0) startedAt = now;
-                return "start";
-            }
-            if ("stop".equals(state)) {
-                startedAt = -1;
-                return "stop";
-            }
+            if ("start".equals(state) || "stop".equals(state)) return (String)state;
         }
         return "";
+    }
+
+    boolean commandDue(long session,double limitMinutes,long now) {
+        return session>=0 && (session!=lastSession || now>=retryAt) &&
+            (startedAt<0 || (limitMinutes>0 && now-startedAt>=Math.round(limitMinutes*60_000)));
     }
 
     void update(long session, double limitMinutes, LongSupplier clock, Exchange camera) throws IOException {
@@ -84,9 +130,7 @@ final class CameraRecording {
             lastSession = session;
         }
         long now = clock.getAsLong();
-        if (session < 0 || now < retryAt) return;
-
-        if (startedAt >= 0 && (limitMinutes == 0 || now - startedAt < Math.round(limitMinutes * 60_000))) return;
+        if (!commandDue(session,limitMinutes,now)) return;
 
         try {
             if (startedAt >= 0) {

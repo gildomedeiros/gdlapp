@@ -20,22 +20,14 @@ public class LiveRangeGateTest {
         var gate=new LiveRangeGate(mount,5);
         var far=gps(5.01,1);
         var retained=target(far,1);
-        gate.observe(retained.fix(),true);
-        assertSame(retained.fix(),gate.takeFirst());
-        gate.observe(target(gps(4.99,2),2).fix(),true);
+        gate.observe(retained.fix());
+        gate.observe(target(gps(4.99,2),2).fix());
         assertTrue(gate.inside());
         assertFalse(gate.allows(retained));
-        gate.observe(target(gps(5.01,3),3).fix(),true);
+        gate.observe(target(gps(5.01,3),3).fix());
         assertFalse(gate.inside());
         assertTrue(gate.allows(retained));
         assertFalse(gate.allows(target(gps(4,4),2)));
     }
-    @Test public void startupSelectsFirstAcceptedPositionInReceiverBatch() {
-        var gate=new LiveRangeGate(mount,5);
-        var first=target(gps(10,1),1);
-        var last=target(gps(12,2),2);
-        gate.observe(first.fix(),true);
-        gate.observe(last.fix(),true);
-        assertSame(first.fix(),gate.takeFirst());
-    }
+
 }

@@ -9,6 +9,20 @@ public class SettingsVersionTest {
     private final String[] defaults=FmService.DEFAULTS.clone();
     private static final String KEY=SettingsFile.VERSION_KEY;
 
+    @Test public void oldFilesGetTheDefaultWaveThresholdAndDecimalEditsRoundTrip() throws Exception {
+        String key="Wave ride speed threshold (km/h)";
+        JSONObject fields=new JSONObject();
+        SettingsFile.upgradeSettingsFields(fields,defaults);
+        assertEquals(12.0,fields.getDouble(key),0);
+        fields.put(key,14.5);
+        var edited=SettingsFile.readSnapshot(fields,defaults);
+        assertEquals(14.5,edited.document().getJSONObject("settings").getDouble(key),0);
+        for(String invalid:new String[]{"-1","NaN","invalid"}) {
+            fields.put(key,invalid);
+            assertThrows(IllegalArgumentException.class,()->SettingsFile.readSnapshot(fields,defaults));
+        }
+    }
+
     @Test public void ageUsesElapsedTimeSinceAcceptance() {
         var load=new SettingsFile.LastLoad("beach-02",5000,new byte[]{1});
         assertEquals("beach-02 [just now]",load.labelAt(5999));

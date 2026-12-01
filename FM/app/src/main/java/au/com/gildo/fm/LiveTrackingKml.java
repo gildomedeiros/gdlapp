@@ -93,7 +93,7 @@ final class LiveTrackingKml {
             String name = fix.sequence() == null ? "● Raw GPS" : "● Raw GPS #" + fix.sequence();
             String details = (raw.simulated() ? "Simulator fix · " : "Receiver fix · ") + pressedAt.plusMillis(raw.receivedAt() - press)
                 + (fix.senderMs() == null ? "" : "\nReceiver time · " + fix.senderMs() + " ms")
-                + (raw.rejection() == null ? "" : "\nReceiver rejection · " + raw.rejection());
+                + (raw.rejection() == null ? "" : "\nRejection · " + raw.rejection());
             placemark(out, name, "raw", raw.point(), details);
         }
         out.write("</Folder>\n");

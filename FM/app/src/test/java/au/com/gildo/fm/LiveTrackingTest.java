@@ -161,89 +161,17 @@ public class LiveTrackingTest {
         }
     }
 
-    @Test public void startupHoldsFirstTargetAgainstGpDirectionThenFollowsTheNewestFix() throws Exception {
-        int restart=TIMING.period(AimAtSurfer.siderealForRange(200)*CPR/GoTo.SIDEREAL_DAY_SECONDS);
+    @Test public void normalTrackingWaitsForPublicationAndCanResumeAfterProximityStop() throws Exception {
         try(Mount mount=new Mount(List.of(
-            reply("f1","=101"),encoder(1,100),reply("G131","="),period(1,PAN_PERIOD),reply("J1","="),
-            encoder(1,90),encoder(1,79),reply("K1","="),
-            reply("f1","=101"),encoder(1,78),reply("G130","="),period(1,restart),reply("J1","=")))) {
-            var events=new CopyOnWriteArrayList<String>();
-            var tracker=new LiveTracking(mount.client((name,fields)->events.add(name)),CPR,TIMING,null,true,1.0,()->true,v->{});
-            var first=new LiveTracking.Targets(1,1,80,null,1,200);
-            var next=new LiveTracking.Targets(2,2,120,null,1,200);
-            tracker.track(null,true);
-            tracker.offerStartupTarget(first.packet(),first.pan(),first.surferRangeM(),Long.MAX_VALUE);
-            tracker.track(next,false);
-            tracker.track(next,false);
-            tracker.track(next,false);
-            tracker.track(next,false);
-            assertEquals(1,events.stream().filter("live_startup_aim_complete"::equals).count());
-            mount.verify();
-        }
-    }
-
-    @Test public void exactMatchSkipsStartupAndProximityPauseResumesWithoutAnotherStartup() throws Exception {
-        try(Mount mount=new Mount(List.of(
-            reply("f1","=101"),encoder(1,100),
             reply("f1","=101"),encoder(1,100),reply("G130","="),period(1,PAN_PERIOD),reply("J1","="),
             reply("K1","="),reply("f1","=101"),encoder(1,115)))) {
             var tracker=new LiveTracking(mount.client((n,f)->{}),CPR,TIMING,null,true,1.0,()->true,v->{});
-            tracker.offerStartupTarget(1,100,100,Long.MAX_VALUE);
             tracker.track(null,false);
             tracker.track(new LiveTracking.Targets(2,2,150,null,1,100),false);
             tracker.track(null,true);
             tracker.track(null,true);
             tracker.track(null,false);
             tracker.track(new LiveTracking.Targets(3,3,80,null,1,100),false);
-            mount.verify();
-        }
-    }
-
-    @Test public void failedStartupSetterDoesNotRetryOnTheSamePublication() throws Exception {
-        try (Mount mount=new Mount(List.of(reply("f1","=101"),encoder(1,100),reply("G131","!0")))) {
-            var tracker=new LiveTracking(mount.client((n,f)->{}),CPR,TIMING,null,true,1.0,()->true,v->{});
-            var first=new LiveTracking.Targets(1,1,80,null,1,200);
-            tracker.offerStartupTarget(first.packet(),first.pan(),first.surferRangeM(),Long.MAX_VALUE);
-            tracker.track(null,false);
-            tracker.track(null,false);
-            mount.verify();
-        }
-    }
-
-    @Test public void stationaryLoRaAimsOnceWithNoDirectionPublication() throws Exception {
-        var pivot=new GoTo.Point(-28.07012,153.3870,0);
-        var gp=new LiveGpsFilter(pivot,4,2000,2000,35,(event,values)->{});
-        var source=new LiveGpsSource(0);
-        var gate=new LiveRangeGate(pivot,5);
-        var events=new CopyOnWriteArrayList<String>();
-        try(Mount mount=new Mount(List.of(reply("f1","=101"),encoder(1,100),reply("G131","="),
-            period(1,PAN_PERIOD),reply("J1","="),encoder(1,80),reply("K1","=")))) {
-            var tracker=new LiveTracking(mount.client((name,fields)->events.add(name)),CPR,TIMING,null,true,1.0,()->true,s->{});
-            for(int i=0;i<89;i++) {
-                var packet=LoRaTelemetry.parse("RX,GPS,"+(2121+i)+","+(1000+500*i)+",-28.07012,153.38716,25,0.6,-75,10,0");
-                var position=source.toFilterInput(packet,500L*i,pivot,0);
-                gp.accept(position,500L*i);
-                gate.observe(position,tracker.needsStartupTarget());
-                var first=gate.takeFirst();
-                if(first!=null) tracker.offerStartupTarget(first.packet().sequence,80,16,Long.MAX_VALUE);
-                assertNull(gp.latest());
-                tracker.track(null,gate.inside());
-            }
-            assertEquals(1,events.stream().filter("live_pan_start_sent"::equals).count());
-            assertEquals(1,events.stream().filter("live_startup_aim_complete"::equals).count());
-            mount.verify();
-        }
-    }
-
-    @Test public void expiredStartupWaitsForAnotherFix() throws Exception {
-        try(Mount mount=new Mount(List.of(reply("f1","=101"),encoder(1,100)))) {
-            var tracker=new LiveTracking(mount.client((n,f)->{}),CPR,TIMING,null,true,1.0,()->true,s->{});
-            tracker.offerStartupTarget(1,99,10,-1);
-            tracker.track(null,false);
-            assertTrue(tracker.needsStartupTarget());
-            tracker.offerStartupTarget(2,100,10,Long.MAX_VALUE);
-            tracker.track(null,false);
-            assertFalse(tracker.startupPending());
             mount.verify();
         }
     }

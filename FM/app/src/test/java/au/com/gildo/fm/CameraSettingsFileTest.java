@@ -6,10 +6,65 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class CameraSettingsFileTest {
+    @org.junit.Test public void manualRecordingResolutionDefaultsToAutoAndRoundTripsAsNumber() throws Exception {
+        String key="Manual recording resolution";
+        String[] values=SettingsFile.decode(new org.json.JSONObject(),FmService.DEFAULTS.clone());
+        org.junit.Assert.assertFalse(new CameraSettings(values).manualResolution);
+        org.json.JSONObject manual=new org.json.JSONObject().put(key,1);
+        values=SettingsFile.decode(manual,values);
+        org.junit.Assert.assertTrue(new CameraSettings(values).manualResolution);
+        org.junit.Assert.assertEquals(1,SettingsFile.settingsDocument(values).getJSONObject("settings").get(key));
+        try {
+            SettingsFile.decode(manual.put(key,2),values);
+            org.junit.Assert.fail("Expected invalid resolution mode");
+        } catch(IllegalArgumentException expected) {
+            org.junit.Assert.assertTrue(expected.getMessage().contains(key));
+        }
+    }
     private final String[] defaults=FmService.DEFAULTS.clone();
     private final String bandsKey=FmService.KEYS[CameraSettings.BANDS];
     private final String mappingKey=FmService.KEYS[CameraSettings.MAPPING];
     private final String scalesKey=FmService.KEYS[CameraSettings.SCALES];
+
+    @Test public void sxPollIntervalDefaultsToTwoSecondsAndRoundTripsSeparatelyFromZoomScaleInterval() throws Exception {
+        String key="Canon SX polling interval (s)";
+        JSONObject fields=new JSONObject();
+        String[] initial=SettingsFile.decode(fields,defaults);
+        assertEquals(2000,new CameraSettings(initial).pollIntervalMs);
+        SettingsFile.upgradeSettingsFields(fields,initial);
+        assertEquals(2,fields.getDouble(key),0);
+        fields.put(key,6.5);
+        String[] changed=SettingsFile.decode(fields,defaults);
+        assertEquals(6500,new CameraSettings(changed).pollIntervalMs);
+        assertEquals(10,new CameraSettings(changed).zoomSwitchSeconds,0);
+        assertEquals(6.5,SettingsFile.settingsDocument(changed).getJSONObject("settings").getDouble(key),0);
+        fields.put(key,0);
+        assertThrows(IllegalArgumentException.class,()->SettingsFile.decode(fields,defaults));
+    }
+
+    @Test public void fieldDefaultsAndNewRecordingTimersRoundTripWithoutOverwritingSavedValues() throws Exception {
+        JSONObject fields=new JSONObject();
+        String[] loaded=SettingsFile.decode(fields,defaults);
+        SettingsFile.upgradeSettingsFields(fields,loaded);
+        CameraSettings camera=new CameraSettings(loaded);
+        assertEquals(60_000,camera.rideOffMs);
+        assertEquals(180_000,camera.fullHdMs);
+        assertEquals(600_000,camera.heatCooldownMs);
+        assertEquals("192.168.4.2",loaded[4]);
+        assertEquals("192.168.4.4",camera.cameraHost);
+        assertEquals("8",loaded[FmService.LIVE_GPS_HOLD]);
+        assertEquals("13",loaded[FmService.LIVE_PAN_LEAD]);
+        assertEquals("1.1",loaded[FmService.LIVE_PAN_SPEED_MULTIPLIER]);
+        assertEquals("",loaded[MountCoordinates.LATITUDE]);
+        assertEquals("",loaded[LandmarkCalibration.LANDMARK_LAT]);
+        fields.put(FmService.KEYS[FmService.CANON_FHD_MIN],"4.5");
+        fields.put(FmService.KEYS[FmService.LIVE_PAN_LEAD],"35");
+        String[] edited=SettingsFile.decode(fields,defaults);
+        assertEquals(270_000,new CameraSettings(edited).fullHdMs);
+        assertEquals("35",edited[FmService.LIVE_PAN_LEAD]);
+        fields.put(FmService.KEYS[FmService.CANON_FHD_MIN],"0");
+        assertThrows(IllegalArgumentException.class,()->SettingsFile.decode(fields,defaults));
+    }
 
     @Test public void upgradesMissingAndQuotedCameraFieldsOnce() throws Exception {
         JSONObject fields=new JSONObject();
@@ -19,7 +74,7 @@ public class CameraSettingsFileTest {
         fields.put(scalesKey,"1.5,2");
         String[] loaded=SettingsFile.decode(fields,defaults);
         assertTrue(SettingsFile.upgradeSettingsFields(fields,loaded));
-        assertEquals(18,fields.getJSONObject(bandsKey).getJSONArray("bands").length());
+        assertEquals(23,fields.getJSONObject(bandsKey).getJSONArray("bands").length());
         assertEquals(102,fields.getJSONArray(mappingKey).length());
         assertEquals(1.5,fields.getJSONArray(scalesKey).getDouble(0),0);
         assertEquals("3",fields.getString("Canon clip limit (minutes)"));
@@ -44,7 +99,7 @@ public class CameraSettingsFileTest {
         String key="Live pan speed multiplier";
         JSONObject fields=new JSONObject();
         SettingsFile.upgradeSettingsFields(fields,SettingsFile.decode(fields,defaults));
-        assertEquals("1.0",fields.getString(key));
+        assertEquals("1.1",fields.getString(key));
         fields.put(key,1.3);
         String[] settings=SettingsFile.decode(fields,defaults);
         assertEquals(1.3,SettingsFile.settingsDocument(settings).getJSONObject("settings").getDouble(key),0);

@@ -11,9 +11,9 @@ final class LiveTracking {
     // Keep recent reply ports distinct without exhausting the pool in long sessions.
     static final int RETAINED_REPLY_PORTS = 2048;
 
-    record Targets(long packet, long revision, int pan, Integer tilt, Integer panDirection, double surferRangeM) {
+    record Targets(long packet, long revision, int pan, Integer tilt, int panDirection, double surferRangeM) {
         Targets {
-            if (panDirection != null && panDirection != 1 && panDirection != -1)
+            if (panDirection != 1 && panDirection != -1)
                 throw new IllegalArgumentException("A published GP target requires an encoder direction");
         }
     }
@@ -30,12 +30,11 @@ final class LiveTracking {
     private final Consumer<String> progress;
     private Targets target, evaluatedAtRest;
     private GoTo.PanSample lastPanSample;
+    final LiveSpeedReport.PanHistory panFeedback = new LiveSpeedReport.PanHistory();
     private long panPosition, targetPosition;
     private int activeDirection;
     private boolean slewing, tiltMayBeMoving;
-    private boolean startupPending = true, nearMount;
-    private Targets startupTarget;
-    private double startupValidUntil;
+    private boolean nearMount, settling;
     private String panState = "Idle";
     private long lastPanStartReply = -1;
 
@@ -62,20 +61,32 @@ final class LiveTracking {
 
     String panState() { return panState; }
 
-    boolean needsStartupTarget() { return startupPending && startupTarget == null; }
+    boolean panMayBeMoving() { return slewing || settling; }
 
-    boolean startupPending() { return startupPending; }
-
-    void discardUnstartedAim() {
-        if (!slewing) startupTarget = null;
+    GoTo.PanSample monitorPan() throws IOException {
+        if (settling) settling = exchange(mount::panMoving);
+        return exchange(mount::readPan);
     }
 
-    void offerStartupTarget(long packet, int pan, double rangeM, double validUntil) {
-        Targets candidate = new Targets(packet, 0, pan, null, null, rangeM);
-        if (!needsStartupTarget()) return;
-        startupValidUntil = validUntil;
-        startupTarget = candidate;
-        mount.trace.event("live_startup_aim_target", "packet", candidate.packet(), "targetCount", candidate.pan());
+    void stopActiveTilt() throws IOException {
+        if (tiltMayBeMoving) {
+            exchange(() -> mount.stopAxis(2, sent -> {}));
+            tiltMayBeMoving = false;
+        }
+    }
+
+    void yieldPan() throws IOException {
+        if (slewing || exchange(mount::panMoving)) stopPan("Position Recovery");
+    }
+
+    void resumeAfterRecovery(GoTo.PanSample sample) {
+        target = evaluatedAtRest = null;
+        lastPanSample = sample;
+        panPosition = sample.count();
+        panFeedback.encoder(sample, true);
+        settling = false;
+        panState = "Stopped";
+        tiltMayBeMoving = false;
     }
 
     void track(Targets fresh, boolean insideMinimum) {
@@ -84,60 +95,55 @@ final class LiveTracking {
             boolean entering = !nearMount;
             if (entering) {
                 nearMount = true;
-                discardUnstartedAim();
                 evaluatedAtRest = null;
                 mount.trace.event("live_range_hold", "slewing", slewing);
             }
             try {
                 if (slewing) {
                     stopPan("Surfer inside minimum distance");
-                    if (startupPending) finishStartup("Surfer inside minimum distance");
                 }
             } catch (IOException e) { mount.trace.event("live_range_stop_failed", "axis", 1, "reason", e.toString()); }
             try {
-                if (tiltMayBeMoving) {
-                    exchange(() -> mount.stopAxis(2, sent -> {}));
-                    tiltMayBeMoving = false;
-                }
+                stopActiveTilt();
             } catch (IOException e) { mount.trace.event("live_range_stop_failed", "axis", 2, "reason", e.toString()); }
             if (entering) progress.accept("Live Tracking · Surfer too close · waiting for an in-range fix");
             return;
         }
-        if (startupPending && !slewing && GoTo.now() > startupValidUntil) startupTarget = null;
         if (nearMount) {
-            Targets resume = startupPending ? startupTarget : fresh;
-            if (resume == null) return;
+            if (fresh == null) return;
             nearMount = false;
-            mount.trace.event("live_range_resume", "packet", resume.packet());
+            mount.trace.event("live_range_resume", "packet", fresh.packet());
             progress.accept("Live Tracking · Surfer back in range");
         }
-        if (startupPending) {
-            if (startupTarget != null) advance(startupTarget, true);
-        } else {
-            tick(fresh);
-        }
+        tick(fresh);
     }
 
-    void tick(Targets fresh) { advance(fresh, false); }
-
-    private void advance(Targets fresh, boolean startup) {
+    void tick(Targets fresh) {
         if (fresh != null && fresh != target) {
             if (lastPanSample != null) {
-                targetPosition += AimAtSurfer.shortestStep(fresh.pan(), target.pan(), panCpr);
+                targetPosition = target == null
+                    ? panPosition + AimAtSurfer.shortestStep(fresh.pan(), lastPanSample.count(), panCpr)
+                    : targetPosition + AimAtSurfer.shortestStep(fresh.pan(), target.pan(), panCpr);
             }
             target = fresh;
         }
         if (!slewing && (fresh == null || fresh == evaluatedAtRest)) return;
 
         try {
-            if (!startup && slewing && fresh != null && fresh.panDirection() != activeDirection) {
+            if (slewing && fresh != null && fresh.panDirection() != activeDirection) {
                 mount.trace.event("live_gp_reversal", "packet", fresh.packet(), "positionRevision", fresh.revision(),
                     "activeEncoderDirection", activeDirection, "gpEncoderDirection", fresh.panDirection());
                 stopPan("GP reversal");
                 return;
             }
             if (!slewing) {
-                if (exchange(mount::panMoving)) { panState = "Moving"; return; }
+                if (exchange(mount::panMoving)) {
+                    settling = true;
+                    panFeedback.unknown(GoTo.now());
+                    panState = "Moving";
+                    return;
+                }
+                settling = false;
                 panState = "Stopped";
             }
 
@@ -145,6 +151,7 @@ final class LiveTracking {
             try {
                 sample = exchange(mount::readPan);
             } catch (IOException failure) {
+                panFeedback.unknown(GoTo.now());
                 if (active.getAsBoolean()) {
                     mount.trace.event("live_pan_feedback_failed", "packet", target.packet(), "positionRevision", target.revision(),
                         "slewing", slewing, "reason", failure.getMessage());
@@ -159,57 +166,31 @@ final class LiveTracking {
                 panPosition += GoTo.delta(count, lastPanSample.count());
             }
             lastPanSample = sample;
+            panFeedback.encoder(sample, !slewing);
             long remaining = targetPosition - panPosition;
-            int direction;
-            if (slewing) direction = activeDirection;
-            else if (startup) {
-                remaining = AimAtSurfer.shortestStep(target.pan(), count, panCpr);
-                targetPosition = panPosition + remaining;
-                direction = Long.signum(remaining);
-            } else direction = target.panDirection();
+            int direction = slewing ? activeDirection : target.panDirection();
             long gap = remaining * direction;
             mount.trace.event("live_pan_sample", "packet", target.packet(), "count", count,
                 "targetCount", target.pan(), "sampleMs", sample.timeMs(), "direction", direction,
                 "gapCounts", gap, "slewing", slewing);
 
-            if (!slewing && !startup) evaluatedAtRest = fresh;
-            if (startup && !slewing && remaining == 0) {
-                finishStartup("Already on target");
-                evaluatedAtRest = fresh;
-                return;
-            }
+            if (!slewing) evaluatedAtRest = fresh;
             if (gap > 0) {
-                if (!slewing) {
-                    try {
-                        startPan(direction);
-                    } catch (IOException failure) {
-                        if (startup && !slewing && active.getAsBoolean()) {
-                            evaluatedAtRest = target;
-                            finishStartup("Start failed: " + failure.getMessage());
-                        }
-                        throw failure;
-                    }
-                }
+                if (!slewing) startPan(direction);
             } else if (slewing) {
                 mount.trace.event("live_pan_crossing", "packet", target.packet(), "positionRevision", target.revision(),
                     "crossingMs", sample.timeMs(), "gapCounts", gap);
-                stopPan(startup ? "Startup target crossed" : "Target crossed");
+                stopPan("Target crossed");
                 evaluatedAtRest = target;
-                if (startup) { finishStartup("Target crossed"); return; }
                 if (!tiltDisabled && fresh != null) dispatchTilt(fresh);
             }
         } catch (IOException failure) {
+            panFeedback.unknown(GoTo.now());
             if (active.getAsBoolean()) {
                 mount.trace.event("live_command_failed", "packet", target.packet(), "reason", failure.getMessage());
                 progress.accept("Live Tracking · " + failure.getMessage());
             }
         }
-    }
-
-    private void finishStartup(String reason) {
-        startupPending = false;
-        startupTarget = null;
-        mount.trace.event("live_startup_aim_complete", "packet", target.packet(), "reason", reason);
     }
 
     private void startPan(int direction) throws IOException {
@@ -231,6 +212,7 @@ final class LiveTracking {
         exchange(() -> mount.setStepPeriod(1, panPeriod));
         try {
             lastPanStartReply = exchange(() -> mount.startAxis(1, sent -> {
+                panFeedback.start(sent);
                 panRate = commandedRate;
                 acknowledgedStop = null;
                 slewing = true;
@@ -254,11 +236,12 @@ final class LiveTracking {
     private void stopPan(String reason) throws IOException {
         panState = "Stop requested";
         long ack = exchange(() -> mount.stopAxis(1, sent ->
-            mount.trace.event("live_pan_stop_sent", "packet", target.packet(), "positionRevision", target.revision(),
+            mount.trace.event("live_pan_stop_sent", "packet", target == null ? null : target.packet(), "positionRevision", target == null ? null : target.revision(),
                 "sentMs", sent, "reason", reason)));
         slewing = false;
         acknowledgedStop = reason;
-        mount.trace.event("live_pan_stop_ack", "packet", target.packet(), "positionRevision", target.revision(),
+        settling = true;
+        mount.trace.event("live_pan_stop_ack", "packet", target == null ? null : target.packet(), "positionRevision", target == null ? null : target.revision(),
             "replyMs", ack, "reason", reason);
         progress.accept("Live Tracking · Pan Stop accepted");
     }

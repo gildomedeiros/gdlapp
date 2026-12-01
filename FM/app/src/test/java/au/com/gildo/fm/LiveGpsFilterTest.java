@@ -45,7 +45,7 @@ public class LiveGpsFilterTest {
 
     @Test public void forwardSpikeDoesNotReverseThreeCorrectedClockwiseFixes() {
         startClockwise();
-        input(5, 22, 100);
+        input(5, 9.6, 100); // Forward spike, within the separate jump-speed cutoff.
         input(6, 8, 100);
         assertRule(1, 6, "counterclockwise direction (1/3)");
         assertEquals(5, filter.latest().fix().packet().sequence);
@@ -248,18 +248,18 @@ public class LiveGpsFilterTest {
         assertEquals(0, filter.latest().panLeadM(), 0);
         input(5, 6.4, 100);
         assertEquals(0, filter.latest().panLeadM(), 0);
-        input(6, 6.8, 115);
+        input(6, 6.8, 105);
         assertEquals(0, filter.latest().panLeadM(), 0);
 
-        input(7, 8.8, 115);
+        input(7, 8.8, 105);
         assertEquals(5, filter.latest().panLeadM(), 0);
         GoTo.Point fix = filter.latest().fix().target(), target = filter.latest().panTarget();
-        assertEquals(115, Geo.distance(MOUNT.lat(), MOUNT.lon(), target.lat(), target.lon()), .0001);
+        assertEquals(105, Geo.distance(MOUNT.lat(), MOUNT.lon(), target.lat(), target.lon()), .0001);
         assertEquals(8.8, Geo.bearing(MOUNT.lat(), MOUNT.lon(), fix.lat(), fix.lon()), .0001);
-        assertEquals(8.8 + Math.toDegrees(5.0 / 115),
+        assertEquals(8.8 + Math.toDegrees(5.0 / 105),
             Geo.bearing(MOUNT.lat(), MOUNT.lon(), target.lat(), target.lon()), .0001);
 
-        input(8, 9.2, 115);
+        input(8, 9.2, 105);
         assertEquals(8, filter.latest().fix().packet().sequence);
         assertEquals(5, filter.latest().panLeadM(), 0);
     }

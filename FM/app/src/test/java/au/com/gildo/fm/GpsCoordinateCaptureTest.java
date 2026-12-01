@@ -6,23 +6,24 @@ import java.util.List;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
-public class LandmarkGpsCaptureTest {
+public class GpsCoordinateCaptureTest {
     private final String[] original=FmService.DEFAULTS.clone();
-    private final LandmarkGpsCapture capture=new LandmarkGpsCapture(1000);
+    private final GpsCoordinateCapture capture=new GpsCoordinateCapture(1000,GpsCoordinateCapture.Target.LANDMARK);
     private final List<String> events=new ArrayList<>();
     private final GoTo.Trace log=(name,fields)->events.add(name);
     private long now=1000, sequence;
     private String[] saved;
 
-    public LandmarkGpsCaptureTest() {
+    public GpsCoordinateCaptureTest() {
+        MountCoordinates.apply("-28.001, 153.001",original);
         MountCoordinates.apply("-28, 153",original,18,19,LandmarkCalibration.COORDINATES);
         new LandmarkCalibration(30,2).saveReference(original,new GoTo.Encoders(123,456));
     }
-    private LandmarkGpsCapture.Reading gps(double lat,long at) {
-        return new LandmarkGpsCapture.Reading(LoRaTelemetry.parse("RX,GPS,"+(++sequence)+","+sequence*500+
+    private GpsCoordinateCapture.Reading gps(double lat,long at) {
+        return new GpsCoordinateCapture.Reading(LoRaTelemetry.parse("RX,GPS,"+(++sequence)+","+sequence*500+
             ","+lat+",153.2,25,0.6,-75,10,0"),at);
     }
-    private LandmarkGpsCapture.Result run(LandmarkGpsCapture.Receiver receiver,long delay) {
+    private GpsCoordinateCapture.Result run(GpsCoordinateCapture.Receiver receiver,long delay) {
         return capture.run(original,receiver,()->now,()->now+=delay,next->saved=next,status->{},log);
     }
     @Test public void savesTenFreshSamplesAndLogsTheAverage() {
@@ -34,10 +35,32 @@ public class LandmarkGpsCaptureTest {
         assertEquals(5500,now);
         assertEquals(-28.1,Double.parseDouble(saved[18]),0.000001);
         assertEquals(153.2,Double.parseDouble(saved[19]),1e-8);
+        assertEquals(MountCoordinates.format(original),MountCoordinates.format(saved));
         assertEquals(10,events.stream().filter("landmark_gps_sample"::equals).count());
         assertTrue(events.contains("landmark_batch_selected"));
         assertNotNull(result.coordinates());
         assertFalse(LandmarkCalibration.hasReference(saved));
+    }
+    @Test public void mountCaptureWritesOnlyTheMountPairAndInvalidatesOldAimCalibration() {
+        var mount=new GpsCoordinateCapture(now,GpsCoordinateCapture.Target.MOUNT);
+        var result=mount.run(original,add->add.accept(gps(sequence%2==0?-28.10001:-28.09999,now)),
+            ()->now,()->now+=500,next->saved=next,status->{},log);
+        assertTrue(result.message().startsWith("Saved mount"));
+        assertEquals(-28.1,Double.parseDouble(saved[MountCoordinates.LATITUDE]),1e-8);
+        assertEquals(153.2,Double.parseDouble(saved[MountCoordinates.LONGITUDE]),1e-8);
+        assertEquals(original[LandmarkCalibration.LANDMARK_LAT],saved[LandmarkCalibration.LANDMARK_LAT]);
+        assertEquals(original[LandmarkCalibration.LANDMARK_LON],saved[LandmarkCalibration.LANDMARK_LON]);
+        assertEquals(10,events.stream().filter("mount_gps_sample"::equals).count());
+        assertTrue(events.contains("mount_batch_selected"));
+        assertTrue(events.contains("mount_capture_result"));
+        assertFalse(LandmarkCalibration.hasReference(saved));
+    }
+    @Test public void failedMountCapturePreservesSavedCoordinatesAndReference() {
+        var mount=new GpsCoordinateCapture(now,GpsCoordinateCapture.Target.MOUNT);
+        var result=mount.run(original,add->{},()->now,()->now+=1000,next->fail("Unexpected write"),status->{},log);
+        assertNull(result.coordinates());
+        assertTrue(result.message().contains("mount coordinates retained"));
+        assertTrue(LandmarkCalibration.hasReference(original));
     }
     @Test public void requiresFourSecondsAndRejectsWideScatter() {
         var result=run(add->add.accept(gps(sequence%2==0?-28:-28.1,now)),300);

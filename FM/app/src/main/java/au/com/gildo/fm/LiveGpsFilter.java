@@ -8,8 +8,10 @@ import java.util.Locale;
 
 /** GP's filtered, revisioned output for one Live Tracking session. */
 final class LiveGpsFilter {
-    static final int DEFAULT_HOLD_FIXES = 4;
-    static final int DEFAULT_PAN_LEAD_M = 35;
+    static final int DEFAULT_HOLD_FIXES = 8;
+    static final int DEFAULT_JUMP_CUTOFF_KMH = 50;
+    static final int DEFAULT_WAVE_RIDE_THRESHOLD_KMH = 12;
+    static final int DEFAULT_PAN_LEAD_M = 13;
     static final int DEFAULT_STATIONARY_CONFIRMATION_MS = 2_000;
     private static final int REQUIRED_DIRECTION_FIXES = 3;
     private static final double STATIONARY_RADIUS_M = 1.5;
@@ -47,9 +49,18 @@ final class LiveGpsFilter {
     private boolean leadActive;
     private boolean gap;
     private long revision;
+    private final double jumpCutoffKmh;
+    private LoRaTelemetry trusted, rejectedJump;
+    private long lastSenderMs = -1;
 
     LiveGpsFilter(GoTo.Point mount, int maxHeld, double maxAgeMs, int stationaryConfirmationMs,
                   double panLeadM, GoTo.Trace log) {
+        this(mount, maxHeld, maxAgeMs, stationaryConfirmationMs, panLeadM, DEFAULT_JUMP_CUTOFF_KMH, log);
+    }
+
+    LiveGpsFilter(GoTo.Point mount, int maxHeld, double maxAgeMs, int stationaryConfirmationMs,
+                  double panLeadM, double jumpCutoffKmh, GoTo.Trace log) {
+        this.jumpCutoffKmh = jumpCutoffKmh;
         this.mount = mount;
         this.maxHeld = maxHeld;
         this.maxAgeMs = maxAgeMs;
@@ -61,7 +72,13 @@ final class LiveGpsFilter {
     Snapshot latest() { return latest; }
     RuleStatus currentRule() { return currentRule; }
 
+    static boolean waveRideDetected(double surferGroundKmh, double thresholdKmh) {
+        return surferGroundKmh > thresholdKmh;
+    }
+
     void resetInput() {
+        trusted = rejectedJump = null;
+        lastSenderMs = -1;
         previous = null;
         stationaryAnchor = null;
         stationaryPosition = null;
@@ -90,7 +107,35 @@ final class LiveGpsFilter {
         decision(4, packet, "reject", reason);
     }
 
-    void accept(LiveGpsSource.Fix input, long now) {
+    boolean accept(LiveGpsSource.Fix input, long now) {
+        LoRaTelemetry next = input.packet();
+        // The receiver has already verified the packet order, including sender restarts.
+        if (lastSenderMs >= 0 && ((next.senderMs - lastSenderMs) & 0xffffffffL) >= 0x80000000L)
+            resetInput();
+        lastSenderMs = next.senderMs;
+        if (trusted != null) {
+            long elapsed = (next.senderMs - trusted.senderMs) & 0xffffffffL;
+            double distance = Geo.distance(trusted.lat, trusted.lon, next.lat, next.lon);
+            double kmh = elapsed > 0 ? distance * 3600 / elapsed : Double.NaN;
+            boolean repeat = rejectedJump != null && next.lat == rejectedJump.lat && next.lon == rejectedJump.lon;
+            if (repeat || elapsed == 0 || kmh > jumpCutoffKmh) {
+                rejectedJump = next;
+                String reason = repeat ? "Repeated rejected coordinate" : elapsed == 0 ? "No elapsed GPS time" : "GPS jump exceeds cutoff";
+                log.event("live_gps_jump_rejected", "packet", next.sequence, "anchorPacket", trusted.sequence,
+                    "senderMs", next.senderMs, "latitude", next.lat, "longitude", next.lon,
+                    "distanceM", distance, "intervalMs", elapsed, "speedKmh", Double.isFinite(kmh) ? kmh : null,
+                    "cutoffKmh", jumpCutoffKmh, "reason", reason);
+                showRule(8, next.sequence, reason);
+                return false;
+            }
+        }
+        trusted = next;
+        rejectedJump = null;
+        applyRules(input, now);
+        return true;
+    }
+
+    private void applyRules(LiveGpsSource.Fix input, long now) {
         long packet = input.packet().sequence;
         GoTo.Point point = input.target();
         double bearing;

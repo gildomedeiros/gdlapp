@@ -254,6 +254,7 @@ final class SettingsFile {
 
     private static Object fileValue(int index,String value) throws Exception {
         if(index==FmService.TILT_DISABLE || index==FmService.MANUAL_CAMERA) return Boolean.valueOf(value);
+        if(index==FmService.MANUAL_RECORDING_RESOLUTION) return CameraSettings.manualResolution(value)?1:0;
         if(index==CameraSettings.BANDS) return new JSONObject(value);
         if(index==CameraSettings.MAPPING) return new JSONArray(value);
         if(index==CameraSettings.SCALES) return new JSONArray(ZoomPlan.parse(value,true));

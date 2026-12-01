@@ -4,8 +4,8 @@ package au.com.gildo.fm;
 record ConnectionFlag(Level level, String label) {
     enum Level { IDLE, PENDING, GOOD, FAILED }
     enum Channel {
-        GDL("Hotspot Wi-Fi"), GPS("GPS"), GTI("GTi"), CALIBRATION("Calibration"), CANON("Canon link"), RECORDING("Recording"),
-        EVENTS("Canon events"), ZOOM("Zoom");
+        GDL("Hotspot Wi-Fi"), GPS("GPS"), GTI("GTi"), CALIBRATION("Calibration"), TARGET_ELEVATION("Target elevation"), CANON("Canon link"), RECORDING("Recording"),
+        EVENTS("Canon events"), ZOOM("Zoom"), VIDEO_INPUT("Video input");
 
         final String title;
         Channel(String title) { this.title = title; }
