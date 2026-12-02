@@ -80,15 +80,11 @@ final class LiveSpeedReport {
         this.waveRideThresholdKmh = waveRideThresholdKmh;
     }
 
-    private long rideOffSince = -1;
-    private long rideValidUntil = -1;
+    private long lastRideDetectedAt = -1;
 
-    long confirmedOffSince(long now) {
-        return now <= rideValidUntil ? rideOffSince : -1;
-    }
+    long lastRideDetectedAt() { return lastRideDetectedAt; }
 
     void resetGps() {
-        rideOffSince = rideValidUntil = -1;
         positions.clear();
         waitingForFixes = true;
     }
@@ -111,7 +107,6 @@ final class LiveSpeedReport {
         Position last = positions.isEmpty() ? null : positions.get(positions.size() - 1);
         if (last == null || positions.size() < 2 || now - last.time > maxAgeMs) {
             waitingForFixes = true;
-            rideOffSince = rideValidUntil = -1;
             if (now < nextReport) return;
             if (rideFeed != null) rideFeed.publish(null,now,now,last == null ? null : last.id);
             String reason = last == null ? "No accepted GPS fix" :
@@ -144,9 +139,7 @@ final class LiveSpeedReport {
         double rate = 3600.0 / duration;
         double surferGroundKmh = ground * rate;
         boolean detected = LiveGpsFilter.waveRideDetected(surferGroundKmh,waveRideThresholdKmh);
-        if (detected) rideOffSince = -1;
-        else if (confirmedOffSince(now) < 0) rideOffSince = now;
-        rideValidUntil = last.time + (long)maxAgeMs;
+        if (detected) lastRideDetectedAt = now;
         if (rideFeed != null) rideFeed.publish(detected,now,last.time + (long)maxAgeMs,last.id);
         log.event("live_speed_window", "firstFixId", firstId, "lastFixId", last.id, "startMs", start,
             "endMs", last.time, "durationMs", duration, "rangeM", last.range,

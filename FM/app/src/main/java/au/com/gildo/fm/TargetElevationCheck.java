@@ -7,8 +7,18 @@ import java.util.function.BooleanSupplier;
 /** A sight check uses one measured horizontal range and the current landmark reference. */
 final class TargetElevationCheck {
     static final int TARGET = 11;
-    enum Action { PAN_LEFT, PAN_RIGHT, AIM, TILT_UP, TILT_DOWN, SAVE }
+    // Allow stopped encoder readings to settle by up to 1/20 of a 0.1° tilt nudge.
+    private static final double SETTLING_TOLERANCE_DEG = 0.005;
+    enum Action { PAN_LEFT, PAN_RIGHT, AIM, TILT_UP, TILT_DOWN, KEEP, SAVE }
+    record Confirmation(double height, double range) {
+        String description() {
+            return LiveGpsSource.formatMetres(height)+" m at "+LiveGpsSource.formatMetres(range)+" m";
+        }
+    }
     record Reading(double range, int pan, int tilt, double saved, double proposed) {
+        Confirmation keepSaved() {
+            return new Confirmation(saved,range);
+        }
         String comparison() {
             return String.format(Locale.US, "Target elevation · %.3f m → %.3f m · checked at %s m",
                 saved, proposed, LiveGpsSource.formatMetres(range));
@@ -50,10 +60,26 @@ final class TargetElevationCheck {
         return new Reading(range, enc.pan(), enc.tilt(), saved, proposed);
     }
 
-    static void requireSamePointing(Reading reading, GoTo.Encoders enc) throws IOException {
-        if (reading == null || Math.abs(GoTo.delta(enc.pan(),reading.pan())) > 1
-            || Math.abs(GoTo.delta(enc.tilt(),reading.tilt())) > 1)
-            throw new IOException("Camera position changed. Aim at the check distance again.");
+    static Confirmation snapshot(GoTo gt, GoTo.Reference ref, int tiltCpr, double range) throws IOException {
+        var tilt = gt.readEncoder(2);
+        double metres = Math.rint(height(ref,tilt.count(),tiltCpr,range) * 1000) / 1000;
+        gt.trace.event("target_elevation_snapshot","tiltCount",tilt.count(),"readMs",tilt.timeMs(),
+            "rangeM",range,"heightM",metres);
+        return new Confirmation(metres,range);
+    }
+
+    static void requireSamePointing(Reading reading, GoTo.Encoders enc, int panCpr, int tiltCpr) throws IOException {
+        if (reading == null) throw new IOException("Aim at the check distance again.");
+        int panChange = Math.abs(GoTo.delta(enc.pan(),reading.pan()));
+        int tiltChange = Math.abs(GoTo.delta(enc.tilt(),reading.tilt()));
+        if (panChange > settlingCounts(panCpr) || tiltChange > settlingCounts(tiltCpr)) {
+            throw new IOException("Camera position changed (pan "+panChange+" counts, tilt "+tiltChange+
+                " counts). Aim at the check distance again.");
+        }
+    }
+
+    private static int settlingCounts(int countsPerRevolution) {
+        return Math.max(1,(int)(countsPerRevolution * SETTLING_TOLERANCE_DEG / 360.0));
     }
 
     static void move(GoTo gt, int axis, int from, int to, int cpr, BooleanSupplier active)

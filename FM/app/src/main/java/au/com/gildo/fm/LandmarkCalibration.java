@@ -57,12 +57,12 @@ record LandmarkCalibration(double bearing, double elevation) {
     static final class Session {
         private String[] captured;
         private String reason="New FM session";
-        private TargetElevationCheck.Reading elevationCheck;
+        private TargetElevationCheck.Confirmation elevationCheck;
 
         synchronized void beginSightCheck() { elevationCheck=null; }
 
         synchronized void checkTargetValue(String[] values) {
-            if (elevationCheck!=null && !sameHeight(values,elevationCheck.proposed())) elevationCheck=null;
+            if (elevationCheck!=null && !sameHeight(values,elevationCheck.height())) elevationCheck=null;
         }
 
         private boolean sameHeight(String[] values,double height) {
@@ -76,14 +76,14 @@ record LandmarkCalibration(double bearing, double elevation) {
             return "";
         }
 
-        synchronized void verifiedElevation(String[] values,TargetElevationCheck.Reading reading) {
-            if (reasonFor(values)!=null || !sameHeight(values,reading.proposed()))
+        synchronized void verifiedElevation(String[] values,TargetElevationCheck.Confirmation confirmation) {
+            if (reasonFor(values)!=null || !sameHeight(values,confirmation.height()))
                 throw new IllegalStateException("Calibration or target elevation changed before confirmation");
-            elevationCheck=reading;
+            elevationCheck=confirmation;
         }
 
-        synchronized TargetElevationCheck.Reading checkedElevation(String[] values) {
-            return reasonFor(values)==null && elevationCheck!=null && sameHeight(values,elevationCheck.proposed())
+        synchronized TargetElevationCheck.Confirmation checkedElevation(String[] values) {
+            return reasonFor(values)==null && elevationCheck!=null && sameHeight(values,elevationCheck.height())
                 ? elevationCheck : null;
         }
 

@@ -22,7 +22,7 @@ public final class FmService extends Service {
         LIVE_GPS_STATIONARY_MS=26, LIVE_PAN_LEAD=27, SIMULATOR_SHOT_WIDTH=28, LIVE_MIN_RANGE=37, MANUAL_CAMERA=38,
         LIVE_PAN_SPEED_MULTIPLIER=39, CANON_POLL_SECONDS=40, VIDEO_INPUT=41, LIVE_GPS_JUMP_KMH=42,
         WAVE_RIDE_THRESHOLD_KMH=43, CANON_RIDE_OFF_MIN=44, CANON_FHD_MIN=45, CANON_HEAT_MIN=46, MANUAL_RECORDING_RESOLUTION=47, PR_DISTANCE=48, PR_DELAY=49,
-        LIVE_GPS_DEPARTURE_RADIUS=50;
+        LIVE_GPS_DEPARTURE_RADIUS=50, PR_WAVE_WINDOW=51;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
@@ -35,7 +35,7 @@ public final class FmService extends Service {
         "Live pan speed multiplier","Canon SX polling interval (s)","Video input","Live GPS jump cutoff (km/h)",
         "Wave ride speed threshold (km/h)","Canon ride OFF delay (minutes)","Canon Full HD interval (minutes)",
         "Canon heat cooldown (minutes)","Manual recording resolution","PR distance (m)","PR delay (s)",
-        "Live GPS Rule 3 departure radius (m)"};
+        "Live GPS Rule 3 departure radius (m)","PR wave ride window (s)"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
@@ -44,7 +44,7 @@ public final class FmService extends Service {
         Integer.toString(LiveGpsFilter.DEFAULT_PAN_LEAD_M),Integer.toString(LiveFraming.DEFAULT_SHOT_WIDTH_M),
         "20","bands","40","1.648",CameraSettings.DEFAULT_BANDS,ZoomMapping.DEFAULT,"[1.0]","10","5","false","1.1","2",VideoInput.CANON.label,
         Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","5","30",
-        Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M)};
+        Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M),"60"};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -232,8 +232,10 @@ public final class FmService extends Service {
     private LiveGpsSource liveGps;
     private boolean calibrating;
     private volatile TargetElevationCheck.Reading sightReading;
+    private volatile String sightError;
+    String sightError() { return sightError; }
     TargetElevationCheck.Reading sightReading() { return sightReading; }
-    TargetElevationCheck.Reading confirmedSightReading() {
+    TargetElevationCheck.Confirmation confirmedSightReading() {
         String[] current=settings;
         return current==null?null:calibrationSession.checkedElevation(current);
     }
@@ -576,8 +578,7 @@ public final class FmService extends Service {
             if(calibrationSession.reasonFor(values)!=null) return ConnectionFlag.failed("Calibrate here first");
             var checked=calibrationSession.checkedElevation(values);
             if(checked==null) return ConnectionFlag.failed("Sight check required");
-            return ConnectionFlag.good(LiveGpsSource.formatMetres(checked.proposed())+" m at "+
-                LiveGpsSource.formatMetres(checked.range())+" m");
+            return ConnectionFlag.good(checked.description());
         }
         if(channel==ConnectionFlag.Channel.CALIBRATION) {
             String why=calibrationSession.reason();
@@ -1216,82 +1217,104 @@ public final class FmService extends Service {
     void adjustTarget(TargetElevationCheck.Action action,double range) {
         if(!canAdjustTarget()) return;
         TargetElevationCheck.Reading previous=sightReading;
+        sightError=null;
         begin("Adjust target elevation · "+action);
         worker.execute(()->{
             String id=UUID.randomUUID().toString().substring(0,12);
             String result;
             try(Trace log=new Trace(this,"FM-elevation-"+id+".jsonl",id)) {
                 try {
-                    String[] values=SettingsFile.cached(prefs);
-                    apply(values);
-                    var ref=reference();
-                    boolean fixedTilt=tiltDisabled(values);
-                    if(fixedTilt && (action==TargetElevationCheck.Action.TILT_UP || action==TargetElevationCheck.Action.TILT_DOWN))
-                        throw new IOException("Tilt nudges require tilt to be enabled");
-                    var mount=connectedMount();
-                    var gt=mount.client(log);
-                    int panCpr=mount.setup().panCpr(),tiltCpr=mount.setup().tiltCpr();
-                    if(!gt.readMotionStatus().stopped()) throw new IOException("Wait for both motors to stop");
-                    var enc=gt.captureReference();
-                    double saved=number(values,TargetElevationCheck.TARGET);
-                    log.event("target_elevation_action","action",action.name(),"fixedTilt",fixedTilt,"rangeM",range,"savedM",saved,
-                        "panCount",enc.pan(),"tiltCount",enc.tilt());
-                    if(!motionAllowed()) throw new IOException("FM stopping");
-                    if(action==TargetElevationCheck.Action.SAVE || action==TargetElevationCheck.Action.TILT_UP
-                            || action==TargetElevationCheck.Action.TILT_DOWN) {
-                        if(previous==null || previous!=sightReading || previous.range()!=range || previous.saved()!=saved)
-                            throw new IOException("Aim at the check distance again");
-                        TargetElevationCheck.requireSamePointing(previous,enc);
-                    }
-                    if(action==TargetElevationCheck.Action.SAVE) {
-                        synchronized(settingsIo) {
-                            var disk=readCurrentSettings();
-                            String[] merged=disk.values().clone();
-                            if(previous!=sightReading || calibrationSession.reasonFor(merged)!=null
-                                    || !sameSightHeight(previous,merged) || !motionAllowed())
-                                throw new IOException("Setup changed. Aim at the check distance again.");
-                            merged[TargetElevationCheck.TARGET]=LiveGpsSource.formatMetres(previous.proposed());
-                            storeSettings(disk.withValues(merged),false);
-                            calibrationSession.verifiedElevation(merged,previous);
-                            sightReading=null;
-                            apply(merged);
-                        }
-                        result="Saved · "+previous.comparison();
-                        log.event("target_elevation_saved","previousM",saved,"savedM",previous.proposed(),"checkedRangeM",range);
-                    } else {
-                        boolean pan=action==TargetElevationCheck.Action.PAN_LEFT || action==TargetElevationCheck.Action.PAN_RIGHT;
-                        int axis=pan?1:2,from=pan?enc.pan():enc.tilt(),cpr=pan?panCpr:tiltCpr;
-                        int goal=TargetElevationCheck.requestedCount(action,fixedTilt,ref,from,cpr,range,saved);
-                        if(action==TargetElevationCheck.Action.AIM) {
-                            var virtual=Geo.destination(ref.pivot(),GoTo.panHeading(enc.pan(),ref,panCpr),range);
-                            log.event("target_elevation_virtual_fix","latitude",virtual.lat(),"longitude",virtual.lon(),"rangeM",range);
-                            if(camera!=null && motionAllowed()) camera.zoomOnce("Target elevation check",GoTo.now(),range);
-                        }
-                        calibrationSession.beginSightCheck();
-                        sightReading=null;
-                        TargetElevationCheck.move(gt,axis,from,goal,cpr,this::motionAllowed);
-                        var stopped=gt.captureReference();
-                        mapPan=new MapPan(new LiveTrackingKml.CameraHeading(GoTo.panHeading(stopped.pan(),ref,panCpr),
-                            stopped.pan(),GoTo.now()),"Stopped");
-                        synchronized(settingsIo) {
-                            String[] latest=SettingsFile.cached(prefs);
-                            if(calibrationSession.reasonFor(latest)!=null || fixedTilt!=tiltDisabled(latest)
-                                    || saved!=number(latest,TargetElevationCheck.TARGET))
-                                throw new IOException("Setup changed. Aim at the check distance again.");
-                            if(!pan) sightReading=TargetElevationCheck.measure(stopped,ref,tiltCpr,range,saved);
-                            result=pan?"Pan stopped · Choose the check distance and tap Aim at distance":
-                                sightReading.comparison();
-                            if(!pan) log.event("target_elevation_measured","savedM",saved,"proposedM",sightReading.proposed(),
-                                "rangeM",range,"panCount",stopped.pan(),"tiltCount",stopped.tilt());
-                        }
-                    }
+                    result=performElevationAction(action,range,previous,log);
                 } catch(Exception e) {
                     log.event("target_elevation_failed","action",action.name(),"reason",e.toString());
                     throw e;
                 }
-            } catch(Exception e) { result="Target elevation check · "+Objects.toString(e.getMessage(),e.toString()); }
+            } catch(Exception e) {
+                result="Target elevation check · "+Objects.toString(e.getMessage(),e.toString());
+                sightError=result;
+            }
             finish(result);
         });
+    }
+
+    private String performElevationAction(TargetElevationCheck.Action action,double range,
+                                          TargetElevationCheck.Reading previous,Trace log) throws Exception {
+        String[] values=SettingsFile.cached(prefs);
+        apply(values);
+        var ref=reference();
+        boolean fixedTilt=tiltDisabled(values);
+        if(fixedTilt && (action==TargetElevationCheck.Action.TILT_UP || action==TargetElevationCheck.Action.TILT_DOWN))
+            throw new IOException("Tilt nudges require tilt to be enabled");
+        var mount=connectedMount();
+        var gt=mount.client(log);
+        int panCpr=mount.setup().panCpr(),tiltCpr=mount.setup().tiltCpr();
+        double saved=number(values,TargetElevationCheck.TARGET);
+        if(!motionAllowed()) throw new IOException("FM stopping");
+        boolean pan=action==TargetElevationCheck.Action.PAN_LEFT || action==TargetElevationCheck.Action.PAN_RIGHT;
+        if(!pan && action!=TargetElevationCheck.Action.AIM &&
+                (previous==null || previous!=sightReading || previous.range()!=range || previous.saved()!=saved))
+            throw new IOException("Aim at the check distance again");
+
+        if(action==TargetElevationCheck.Action.SAVE) {
+            log.event("target_elevation_action","action",action.name(),"fixedTilt",fixedTilt,"rangeM",range,"savedM",saved);
+            var snapshot=TargetElevationCheck.snapshot(gt,ref,tiltCpr,range);
+            return confirmTargetElevation(action,previous,snapshot,log);
+        }
+
+        if(!gt.readMotionStatus().stopped()) throw new IOException("Wait for both motors to stop");
+        var enc=gt.captureReference();
+        log.event("target_elevation_action","action",action.name(),"fixedTilt",fixedTilt,"rangeM",range,"savedM",saved,
+            "panCount",enc.pan(),"tiltCount",enc.tilt());
+        if(!motionAllowed()) throw new IOException("FM stopping");
+        if(!pan && action!=TargetElevationCheck.Action.AIM) {
+            TargetElevationCheck.requireSamePointing(previous,enc,panCpr,tiltCpr);
+            if(action==TargetElevationCheck.Action.KEEP)
+                return confirmTargetElevation(action,previous,previous.keepSaved(),log);
+        }
+        int axis=pan?1:2,from=pan?enc.pan():enc.tilt(),cpr=pan?panCpr:tiltCpr;
+        int goal=TargetElevationCheck.requestedCount(action,fixedTilt,ref,from,cpr,range,saved);
+        if(action==TargetElevationCheck.Action.AIM) {
+            var virtual=Geo.destination(ref.pivot(),GoTo.panHeading(enc.pan(),ref,panCpr),range);
+            log.event("target_elevation_virtual_fix","latitude",virtual.lat(),"longitude",virtual.lon(),"rangeM",range);
+            if(camera!=null && motionAllowed()) camera.zoomOnce("Target elevation check",GoTo.now(),range);
+        }
+        calibrationSession.beginSightCheck();
+        sightReading=null;
+        TargetElevationCheck.move(gt,axis,from,goal,cpr,this::motionAllowed);
+        var stopped=gt.captureReference();
+        mapPan=new MapPan(new LiveTrackingKml.CameraHeading(GoTo.panHeading(stopped.pan(),ref,panCpr),
+            stopped.pan(),GoTo.now()),"Stopped");
+        synchronized(settingsIo) {
+            String[] latest=SettingsFile.cached(prefs);
+            if(calibrationSession.reasonFor(latest)!=null || fixedTilt!=tiltDisabled(latest)
+                    || saved!=number(latest,TargetElevationCheck.TARGET))
+                throw new IOException("Setup changed. Aim at the check distance again.");
+            if(!pan) sightReading=TargetElevationCheck.measure(stopped,ref,tiltCpr,range,saved);
+            if(!pan) log.event("target_elevation_measured","savedM",saved,"proposedM",sightReading.proposed(),
+                "rangeM",range,"panCount",stopped.pan(),"tiltCount",stopped.tilt());
+            return pan?"Pan stopped · Choose the check distance and tap Aim at distance":sightReading.comparison();
+        }
+    }
+
+    private String confirmTargetElevation(TargetElevationCheck.Action action,TargetElevationCheck.Reading previous,
+                                          TargetElevationCheck.Confirmation confirmed,Trace log) throws Exception {
+        synchronized(settingsIo) {
+            var disk=readCurrentSettings();
+            String[] merged=disk.values().clone();
+            if(previous!=sightReading || calibrationSession.reasonFor(merged)!=null
+                    || !sameSightHeight(previous,merged) || !motionAllowed())
+                throw new IOException("Setup changed. Aim at the check distance again.");
+            if(action==TargetElevationCheck.Action.SAVE) {
+                merged[TargetElevationCheck.TARGET]=LiveGpsSource.formatMetres(confirmed.height());
+                storeSettings(disk.withValues(merged),false);
+            }
+            calibrationSession.verifiedElevation(merged,confirmed);
+            sightReading=null;
+            apply(merged);
+        }
+        log.event(action==TargetElevationCheck.Action.KEEP?"target_elevation_kept":"target_elevation_saved",
+            "previousM",previous.saved(),"proposedM",previous.proposed(),"savedM",confirmed.height(),"checkedRangeM",confirmed.range());
+        return "Confirmed target elevation · "+confirmed.description();
     }
 
     private LandmarkCalibration captureLandmark(String[] values,Trace log) throws IOException {
@@ -1890,6 +1913,7 @@ public final class FmService extends Service {
         livePanSpeedMultiplier(values);
         recoverySetting(values,PR_DISTANCE);
         recoverySetting(values,PR_DELAY);
+        recoverySetting(values,PR_WAVE_WINDOW);
         liveGpsHold(values);
         liveJumpCutoff(values);
         waveRideThreshold(values);
@@ -1902,7 +1926,7 @@ public final class FmService extends Service {
 
     static double recoverySetting(String[] values,int index) {
         double value=number(values,index);
-        if(value<=0 || (index==PR_DELAY && value*1000>Long.MAX_VALUE))
+        if(value<=0 || (index!=PR_DISTANCE && value*1000>Long.MAX_VALUE))
             throw new IllegalArgumentException(KEYS[index]+" must be a positive duration or distance in range");
         return value;
     }
@@ -2170,7 +2194,7 @@ public final class FmService extends Service {
             LiveSpeedReport speedReport=new LiveSpeedReport(pointing.pivot(),panCpr,pointing.panSign(),
                 maximumGpsAge,controller.panFeedback,waveRideThreshold(values));
             PositionRecovery recovery=new PositionRecovery(mount,pointing,panCpr,maximumGpsAge,
-                recoverySetting(values,PR_DISTANCE),recoverySetting(values,PR_DELAY),this::liveActive);
+                recoverySetting(values,PR_DISTANCE),recoverySetting(values,PR_DELAY),recoverySetting(values,PR_WAVE_WINDOW),this::liveActive);
             CanonRideFeed ride=cameraRide;
             if(ride!=null && ride.session==press) speedReport.rideFeed(ride);
             Consumer<LiveGpsPacket> observe=packet->{
@@ -3241,7 +3265,7 @@ public final class FmService extends Service {
             }
             case 1,2,5 -> port(values,index);
             case 3,10,11,20 -> number(values,index);
-            case PR_DISTANCE,PR_DELAY -> recoverySetting(values,index);
+            case PR_DISTANCE,PR_DELAY,PR_WAVE_WINDOW -> recoverySetting(values,index);
             case LIVE_GPS_DEPARTURE_RADIUS -> stationaryDepartureRadius(values);
             case LIVE_GPS_JUMP_KMH -> liveJumpCutoff(values);
             case WAVE_RIDE_THRESHOLD_KMH -> waveRideThreshold(values);

@@ -553,6 +553,7 @@
     "Canon zoom scale interval (s)": "10",
     "PR distance (m)": "5",
     "PR delay (s)": "30",
+    "PR wave ride window (s)": "60",
     "Minimum surfer-to-mount distance (m)": "5",
     "Manual camera": false,
     "Live pan speed multiplier": "1.1",

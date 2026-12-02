@@ -14,6 +14,7 @@ public class PositionRecoveryTest {
     private final GoTo.Point pivot = new GoTo.Point(-28, 153, 0);
     private long now = 1000, id;
     private boolean active = true, tiltMoving, failNextTiltRead;
+    private long setTargetDelay;
     private final ReplayMount motors = new ReplayMount(() -> now, MID, MID);
     private final List<String> commands = new ArrayList<>();
     private final Map<String, List<Map<String,Object>>> events = new HashMap<>();
@@ -27,6 +28,7 @@ public class PositionRecoveryTest {
         public long time() { return now; }
         public String reply(String command, long t) throws IOException {
             commands.add(command);
+            if (command.startsWith("S1")) now += setTargetDelay;
             if (command.equals("f2") && failNextTiltRead) {
                 failNextTiltRead = false;
                 throw new IOException("missing tilt status");
@@ -39,7 +41,7 @@ public class PositionRecoveryTest {
         true, 1, () -> active, s -> {});
     private final GoTo.Reference reference = new GoTo.Reference(pivot, 0, 0, MID, MID, 1, 1);
     private final PositionRecovery pr = new PositionRecovery(gt, reference, ReplayMount.CPR,
-        1500, 5, 30, () -> active);
+        1500, 5, 30, 60, () -> active);
     private final LiveSpeedReport speed = new LiveSpeedReport(pivot, ReplayMount.CPR, 1, 1500, lt.panFeedback, 12);
     private final LiveGpsSource source = new LiveGpsSource(now);
 
@@ -60,8 +62,8 @@ public class PositionRecoveryTest {
     }
 
     private void reachTakeover() throws IOException {
-        // The second fix confirms wave OFF. Deadline = 1500 + 30000.
-        while (now < 31500) tick(20, 100);
+        // The first in-range position starts the distance timer.
+        while (now < 31000) tick(20, 100);
         assertFalse(pr.ownsMount());
         assertFalse(commands.contains("J1"));
         tick(20, 100);
@@ -75,15 +77,15 @@ public class PositionRecoveryTest {
         assertTrue(commands.contains("J1"));
         long snapshot = id;
         tiltMoving = true;
-        for (int i=0;i<20;i++) tick(70,100);
+        for (int i=0;i<20;i++) tick(20,100);
         assertTrue(pr.ownsMount());
         assertEquals(1, commands.stream().filter(c -> c.startsWith("S1")).count());
         assertFalse(events.containsKey("pr_handover"));
         tiltMoving = false;
         failNextTiltRead = true;
-        tick(70,100);
+        tick(20,100);
         assertTrue(pr.ownsMount());
-        tick(70,100);
+        tick(20,100);
         assertFalse(pr.ownsMount());
         var row = events.get("pr_handover").get(0);
         assertEquals(snapshot,row.get("snapshotPacket"));
@@ -112,20 +114,84 @@ public class PositionRecoveryTest {
         assertEquals(1,events.get("pr_takeover").size());
     }
 
-    @Test public void gpsExpiryRideAndAimCrossingEachRequireAnotherFullDelay() throws Exception {
-        for(int i=0;i<50;i++) tick(20,100);
-        now+=3000; // Reacquire between worker polls.
-        for(int i=0;i<40;i++) tick(20,100);
+    @Test public void staleGpsLeavesRecoveryReadyForTheFirstFreshFix() throws Exception {
+        tick(20,100);
+        now = 32000;
+        speed.report(now, trace);
+        assertFalse(pr.tick(lt, speed));
+        assertTrue(events.containsKey("pr_ready"));
+        assertTrue(events.containsKey("pr_wait_for_fresh_fix"));
+        assertFalse(events.containsKey("pr_timer_reset"));
         assertFalse(pr.ownsMount());
-        tick(70,100); // Accepted movement large enough to flag a ride.
-        tick(70,100);
-        assertEquals(-1,speed.confirmedOffSince(now-500));
-        for(int i=0;i<50;i++) tick(70,100);
+        tick(340,100);
+        assertTrue(pr.ownsMount());
+        pr.tick(lt, speed);
+        assertEquals(id, events.get("pr_snapshot").get(0).get("packet"));
+        assertEquals(1, events.get("pr_timer_start").size());
+    }
+
+    @Test public void twoFreshInsideFixesClearReadyAndOneOutsideBreaksThePair() throws Exception {
+        // Age out between fixes so the speed detector cannot interpret these jumps as a ride.
+        tick(20,100);
+        now = 32000;
+        pr.tick(lt,speed);
+        tick(1,100);                         // First inside.
+        pr.tick(lt,speed);                   // Rechecking the same fix cannot count twice.
+        assertFalse(events.containsKey("pr_timer_reset"));
+        now += 2000;
+        tick(20,100);                        // Still READY; outside starts a new pair.
+        assertTrue(pr.ownsMount());
+        now += 2000;
+        tick(359,100);                       // First inside again; no recovery motion needed.
+        assertFalse(events.containsKey("pr_timer_reset"));
+        tick(359,100);                       // Second, separate GPS packet at the same coordinates.
+        assertEquals(id, events.get("pr_timer_reset").get(0).get("packet"));
+        assertFalse(commands.contains("J1"));
+        now += 2000;
+        tick(20,100);
         assertFalse(pr.ownsMount());
-        tick(359,100); // 1 degree across north = 1.75 m from aim.
-        for(int i=0;i<50;i++) tick(20,100);
+        assertEquals(2, events.get("pr_timer_start").size());
+    }
+
+    @Test public void staleSnapshotImmediatelyBeforeStartKeepsTheElapsedTimer() throws Exception {
+        reachTakeover();
+        setTargetDelay = 2000;
+        tick(20,100);
+        assertFalse(commands.contains("J1"));
+        setTargetDelay = 0;
+        pr.tick(lt,speed);                   // Both axes stopped; return control.
         assertFalse(pr.ownsMount());
-        assertFalse(events.containsKey("pr_takeover"));
+        tick(340,100);                       // Next fresh fix, no second countdown.
+        assertTrue(pr.ownsMount());
+        pr.tick(lt,speed);
+        assertEquals(id,events.get("pr_snapshot").get(0).get("packet"));
+        assertEquals(1,events.get("pr_timer_start").size());
+    }
+
+    @Test public void waveProtectionAbortsRecoveryAndExpiresFromLastDetection() throws Exception {
+        reachTakeover();
+        tick(20,100);
+        assertTrue(commands.contains("J1"));
+        tiltMoving = true;
+        tick(80,100);
+        tick(90,100);
+        assertTrue(speed.lastRideDetectedAt() >= 0);
+        assertTrue(commands.contains("K1"));
+        assertTrue(pr.ownsMount());
+        tiltMoving = false;
+        tick(90,100);
+        assertFalse(pr.ownsMount());
+        for (int i=0;i<110;i++) tick(90,100);
+        assertEquals(1,events.get("pr_snapshot").size());
+        assertTrue(events.get("pr_wave_window").size() >= 2);
+        long expiry = speed.lastRideDetectedAt()+60000;
+        now = expiry-1;
+        fix(90,100);
+        assertFalse(pr.tick(lt,speed));
+        now = expiry;
+        assertTrue(pr.tick(lt,speed));        // Already due. Wave OFF reconfirmation is unnecessary.
+        pr.tick(lt,speed);
+        assertEquals(2, events.get("pr_snapshot").size());
     }
 
     @Test public void stopPressedAfterTakeoverPreventsRecoveryStart() throws Exception {

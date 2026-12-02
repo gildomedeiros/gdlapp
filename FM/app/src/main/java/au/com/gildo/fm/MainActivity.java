@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
     private static final int VIDEO_PERMISSION=8, REPLAY_VIDEO_PERMISSION=9;
     private boolean waitingForReplayVideoPermission;
     private long videoPermissionPress=-1;
-    private Button elevationSetup,checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkSave,aimSurfer,goToMe;
+    private Button elevationSetup,checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,aimSurfer,goToMe;
     private LinearLayout elevationPanel;
     private EditText elevationRange;
     private TextView sightComparison;
@@ -293,6 +293,7 @@ public final class MainActivity extends Activity {
         addSetting(settingsPanel,values,FmService.LIVE_MIN_RANGE);
         addSetting(settingsPanel,values,FmService.PR_DISTANCE);
         addSetting(settingsPanel,values,FmService.PR_DELAY);
+        addSetting(settingsPanel,values,FmService.PR_WAVE_WINDOW);
         addSetting(settingsPanel,values,FmService.LIVE_PAN_SPEED_MULTIPLIER);
         addSetting(settingsPanel,values,FmService.LIVE_TILT_SPEED);
         addSetting(settingsPanel,values,FmService.LIVE_GPS_HOLD);
@@ -440,7 +441,8 @@ public final class MainActivity extends Activity {
         checkDown=elevationButton(tiltRow,"Tilt down 0.1°",TargetElevationCheck.Action.TILT_DOWN);
         sightComparison=text(elevationPanel,"",16);
         sightComparison.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        checkSave=elevationButton(elevationPanel,"Confirm target elevation",TargetElevationCheck.Action.SAVE);
+        checkKeep=elevationButton(elevationPanel,"Keep saved elevation",TargetElevationCheck.Action.KEEP);
+        checkSave=elevationButton(elevationPanel,"Use measured tilt and confirm",TargetElevationCheck.Action.SAVE);
         elevationRange.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
             public void onTextChanged(CharSequence s,int start,int before,int count) {
@@ -473,15 +475,24 @@ public final class MainActivity extends Activity {
         checkAim.setText(fixedTilt?"Check fixed tilt at distance":"Aim at distance");
         checkUp.setEnabled(available && proposed && !fixedTilt);
         checkDown.setEnabled(available && proposed && !fixedTilt);
+        checkKeep.setVisibility(proposed?View.VISIBLE:View.GONE);
+        checkKeep.setEnabled(available && proposed);
+        checkSave.setVisibility(proposed?View.VISIBLE:View.GONE);
         checkSave.setEnabled(available && proposed);
         var checked=service==null?null:service.confirmedSightReading();
-        String description=proposed?reading.comparison():checked!=null?"Saved · "+checked.comparison():
-            "Saved target elevation · "+prefs.getString(FmService.KEYS[TargetElevationCheck.TARGET],
-                FmService.DEFAULTS[TargetElevationCheck.TARGET])+" m";
+        String description;
+        if(proposed) {
+            description=reading.comparison();
+            checkKeep.setText("Keep saved "+LiveGpsSource.formatMetres(reading.saved())+" m and confirm");
+        } else if(checked!=null) {
+            description="Confirmed target elevation · "+checked.description();
+        } else {
+            String saved=prefs.getString(FmService.KEYS[TargetElevationCheck.TARGET],FmService.DEFAULTS[TargetElevationCheck.TARGET]);
+            description="Saved target elevation · "+saved+" m\n"+(Double.isFinite(range) && range>0
+                ?"Tap "+checkAim.getText()+", then check the framing.":"Enter a distance greater than zero.");
+        }
+        if(service!=null && service.sightError()!=null) description=service.sightError()+"\n"+description;
         if(!TextUtils.equals(sightComparison.getText(),description)) sightComparison.setText(description);
-        checkSave.setText(proposed && reading.saved()!=reading.proposed()
-            ?"Save "+LiveGpsSource.formatMetres(reading.saved())+" m → "+LiveGpsSource.formatMetres(reading.proposed())+" m"
-            :"Confirm current elevation");
     }
 
     private void addConnectionFlags(LinearLayout parent) {
@@ -1202,7 +1213,7 @@ public final class MainActivity extends Activity {
         if(index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
             ||index==FmService.LIVE_PAN_LEAD||index==FmService.SIMULATOR_SHOT_WIDTH||index==FmService.LIVE_MIN_RANGE
             ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN
-            ||index==FmService.LIVE_GPS_DEPARTURE_RADIUS||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
+            ||index==FmService.LIVE_GPS_DEPARTURE_RADIUS||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.PR_WAVE_WINDOW||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         if(index==FmService.LIVE_GPS_HOLD||index==FmService.LIVE_GPS_STATIONARY_MS||index==FmService.MANUAL_RECORDING_RESOLUTION)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);

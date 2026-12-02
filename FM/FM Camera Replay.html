@@ -37,7 +37,7 @@ button:disabled { opacity:.55; cursor:default; }
 .coordinate { display:flex; gap:6px; }
 .coordinate input { min-width:0; flex:1; }
 .coordinate button { white-space:nowrap; font-size:.86rem; }
-#map { display:block; width:100%; height:clamp(300px,58vh,570px); background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+#map,.fix-movement-map { display:block; width:100%; height:clamp(300px,58vh,570px); background:var(--surface); border:1px solid var(--border); border-radius:8px; }
 #map .grid-line { stroke:var(--grid); stroke-width:1; }
 #map .road { stroke:var(--road); stroke-width:1; opacity:.3; fill:none; }
 #map .arterial { stroke-width:2; opacity:.4; }
@@ -82,8 +82,8 @@ button:disabled { opacity:.55; cursor:default; }
 .fix-movement-options { margin-top:5px; }
 .fix-movement-zoom { gap:4px; }
 .fix-movement-zoom output { min-width:2rem; text-align:center; font-variant-numeric:tabular-nums; }
-.fix-movement-content { display:grid; grid-template-columns:minmax(0,240px) minmax(0,760px); gap:6px 12px; align-items:start; padding-top:5px; }
-.fix-movement-map { display:block; width:100%; max-width:240px; background:var(--surface); border:1px solid var(--border); border-radius:6px; }
+.fix-movement-content { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding-top:5px; }
+#fix-movement-play { justify-self:start; }
 .fix-movement-map[data-zoomed] { cursor:grab; touch-action:none; }
 .fix-movement-map[data-dragging] { cursor:grabbing; }
 .fix-movement-map .movement-grid { stroke:var(--grid); stroke-width:1; }
@@ -112,12 +112,14 @@ button:disabled { opacity:.55; cursor:default; }
 .fix-movement-table tr[data-current] { color:var(--camera); font-weight:650; }
 .fix-movement-table tr[data-movement-fix] { cursor:pointer; }
 .fix-movement-table tr[data-movement-fix]:hover { background:var(--surface); }
-.fix-movement-fix-button { background:none; border:0; padding:0; font:inherit; color:inherit; }
+.fix-movement-fix-button { background:none; border:0; padding:0; font:inherit; color:inherit; white-space:nowrap; }
 .fix-movement-video { overflow-wrap:anywhere; }
-@media (max-width:720px) { .fix-movement-content { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:780px) {
+  .fix-movement-table th,.fix-movement-table td { overflow-wrap:anywhere; }
+}
 @media (max-width:420px) {
   .fix-movement-table { font-size:.78rem; }
-  .fix-movement-table th,.fix-movement-table td { padding-inline:2px; overflow-wrap:anywhere; }
+  .fix-movement-table th,.fix-movement-table td { padding-inline:2px; }
 }
 .map-pick [hidden] { display:none; }
 .error { color:var(--danger); }
@@ -265,7 +267,8 @@ a { color:var(--camera); }
       <span id="pan-crossing-status" class="subtle" hidden><span id="pan-crossing-icon" aria-hidden="true">◎</span> <span id="pan-crossing-text"></span></span>
       <label>Distance (m) <input id="next-position-distance" type="number" min="0.01" step="any" required></label>
       <button type="button" id="next-position">Skip to next position</button>
-      <label>Ride speed (km/h) <input id="wave-ride-speed" type="number" min="0" step="any" value="12" required></label>
+      <label id="logged-wave-rides-option" title="Skip to the next logged ON transition" hidden><input id="logged-wave-rides" type="checkbox" checked> Use FM ride flags</label>
+      <label id="ride-speed-option">Ride speed (km/h) <input id="wave-ride-speed" type="number" min="0" step="any" value="12" required></label>
       <button type="button" id="next-wave-ride">Skip to next wave ride</button>
     </div>
     <p id="camera-setup" class="subtle" role="status" hidden></p>
@@ -280,8 +283,10 @@ a { color:var(--camera); }
       <span id="fix"></span>
       <strong id="fix-zoom" class="readout-highlight"></strong>
       <strong id="hs-speed" class="readout-highlight"
-        title="Camera equivalent is sideways speed at the shown range. Surfer average uses FM’s speed window of up to five seconds."></strong>
+        title="Camera equivalent comes from the commanded rate and range. Surfer ground average uses a window of up to five seconds."></strong>
       <strong id="fix-range" class="readout-highlight"></strong>
+      <strong id="fm-wave-ride" class="readout-highlight" hidden></strong>
+      <span id="fm-speed-report" hidden></span>
       <span id="pan"></span><span id="shot"></span><span id="frame-width"></span><span id="target"></span>
     </div>
     <details id="fix-movement" class="fix-movement" open hidden>
@@ -297,7 +302,7 @@ a { color:var(--camera); }
         <small id="fix-movement-pan-legend" class="fix-movement-pan-legend" hidden><strong>→</strong> Pan sweep · <strong>○</strong> Stop</small>
       </div>
       <div class="fix-movement-content">
-        <svg id="fix-movement-map" class="fix-movement-map" viewBox="0 0 240 124" role="img" aria-label="Recent GPS path and logged pan actions, with the selected fix outlined">
+        <svg id="fix-movement-map" class="fix-movement-map" role="img" aria-label="Recent GPS path and logged pan actions, with the selected fix outlined">
           <defs>
             <marker id="fix-movement-arrow" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="5" markerHeight="5" orient="auto">
               <path class="movement-arrow" d="M0 0L8 4L0 8Z"></path>
@@ -309,14 +314,21 @@ a { color:var(--camera); }
           <g id="fix-movement-drawing"></g>
           <g id="fix-movement-pulse" pointer-events="none" aria-hidden="true"></g>
         </svg>
+        <button type="button" id="fix-movement-play">Play</button>
         <table class="fix-movement-table" aria-labelledby="fix-movement-title">
           <thead><tr><th scope="col">Fix</th><th scope="col">Direction</th><th scope="col">Moved (m)</th>
             <th scope="col" title="Recorded time since the previous fix">Gap (s)</th>
-            <th scope="col" title="Recorded time since the first fix in this table">Since first (s)</th>
+            <th scope="col" title="Recorded time since the oldest fix shown">Since first (s)</th>
             <th scope="col" title="FM rolling surfer speed">Avg (km/h)</th>
+             <th scope="col" title="FM’s logged wave-ride detection at this fix">Wave ride</th>
+            <th scope="col" title="GPS fix that set GP’s Stationary center">Center</th>
             <th scope="col" title="GPS bearing change around the mount since the previous fix">Surfer turn</th>
+            <th scope="col" title="New GPS fix published by GP and its published direction">GP published</th>
+            <th scope="col" title="FM’s logged PR gap or the gap calculated from the latest GTi encoder reading within 1 second of the fix">Real gap (m)</th>
             <th scope="col" title="Live Tracking pan actions from the FM log">Pan GTi</th>
-            <th scope="col" class="fix-movement-video">MP4 file · play time</th></tr></thead>
+            <th scope="col" title="Position Recovery is ON from takeover until handover. The delay before takeover counts as OFF.">PR</th>
+            <th scope="col" title="GPS fix that started the current PR countdown. Shown through recovery.">PR timer started at fix</th>
+            <th scope="col" class="fix-movement-video" title="MP4 clip number and playback time">MP4 · time</th></tr></thead>
           <tbody id="fix-movement-rows"></tbody>
         </table>
       </div>
@@ -682,19 +694,31 @@ function logPoint(latitude, longitude) {
   return validPoint(...point) ? point : null;
 }
 
-async function readFmRecording(file, name) {
+function createFmRecordingReader(name, replayStart = null) {
   let origin = null;
   let started = null;
-  let refs = null;
+  let refs = replayStart ? { mount: logPoint(replayStart.mountLatitude, replayStart.mountLongitude),
+    landmark: logPoint(replayStart.landmarkLatitude, replayStart.landmarkLongitude) } : null;
   let wideFrameFactor = null;
   let leadSource = null;
   let panSign = null;
+  let panCpr = null;
+  let panReferenceCount = null;
+  let panReferenceBearing = null;
+  const encoderSamples = [];
+  const panEncoderRequests = new Set();
+  const recoveryEncoderChecks = [];
   const fixes = [];
   const panEvents = [];
   const panSpeeds = [];
   const panMotion = [];
   const zoomReadbacks = [];
   const speedWindows = [];
+  const recoveryEvents = [];
+  let recoveryTimerStarted = null;
+  let recoveryTimerPacket = null;
+  let recoveryStarted = null;
+  let stationaryCenter = null;
   let firstPanSample = null;
   let speedMaxAge = null;
   let gpsJumpCutoff = null;
@@ -706,25 +730,82 @@ async function readFmRecording(file, name) {
   const latestFixByPacket = new Map();
   const fixByReceipt = new Map();
   const publicationsByRevision = new Map();
+  function recordRecoveryGap(row, event, time) {
+    const fix = latestFixByPacket.get(unsigned(row.packet));
+    const gap = optionalNumber(row.gapM);
+    if (fix && gap !== null && (event === "PR takeover" || fix.realGap?.event !== "PR takeover")) {
+      fix.realGap = { metres: Math.abs(gap), event, time };
+    }
+  }
+
   function panCommand(type, row) {
+    const packet = unsigned(row.packet);
+    const fix = latestFixByPacket.get(packet);
     const encoderDirection = optionalNumber(row.direction);
     const direction = panSign !== null && (encoderDirection === 1 || encoderDirection === -1)
-      ? encoderDirection * panSign : null;
-    const command = { type, packet: unsigned(row.packet), direction, acknowledged: false, reason: row.reason };
-    const fix = latestFixByPacket.get(command.packet);
+      ? encoderDirection * panSign : fix?.leadTarget?.direction ?? null;
+    const command = { type, packet, direction, acknowledged: false, reason: row.reason };
     if (fix) (fix.panCommands ??= []).push(command);
     return command;
   }
 
-  await readLogLines(file, line => {
-    if (!/"(?:run_start|run_setup|live_gps_raw_fix|gps_input|live_gps_published_fix|gp_target|live_target|live_target_unusable|pan_target|live_pan_crossing|camera_zoom_response|live_pan_speed_selected|live_pan_start_sent|start_acknowledged|live_pan_stop_sent|live_pan_stop_ack|live_final_stop_sent|live_final_stop_ack|live_command_failed|live_pan_sample|live_speed_window)"/.test(line)) return;
-    let row;
-    try { row = JSON.parse(line.trim()); } catch { return; }
+  function accept(row) {
     if (row?.event === "live_speed_window") {
-      const time = optionalNumber(row.endMs) ?? optionalNumber(row.elapsedMs);
-      if (time !== null) speedWindows.push({ time, speed: optionalNumber(row.surferGroundKmh) });
+      const end = optionalNumber(row.endMs);
+      const time = optionalNumber(row.elapsedMs) ?? end;
+      if (time !== null) speedWindows.push({
+        time, end: end ?? time, speed: optionalNumber(row.surferGroundKmh),
+        sideways: optionalNumber(row.surferSidewaysKmh), panSpeed: optionalNumber(row.panAtSurferKmh),
+        surferDirection: row.surferDirection, panDirection: row.panDirection, panFeedback: row.panFeedback,
+        hasRideFlag: "wave_ride_detected" in row, ride: row.wave_ride_detected,
+        threshold: optionalNumber(row.waveRideThresholdKmh), lastFixId: unsigned(row.lastFixId),
+        duration: optionalNumber(row.durationMs), reason: row.reason
+      });
+    } else if (row?.event === "pr_settings" || row?.event === "pr_timer_reset" || row?.event === "pr_timer_start") {
+      const time = optionalNumber(row.elapsedMs);
+      if (time !== null) recoveryEvents.push({ time, state: "OFF" });
+      recoveryTimerStarted = row.event === "pr_timer_start" ? optionalNumber(row.startedMs) : null;
+      recoveryTimerPacket = row.event === "pr_timer_start" ? unsigned(row.packet) : null;
+      if (recoveryTimerPacket !== null) {
+        recordRecoveryGap(row, "PR timer start", time);
+        // The timer can start after its GPS fix has already been read.
+        const fix = latestFixByPacket.get(recoveryTimerPacket);
+        if (fix) fix.recoveryTimerPacket = recoveryTimerPacket;
+      }
+    } else if (row?.event === "pr_takeover") {
+      // These two PR events log a duration in elapsedMs.
+      const duration = optionalNumber(row.elapsedMs);
+      recoveryStarted = recoveryTimerStarted !== null && duration !== null ? recoveryTimerStarted + duration : null;
+      if (recoveryStarted !== null) recoveryEvents.push({ time: recoveryStarted, state: "ON" });
+      recordRecoveryGap(row, "PR takeover", recoveryStarted);
+    } else if (row?.event === "pr_snapshot") {
+      const baseline = unsigned(row.baseline), target = unsigned(row.targetCount);
+      const gap = optionalNumber(row.gapM), range = optionalNumber(row.rangeM);
+      if (baseline !== null && target !== null && gap !== null && range > 0) {
+        recoveryEncoderChecks.push({ steps: encoderDelta(target, baseline), radians: gap / range });
+      }
+      recordRecoveryGap(row, "PR start snapshot", optionalNumber(row.elapsedMs));
+    } else if (row?.event === "pr_handover") {
+      const duration = optionalNumber(row.elapsedMs);
+      if (recoveryStarted !== null && duration !== null) {
+        recoveryEvents.push({ time: recoveryStarted + duration, state: "OFF" });
+      }
+      recoveryStarted = null;
+      // A deferred recovery can hand back control without consuming the countdown.
+      if (row.snapshotPacket !== null) {
+        recoveryTimerStarted = null;
+        recoveryTimerPacket = null;
+      }
     } else if (row?.event === "live_pan_sample") {
-      firstPanSample ??= optionalNumber(row.sampleMs);
+      const time = optionalNumber(row.sampleMs), count = unsigned(row.count);
+      firstPanSample ??= time;
+      if (time !== null && count !== null && count < 0x1000000) encoderSamples.push({ time, count });
+    } else if (row?.event === "gti_tx" && Number.isInteger(row.exchange) && row.wire === ":j1\r") {
+      panEncoderRequests.add(row.exchange);
+    } else if (row?.event === "gti_rx" && panEncoderRequests.delete(row.exchange)) {
+      const response = /^=([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\r?$/i.exec(row.wire);
+      const time = optionalNumber(row.rxMs) ?? optionalNumber(row.elapsedMs);
+      if (response && time !== null) encoderSamples.push({ time, count: parseInt(response[3] + response[2] + response[1], 16) });
     } else if (row?.event === "camera_zoom_response") {
       const time = optionalNumber(row.wallTimeMs);
       const zoom = optionalNumber(row.opticalZoomX);
@@ -783,13 +864,33 @@ async function readFmRecording(file, name) {
         gpsJumpCutoff = optionalNumber(row.settings[42]);
         const sign = optionalNumber(row.settings[16]);
         if (sign === 1 || sign === -1) panSign = sign;
+        panReferenceBearing = optionalNumber(row.settings[12]);
+        panReferenceCount = unsigned(row.settings[14]);
       }
+      panCpr = optionalNumber(row.panCpr);
     } else if (row?.event === "run_setup") {
       started = utcTime(row.startUtc);
       origin = started;
       refs = { mount: logPoint(row.mount?.latitude, row.mount?.longitude),
         landmark: logPoint(row.landmark?.latitude, row.landmark?.longitude) };
       speedMaxAge = optionalNumber(row.settings?.gpsFreshnessMs);
+    } else if (row?.event === "configuration" && replayStart) {
+      speedMaxAge = optionalNumber(row.gpsMaxAgeMs);
+      gpsJumpCutoff = optionalNumber(row.jumpCutoffKmh);
+      panCpr = optionalNumber(row.panCpr);
+      panReferenceCount = unsigned(row.referencePanEncoder);
+      if (refs?.mount && refs.landmark) panReferenceBearing = bearing(refs.mount, refs.landmark);
+      const initialCount = unsigned(row.initialPanEncoder);
+      const initialHeading = optionalNumber(row.initialHeadingDeg);
+      if (panCpr > 0 && panReferenceCount !== null && panReferenceBearing !== null && initialCount !== null && initialHeading !== null) {
+        const turn = encoderDelta(initialCount, panReferenceCount) * 360 / panCpr;
+        const increasingError = Math.abs(angleDelta(initialHeading, panReferenceBearing + turn));
+        const decreasingError = Math.abs(angleDelta(initialHeading, panReferenceBearing - turn));
+        if (increasingError < .001 && decreasingError >= .001) panSign = 1;
+        if (decreasingError < .001 && increasingError >= .001) panSign = -1;
+      }
+    } else if (row?.event === "live_gps_source_changed") {
+      stationaryCenter = null;
     } else if (row?.event === "live_gps_raw_fix" || row?.event === "gps_input") {
       leadSource = row.event === "gps_input" ? "Saved simulation" : "Logged";
       const point = logPoint(row.latitude, row.longitude);
@@ -797,11 +898,31 @@ async function readFmRecording(file, name) {
       if (!point || sequence === null) return;
       const received = optionalNumber(row.receivedMs) ?? optionalNumber(row.elapsedMs);
       const utc = optionalNumber(row.wallTimeMs) ?? utcTime(row.timestamp);
-      const fix = { point, sequence, received, utc, sender: unsigned(row.senderMs), valid: row.receiverAccepted !== false };
+      const fix = { point, sequence, received, utc, sender: unsigned(row.senderMs),
+        valid: row.receiverAccepted !== false, stationaryCenter, recoveryTimerPacket };
       fixes.push(fix);
       if (fix.valid) {
         latestFixByPacket.set(sequence, fix);
         if (received !== null) fixByReceipt.set(sequence + "/" + received, fix);
+      }
+    } else if (row?.event === "live_gps_filter_decision") {
+      const { action, ruleId } = row;
+      if (ruleId === "GPS_DATA_FILTER_RULE_2") {
+        if (action === "start_check") {
+          const packet = unsigned(row.packet);
+          const point = logPoint(row.referenceLatitude, row.referenceLongitude);
+          stationaryCenter = packet === null ? null : { packet, point };
+          const fix = latestFixByPacket.get(packet);
+          if (fix) fix.stationaryCenter = stationaryCenter;
+        } else if (action === "cancel_check") {
+          stationaryCenter = null;
+        }
+      } else if (ruleId === "GPS_DATA_FILTER_RULE_3" && action === "confirm") {
+        stationaryCenter = null;
+      } else if (ruleId === "GPS_DATA_FILTER_RULE_4" && action === "set_startup_reference") {
+        stationaryCenter = null;
+        const fix = latestFixByPacket.get(unsigned(row.packet));
+        if (fix) fix.stationaryCenter = null;
       }
     } else if (row?.event === "live_gps_published_fix" || row?.event === "gp_target") {
       const packet = unsigned(row.sourcePacket ?? row.sourceFixId);
@@ -809,7 +930,7 @@ async function readFmRecording(file, name) {
       const fix = fixByReceipt.get(packet + "/" + received) ?? latestFixByPacket.get(packet);
       const lead = optionalNumber(row.panLeadM ?? row.appliedLeadM);
       const revision = optionalNumber(row.positionRevision ?? row.targetRevision);
-      if (fix) fix.leadPublication = { packet, lead };
+      if (fix) fix.leadPublication = { packet, lead, direction: row.direction };
       if (revision !== null) publicationsByRevision.set(revision, { fix, lead });
     } else if (row?.event === "live_pan_crossing") {
       const elapsed = optionalNumber(row.crossingMs) ?? optionalNumber(row.elapsedMs);
@@ -821,29 +942,127 @@ async function readFmRecording(file, name) {
       const publication = publicationsByRevision.get(optionalNumber(row.positionRevision ?? row.targetRevision));
       const usable = row.event !== "live_target_unusable";
       const lead = optionalNumber(row.panLeadM ?? row.appliedLeadM) ?? publication?.lead ?? null;
-      const target = { event: "target", elapsed, packet, usable, lead, simulated: row.event === "pan_target" };
+      const direction = replayStart ? { CLOCKWISE: 1, COUNTERCLOCKWISE: -1 }[row.direction] ?? null : null;
+      const target = { event: "target", elapsed, packet, usable, lead, direction, simulated: row.event === "pan_target" };
       panEvents.push(target);
       const fix = publication?.fix ?? latestFixByPacket.get(packet);
       if (fix && usable) fix.leadTarget = target;
     }
-  });
-  if (!fixes.some(fix => fix.valid)) return { recording: null, zoomReadbacks };
-  panSpeeds.sort((a, b) => a.time - b.time);
-  panMotion.sort((a, b) => a.time - b.time);
-  for (const fix of fixes) {
-    if (panSpeeds.length) fix.panSpeed = panSpeeds[lastIndex(panSpeeds, fix.received ?? -Infinity)] ?? null;
-    fix.panMotion = panMotion[lastIndex(panMotion, fix.received ?? -Infinity)];
-    if (fix.received === null) continue;
-    fix.mono = fix.received * 1e6;
-    if (fix.utc === null && origin !== null) fix.utc = origin + fix.received;
   }
-  panEvents.sort((a, b) => a.elapsed - b.elapsed);
-  for (const event of panEvents) event.utc = origin === null ? null : origin + event.elapsed;
-  speedWindows.sort((a, b) => a.time - b.time);
-  const recording = { name, fixes, refs, panEvents, leadSource, wideFrameFactor,
-    speedWindows, firstPanSample, speedMaxAge, gpsJumpCutoff,
-    started: started ?? fixes.find(fix => Number.isFinite(fix.utc))?.utc ?? Infinity };
-  return { recording, zoomReadbacks };
+
+  function finish(replayOrigin = null) {
+    if (!fixes.some(fix => fix.valid)) return { recording: null, zoomReadbacks };
+    if (replayStart) {
+      origin = replayOrigin;
+      const elapsed = optionalNumber(replayStart.elapsedMs);
+      started = origin !== null && elapsed !== null ? origin + elapsed : optionalNumber(replayStart.sourceWallMs);
+    }
+    panSpeeds.sort((a, b) => a.time - b.time);
+    panMotion.sort((a, b) => a.time - b.time);
+    encoderSamples.sort((a, b) => a.time - b.time);
+    for (const fix of fixes) {
+      if (panSpeeds.length) fix.panSpeed = panSpeeds[lastIndex(panSpeeds, fix.received ?? -Infinity)] ?? null;
+      fix.panMotion = panMotion[lastIndex(panMotion, fix.received ?? -Infinity)];
+      if (fix.received === null) continue;
+      fix.mono = fix.received * 1e6;
+      if (fix.utc === null && origin !== null) fix.utc = origin + fix.received;
+    }
+    panEvents.sort((a, b) => a.elapsed - b.elapsed);
+    for (const event of panEvents) event.utc = origin === null ? null : origin + event.elapsed;
+    speedWindows.sort((a, b) => a.time - b.time);
+    recoveryEvents.sort((a, b) => a.time - b.time);
+    const recording = { name, fixes, refs, panEvents, leadSource, wideFrameFactor,
+      speedWindows, recoveryEvents, firstPanSample, speedMaxAge, gpsJumpCutoff,
+      panCpr, panSign, panReferenceCount, panReferenceBearing, encoderSamples, recoveryEncoderChecks,
+      started: started ?? fixes.find(fix => Number.isFinite(fix.utc))?.utc ?? Infinity };
+    return { recording, zoomReadbacks };
+  }
+
+  return { accept, finish };
+}
+
+const FM_RECORDING_EVENT = /"(?:replay_(?:raw_fix|gp_published_fix|published_target|configuration)|(?:replay_)?(?:run_start|run_setup|live_gps_raw_fix|live_gps_filter_decision|live_gps_source_changed|gps_input|live_gps_published_fix|gp_target|live_target|live_target_unusable|pan_target|live_pan_crossing|camera_zoom_response|live_pan_speed_selected|live_pan_start_sent|start_acknowledged|live_pan_stop_sent|live_pan_stop_ack|live_final_stop_sent|live_final_stop_ack|live_command_failed|live_pan_sample|live_speed_window|gti_(?:[tr]x|connected)|axis_setup|pr_(?:settings|timer_start|timer_reset|takeover|snapshot|handover)))"/;
+
+async function readFmLog(file, name) {
+  const reader = createFmRecordingReader(name);
+  const replayReaders = [];
+  const replayBySourceRun = new Map();
+  const panResolutions = new Set();
+  let replayOrigin = null;
+  await readLogLines(file, line => {
+    if (!FM_RECORDING_EVENT.test(line)) return;
+    let row;
+    try { row = JSON.parse(line); } catch { return; }
+    const event = row?.event;
+    if (typeof event !== "string") return;
+    if (event === "gti_connected" || (event === "axis_setup" && row.axis === 1)) {
+      const cpr = optionalNumber(event === "gti_connected" ? row.panCpr : row.countsPerRevolution);
+      if (Number.isInteger(cpr) && cpr > 0) panResolutions.add(cpr);
+      return;
+    }
+    if (!event.startsWith("replay_")) {
+      const run = replayBySourceRun.get(row.sourceRun);
+      (run ?? reader).accept(row);
+      return;
+    }
+    if (event === "replay_run_start") {
+      const run = createFmRecordingReader(name + " · " + (row.file ?? row.sourceRun), row);
+      replayReaders.push(run);
+      replayBySourceRun.set(row.sourceRun, run);
+      return;
+    }
+    const run = replayBySourceRun.get(row.sourceRun);
+    if (!run) return;
+    if (event === "replay_live_pan_start_sent" && replayOrigin === null) {
+      // Pair the replay's monotonic clock with the wall clock in the companion Canon logs.
+      const wallTime = optionalNumber(row.wallTimeMs);
+      const sent = optionalNumber(row.sentMs);
+      if (wallTime > 0 && sent !== null) replayOrigin = wallTime - sent;
+    }
+    if (event === "replay_raw_fix") {
+      row.event = "live_gps_raw_fix";
+    } else if (event === "replay_gp_published_fix") {
+      row.event = "live_gps_published_fix";
+      row.sourcePacket = row.packet;
+      row.positionRevision = row.revision;
+    } else if (event === "replay_published_target") {
+      row.event = "live_target";
+    } else {
+      row.event = event.slice("replay_".length);
+    }
+    run.accept(row);
+  });
+  const { recording, zoomReadbacks } = reader.finish();
+  const recordings = [recording, ...replayReaders.map(run => run.finish(replayOrigin).recording)].filter(Boolean);
+  return { recordings, zoomReadbacks, panResolutions };
+}
+
+function fillRealAimGaps(recording, panResolutions) {
+  const { fixes, refs, panReferenceCount, panReferenceBearing, encoderSamples, recoveryEncoderChecks } = recording;
+  const mount = refs?.mount;
+  if (!mount || panReferenceCount === null || panReferenceBearing === null || !encoderSamples.length) return;
+  const checks = recoveryEncoderChecks.filter(check => Math.abs(check.steps) > 100);
+  let { panCpr, panSign } = recording;
+  if (!(panCpr > 0) && checks.length) {
+    // Live Tracking logs can omit CPR. Validate a resolution from the imported GTi
+    // setup logs against this run's recorded PR baseline, target, and gap.
+    const matches = [...panResolutions].filter(cpr => checks.every(({ steps, radians }) =>
+      Math.abs(Math.abs(steps) - Math.abs(radians) * cpr / (2 * Math.PI)) <= 1));
+    if (matches.length === 1) [panCpr] = matches;
+  }
+  if (panSign === null && checks.length) {
+    const signs = new Set(checks.map(({ steps, radians }) => Math.sign(steps * radians)));
+    if (signs.size === 1) [panSign] = signs;
+  }
+  if (!(panCpr > 0) || Math.abs(panSign) !== 1) return;
+  for (const fix of fixes) {
+    if (fix.realGap || fix.received === null) continue;
+    const sample = encoderSamples[lastIndex(encoderSamples, fix.received)];
+    if (!sample || fix.received - sample.time > 1000) continue;
+    const heading = panReferenceBearing + encoderDelta(sample.count, panReferenceCount) * panSign * 360 / panCpr;
+    const offset = angleDelta(bearing(mount, fix.point), heading);
+    fix.realGap = { metres: distance(mount, fix.point) * Math.abs(offset) * RAD, time: sample.time };
+  }
 }
 
 class SurferSpeedWindow {
@@ -908,6 +1127,7 @@ function readTimeline(route, interval) {
     const fixes = [];
     const recordedReferences = [];
     const panEvents = [];
+    const speedReports = [];
     let offset = 0;
     let end = 0;
     let estimated = 0;
@@ -935,11 +1155,20 @@ function readTimeline(route, interval) {
           panEvents.push({ ...event, time, recordingIndex });
           end = Math.max(end, time);
         }
+        for (const report of recording.speedWindows ?? []) {
+          const time = start + report.time;
+          if (time < offset) continue;
+          const expires = start + report.end + segment.speedMaxAge;
+          speedReports.push({ ...report, time, expires, recordingIndex });
+          end = Math.max(end, time);
+        }
       }
       offset = end + interval;
       estimated += segment.estimated;
     }
-    return { fixes, estimated, recordedReferences, end, panEvents: panEvents.filter(item => !item.simulated),
+    return { fixes, estimated, recordedReferences, end, speedReports,
+      hasLoggedRideState: speedReports.some(report => report.hasRideFlag),
+      panEvents: panEvents.filter(item => !item.simulated),
       leadTargets: panEvents.filter(item => item.event === "target"),
       panCrossings: panEvents.filter(item => item.event === "crossing") };
   }
@@ -956,6 +1185,7 @@ function readTimeline(route, interval) {
   let estimated = 0;
   const speedMaxAge = route.speedMaxAge > 0 ? route.speedMaxAge : $("age").valueAsNumber || 2000;
   const loggedSpeeds = route.speedWindows?.length ? route.speedWindows : null;
+  const recoveryEvents = route.recoveryEvents ?? [];
   const speedWindow = loggedSpeeds ? null : new SurferSpeedWindow(speedMaxAge,
     route.gpsJumpCutoff > 0 ? route.gpsJumpCutoff : DEFAULT_GPS_JUMP_CUTOFF_KMH, route.firstPanSample);
   const fixes = raw.map((fix, index) => {
@@ -972,22 +1202,28 @@ function readTimeline(route, interval) {
     lastSender = sender;
     const valid = fix.valid !== false;
     let surferSpeed = null;
+    let waveRide;
+    let recoveryState;
     if (useTime) {
       const fixTime = stamp / divisor;
       if (loggedSpeeds) {
         const window = loggedSpeeds[lastIndex(loggedSpeeds, fixTime)];
-        if (window && fixTime - window.time <= speedMaxAge) surferSpeed = window.speed;
+        const fresh = window && fixTime - window.end <= speedMaxAge;
+        if (fresh) surferSpeed = window.speed;
+        if (window?.hasRideFlag) waveRide = fresh ? window.ride : null;
       } else {
         if (valid) speedWindow.add(fix.point, fixTime, recordedSender ? sender : null);
         surferSpeed = speedWindow.speed(fixTime);
       }
+      recoveryState = recoveryEvents[lastIndex(recoveryEvents, fixTime)]?.state;
     }
     return { point: fix.point, sequence, sender, time, recordedMs: supplied ? stamp / divisor : null,
       utc: fix.utc, video: fix.video, valid, index,
       leadPublication: fix.leadPublication, leadTarget: fix.leadTarget, panSpeed: fix.panSpeed,
-      panCommands: fix.panCommands, panMotion: fix.panMotion, surferSpeed };
+      panCommands: fix.panCommands, panMotion: fix.panMotion, surferSpeed, waveRide, recoveryState,
+      stationaryCenter: fix.stationaryCenter, recoveryTimerPacket: fix.recoveryTimerPacket, realGap: fix.realGap };
   });
-  return { fixes, estimated };
+  return { fixes, estimated, speedMaxAge };
 }
 
 class Receiver {
@@ -1360,10 +1596,11 @@ function replayReferences(timeline, settings, recordingIndex) {
 const $ = id => document.getElementById(id);
 const example = JSON.parse($("fm-example").textContent);
 const map = $("map");
+const movementMap = $("fix-movement-map");
 const timeSlider = $("time");
 const fixSlider = $("fix-index");
 const routeSelect = $("route");
-const playButton = $("play");
+const playButtons = [$("play"), $("fix-movement-play")];
 const status = $("status");
 let source = null;
 let timeline = null;
@@ -1458,6 +1695,30 @@ function nextWaveRideIndex(fixes, currentIndex, minimumSpeed) {
     riding = meetsThreshold;
   }
   return -1;
+}
+
+function nextLoggedWaveRide() {
+  let previous = null;
+  for (const report of timeline.speedReports) {
+    if (!report.hasRideFlag) continue;
+    const riding = report.ride === true && report.time <= report.expires;
+    const wasRiding = previous?.ride === true && previous.recordingIndex === report.recordingIndex &&
+      report.time <= previous.expires;
+    if (report.time > time && riding && !wasRiding) return report;
+    previous = report;
+  }
+  return null;
+}
+
+function useLoggedWaveRides() {
+  return Boolean(timeline?.hasLoggedRideState && $("logged-wave-rides").checked);
+}
+
+function updateWaveRideControls() {
+  $("logged-wave-rides-option").hidden = !timeline?.hasLoggedRideState;
+  const useFlags = useLoggedWaveRides();
+  $("ride-speed-option").hidden = useFlags;
+  $("wave-ride-speed").disabled = useFlags;
 }
 
 function renderPanCrossing(fix) {
@@ -1595,6 +1856,48 @@ function zoomReadbackAtFix(fix) {
   return latest && fix.utc - latest.time <= CAMERA_ZOOM_MAX_AGE_MS ? latest : null;
 }
 
+function speedKmh(value) {
+  return Number.isFinite(value) ? value.toFixed(1) + " km/h" : "—";
+}
+
+function loggedSpeedAtTime(fix) {
+  const reports = live ? null : timeline?.speedReports;
+  const report = reports?.[lastIndex(reports, time)];
+  return report && report.recordingIndex === fix?.recordingIndex ? report : null;
+}
+
+function waveRideLabel(ride) {
+  if (ride === true) return "ON";
+  if (ride === false) return "OFF";
+  return "Unknown";
+}
+
+function renderFmSpeedReport(report) {
+  const output = $("fm-speed-report");
+  const ride = $("fm-wave-ride");
+  output.hidden = !report;
+  ride.hidden = !report?.hasRideFlag;
+  if (!report) return;
+  const fresh = time <= report.expires;
+  const direction = { CLOCKWISE: " CW", COUNTERCLOCKWISE: " CCW" };
+  const sideways = speedKmh(fresh ? report.sideways : null) + (fresh ? direction[report.surferDirection] ?? "" : "");
+  const pan = speedKmh(fresh ? report.panSpeed : null) + (fresh ? direction[report.panDirection] ?? "" : "");
+  const duration = report.duration === null ? "" : report.duration < 1000 ? report.duration + " ms" :
+    (report.duration / 1000).toFixed(2) + " s";
+  const summary = "FM surfer sideways · " + sideways + " | Measured pan at surfer · " + pan +
+    (fresh && duration ? " | Window · " + duration : "");
+  const details = [report.lastFixId === null ? "" : "Window ends at GPS #" + report.lastFixId,
+    duration ? duration + " window" : "",
+    fresh ? report.reason : "GPS stale", report.panFeedback === "unknown" ? "Pan feedback unavailable" : ""].filter(Boolean).join(" · ");
+  if (output.textContent !== summary) output.textContent = summary;
+  output.title = details;
+  const state = waveRideLabel(fresh ? report.ride : null);
+  const threshold = report.threshold === null ? "" : " · threshold " + report.threshold + " km/h";
+  const label = "FM wave ride · " + state + threshold;
+  if (ride.textContent !== label) ride.textContent = label;
+  ride.title = details;
+}
+
 function renderMapTelemetry(fix, range, settings, frame) {
   const output = $("fix-zoom");
   const readback = zoomReadbackAtFix(fix);
@@ -1614,12 +1917,14 @@ function renderMapTelemetry(fix, range, settings, frame) {
   if (rate !== null) rateText = rate.toLocaleString("en-AU", { maximumFractionDigits: 1 }) + "× sidereal";
   const cameraSpeed = rate !== null && fix && Number.isFinite(range)
     ? range * rate * 2 * Math.PI / SIDEREAL_DAY_SECONDS * 3.6 : null;
-  const kmh = value => Number.isFinite(value) ? value.toFixed(1) + " km/h" : "—";
-  const paces = [state, "camera equivalent " + kmh(cameraSpeed), "surfer avg " + kmh(fix?.surferSpeed)].filter(Boolean);
+  const report = loggedSpeedAtTime(fix);
+  const surferSpeed = report ? (time <= report.expires ? report.speed : null) : fix?.surferSpeed;
+  const paces = [state, "camera equivalent " + speedKmh(cameraSpeed), "surfer ground avg " + speedKmh(surferSpeed)].filter(Boolean);
   const speedText = speedLabel + " · " + rateText + " (" + paces.join(" · ") + ")";
   if ($("hs-speed").textContent !== speedText) $("hs-speed").textContent = speedText;
   const rangeText = "Surfer-to-mount · " + (fix && range !== null ? range.toFixed(1) + " m" : "unavailable");
   if ($("fix-range").textContent !== rangeText) $("fix-range").textContent = rangeText;
+  renderFmSpeedReport(report);
   return readback?.zoom;
 }
 
@@ -1716,11 +2021,17 @@ function readSettings(prepared, currentIndex) {
 
 function setPlaying(on) {
   playing = Boolean(on && timeline);
-  playButton.textContent = playing ? "Pause" : "Play";
+  for (const button of playButtons) button.textContent = playing ? "Pause" : "Play";
   map.toggleAttribute("data-playing", playing);
   cancelAnimationFrame(animation);
   lastAnimation = null;
   if (playing) animation = requestAnimationFrame(advancePlayback);
+}
+
+function togglePlayback() {
+  if (playing) { setPlaying(false); return; }
+  if (time >= Number(timeSlider.max)) seek(Number(timeSlider.min));
+  setPlaying(true);
 }
 
 function advancePlayback(now) {
@@ -1743,6 +2054,7 @@ function seek(next, exactFixIndex = null) {
 
 function preview() {
   timeline = readTimeline(source.routes[selected], $("interval").valueAsNumber || 500);
+  updateWaveRideControls();
   result = null;
   configuration = null;
   timeSlider.min = 0;
@@ -1915,10 +2227,11 @@ function niceStep(meters) {
 
 function drawFixMovement() {
   const { fixes, panStatuses, mount, zoom, x: offsetX, y: offsetY } = movementView;
-  if (!fixes.length) return;
+  const { clientWidth: width, clientHeight: height } = movementMap;
+  if (!fixes.length || !width || !height) return;
+  movementMap.setAttribute("viewBox", `0 0 ${width} ${height}`);
   const drawing = $("fix-movement-drawing");
   drawing.replaceChildren();
-  const width = 240, height = 124;
   const points = fixes.map(fix => fix.point);
   const { plot, scale } = fitProjection(width, height, points.at(-1), points, 2, 0);
   for (let x = 20; x < width; x += 40) {
@@ -1973,7 +2286,7 @@ function pulseMovementFix(index) {
   clearTimeout(movementView.pulse?.timer);
   layer.replaceChildren();
   const [x, y] = point;
-  const { width, height } = $("fix-movement-map").viewBox.baseVal;
+  const { width, height } = movementMap.viewBox.baseVal;
   const margin = 16;
   if (x < margin || x > width - margin || y < margin || y > height - margin) {
     movementView.x += width / 2 - x;
@@ -1995,7 +2308,7 @@ function zoomFixMovement(zoom) {
   movementView.x = zoom === 1 ? 0 : movementView.x * ratio;
   movementView.y = zoom === 1 ? 0 : movementView.y * ratio;
   $("fix-movement-zoom-level").value = zoom + "×";
-  $("fix-movement-map").toggleAttribute("data-zoomed", zoom > 1);
+  movementMap.toggleAttribute("data-zoomed", zoom > 1);
   $("fix-movement-fit").disabled = $("fix-movement-zoom-out").disabled = zoom === 1;
   $("fix-movement-zoom-in").disabled = zoom === MOVEMENT_MAP_MAX_ZOOM;
   drawFixMovement();
@@ -2080,13 +2393,14 @@ function renderFixMovement(fixes, index) {
   rows.replaceChildren();
   if (recent.length === 1) {
     const cell = rows.insertRow().insertCell();
-    cell.colSpan = 9;
+    cell.colSpan = rows.closest("table").tHead.rows[0].cells.length;
     cell.textContent = "No preceding fixes in this recording.";
     return;
   }
   const compass = ["↑ N", "↗ NE", "→ E", "↘ SE", "↓ S", "↙ SW", "← W", "↖ NW"];
+  const publishedDirections = { CLOCKWISE: " CW", COUNTERCLOCKWISE: " CCW" };
   const firstFixMs = fixes[first].recordedMs;
-  for (let i = first; i <= index; i++) {
+  for (let i = index; i >= first; i--) {
     const fix = fixes[i], prior = fixes[i - 1];
     const previous = prior && prior.recordingIndex === fix.recordingIndex ? prior : null;
     const metres = previous ? distance(previous.point, fix.point) : null;
@@ -2111,11 +2425,29 @@ function renderFixMovement(fixes, index) {
     row.insertCell().textContent = formatFixGap(previous?.recordedMs, fix.recordedMs);
     row.insertCell().textContent = i === first ? "0.000" : formatFixGap(firstFixMs, fix.recordedMs);
     row.insertCell().textContent = Number.isFinite(fix.surferSpeed) ? fix.surferSpeed.toFixed(1) : "—";
+    row.insertCell().textContent = fix.waveRide === undefined ? "—" : waveRideLabel(fix.waveRide);
+    const center = row.insertCell();
+    center.textContent = fix.stationaryCenter ? "#" + fix.stationaryCenter.packet : "—";
+    if (fix.stationaryCenter?.point) center.title = formatPosition(fix.stationaryCenter.point);
     row.insertCell().textContent = surferTurn(surferMount, previous?.point, fix.point);
+    const publication = fix.leadPublication;
+    row.insertCell().textContent = publication ? "#" + publication.packet +
+      (publishedDirections[String(publication.direction).toUpperCase()] ?? "") : "—";
+    const realGap = row.insertCell();
+    realGap.textContent = fix.realGap ? fix.realGap.metres.toFixed(2) : "—";
+    if (fix.realGap) {
+      const { event, time } = fix.realGap;
+      const source = event ? "FM logged gap at " + event : "GTi encoder reading";
+      const delta = time === null || fix.recordedMs === null ? null : Math.round(time - fix.recordedMs);
+      const timing = delta === null ? "" : ` · ${Math.abs(delta)} ms ${delta > 0 ? "after" : "before"} this GPS fix`;
+      realGap.title = source + timing;
+    }
     const pan = row.insertCell();
     const status = panStatuses[i - first];
     pan.textContent = status.label;
     if (status.title) pan.title = status.title;
+    row.insertCell().textContent = fix.recoveryState ?? "—";
+    row.insertCell().textContent = fix.recoveryTimerPacket == null ? "—" : "#" + fix.recoveryTimerPacket;
     const video = findFixVideo(fix);
     const videoCell = row.insertCell();
     videoCell.className = "fix-movement-video";
@@ -2123,8 +2455,9 @@ function renderFixMovement(fixes, index) {
       videoCell.textContent = "Multiple matches";
       videoCell.title = video.overlapping.join(", ");
     } else if (video) {
-      videoCell.textContent = video.filename + " · ≈" + formatVideoPlayTime(video.seconds);
-      if (video.mp4Clock) videoCell.title = "Estimated from the MP4 recording timestamp.";
+      const clip = /^MVI_(\d+)\.MP4$/i.exec(video.filename)?.[1] ?? video.filename;
+      videoCell.textContent = clip + " · ≈" + formatVideoPlayTime(video.seconds);
+      videoCell.title = video.filename + (video.mp4Clock ? " · Estimated from the MP4 recording timestamp." : "");
     } else videoCell.textContent = "—";
   }
 }
@@ -2480,6 +2813,7 @@ function updateLiveControls() {
   $("live-aiming").textContent = active ? "Stop Live Aiming" : "Live Aiming";
   $("replay-setup").inert = active;
   $("replay-controls").hidden = $("map-pick").hidden = $("fix-ids").hidden = active;
+  $("fix-movement-play").hidden = active;
   $("map-replay-actions").hidden = active;
   $("live-help").hidden = !active;
   map.toggleAttribute("data-live", active);
@@ -2656,10 +2990,11 @@ function addLiveFix(point, input, now = performance.now()) {
     });
     if (decision !== "published") return;
     const target = gps.latest;
-    fix.leadPublication = { lead: target.lead };
+    const direction = turnName(target.direction);
+    fix.leadPublication = { packet: target.fix.sequence, lead: target.lead, direction };
     recordLiveEvent(session, "gp_target", time, {
       sourceFixId: fix.sequence, targetRevision: target.revision, state, rule,
-      direction: turnName(target.direction), appliedLeadM: target.lead, aim: tracePoint(target.point),
+      direction, appliedLeadM: target.lead, aim: tracePoint(target.point),
       targetHeadingDeg: bearing(session.settings.mount, target.point)
     });
     if (previousTarget && previousTarget.revision > session.revision) {
@@ -2806,7 +3141,7 @@ async function* folderFiles(folder, directory = []) {
 }
 
 function fmFolderSummary(info) {
-  const details = [info.loaded + (info.loaded === 1 ? " FM log loaded" : " FM logs loaded")];
+  const details = [info.loaded + (info.loaded === 1 ? " FM run loaded" : " FM runs loaded")];
   if (info.zoomLogs) details.push(info.zoomLogs + (info.zoomLogs === 1 ? " zoom log loaded" : " zoom logs loaded"));
   if (info.skipped) details.push(info.skipped + " without replayable GPS");
   if (info.unreadable) details.push(info.unreadable + " unreadable");
@@ -2816,19 +3151,20 @@ function fmFolderSummary(info) {
 async function readFmLogsFolder(folder) {
   const recordings = [];
   const zoomReadbacks = [];
+  const panResolutions = new Set();
   let zoomLogs = 0;
   let skipped = 0;
   let unreadable = 0;
   for await (const { handle, directory } of folderFiles(folder)) {
     if (!/\.jsonl$/i.test(handle.name)) continue;
     try {
-      const parsed = await readFmRecording(await handle.getFile(), [...directory, handle.name].join("/"));
-      const { recording } = parsed;
+      const parsed = await readFmLog(await handle.getFile(), [...directory, handle.name].join("/"));
+      for (const cpr of parsed.panResolutions) panResolutions.add(cpr);
       if (parsed.zoomReadbacks.length) {
         zoomLogs++;
         for (const sample of parsed.zoomReadbacks) zoomReadbacks.push(sample);
       }
-      if (recording) recordings.push(recording);
+      if (parsed.recordings.length) recordings.push(...parsed.recordings);
       else if (!parsed.zoomReadbacks.length) skipped++;
     } catch {
       unreadable++;
@@ -2840,6 +3176,7 @@ async function readFmLogsFolder(folder) {
     throw new Error(skipped || unreadable ? info + ". Choose a folder with raw GPS logs."
       : "No JSONL logs found in " + folder.name + ".");
   }
+  for (const recording of recordings) fillRealAimGaps(recording, panResolutions);
   recordings.sort((a, b) => a.started - b.started || a.name.localeCompare(b.name, undefined, { numeric: true }));
   zoomReadbacks.sort((a, b) => a.time - b.time);
   const refs = recordings.find(({ refs }) => refs?.mount && refs.landmark && distance(refs.mount, refs.landmark) >= .1)?.refs
@@ -3256,6 +3593,16 @@ $("next-position").addEventListener("click", () => {
   else selectNavigationFix(next);
 });
 $("next-wave-ride").addEventListener("click", () => {
+  if (useLoggedWaveRides()) {
+    const ride = nextLoggedWaveRide();
+    if (!ride) { fixNavigationError("No later logged FM wave ride in this replay."); return; }
+    setPlaying(false);
+    fixNavigationError();
+    mapSelection = null;
+    updateMapSelection();
+    seek(ride.time);
+    return;
+  }
   const input = $("wave-ride-speed");
   const from = currentFix();
   if (!from || !input.reportValidity()) return;
@@ -3263,6 +3610,10 @@ $("next-wave-ride").addEventListener("click", () => {
   const next = nextWaveRideIndex(timeline.fixes, from.index, minimumSpeed);
   if (next < 0) fixNavigationError("No later wave ride above " + minimumSpeed + " km/h.");
   else selectNavigationFix(next);
+});
+$("logged-wave-rides").addEventListener("change", () => {
+  fixNavigationError();
+  updateWaveRideControls();
 });
 $("wave-ride-speed").addEventListener("input", () => fixNavigationError());
 $("fix-movement-limit").addEventListener("input", event => {
@@ -3280,7 +3631,6 @@ $("fix-movement-rows").addEventListener("click", event => {
 $("fix-movement-zoom-in").addEventListener("click", () => zoomFixMovement(movementView.zoom * 2));
 $("fix-movement-zoom-out").addEventListener("click", () => zoomFixMovement(movementView.zoom / 2));
 $("fix-movement-fit").addEventListener("click", () => zoomFixMovement(1));
-const movementMap = $("fix-movement-map");
 let movementDrag = null;
 movementMap.addEventListener("pointerdown", event => {
   if (movementView.zoom === 1 || movementDrag || event.button !== 0) return;
@@ -3323,16 +3673,13 @@ $("follow-live").addEventListener("click", () => {
   selectNavigationFix(live.fixes.length - 1);
   fixSlider.focus({ preventScroll: true });
 });
-playButton.addEventListener("click", () => {
-  if (playing) { setPlaying(false); return; }
-  if (time >= Number(timeSlider.max)) seek(Number(timeSlider.min));
-  setPlaying(true);
-});
+for (const button of playButtons) button.addEventListener("click", togglePlayback);
 $("jump").addEventListener("click", () => {
   setPlaying(false);
   seek((timeline.fixes.find(fix => fix.sequence === 1324)?.time ?? 0) + ENCODER_POLL_MS);
 });
 new ResizeObserver(drawMap).observe(map);
+new ResizeObserver(drawFixMovement).observe(movementMap);
 loadExample();
 </script>
 </body>

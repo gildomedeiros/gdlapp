@@ -39,7 +39,7 @@ final class SessionPlayer {
         var speeds=new LiveSpeedReport(pivot,cpr,ref.panSign(),age,lt.panFeedback,Double.parseDouble(settings[WAVE_RIDE_THRESHOLD_KMH]));
         var cameraSettings=new CameraSettings(settings);
         var recovery=new PositionRecovery(gt,ref,cpr,age,recoverySetting(settings,PR_DISTANCE),
-            recoverySetting(settings,PR_DELAY),canMove);
+            recoverySetting(settings,PR_DELAY),recoverySetting(settings,PR_WAVE_WINDOW),canMove);
         var gps=new ReplayGpsFeed(run,start,elevation,gp,log,clock,active);
         boolean cameraStarted=false;
         long nextTick=press,nextDisplay=press,revision=-1;

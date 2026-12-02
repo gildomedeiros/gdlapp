@@ -9,15 +9,15 @@ public class TargetElevationCheckTest {
         String[] values=FmService.DEFAULTS.clone();
         new LandmarkCalibration(90,-2).saveReference(values,new GoTo.Encoders(100,200));
         var session=new LandmarkCalibration.Session();
-        var reading=new TargetElevationCheck.Reading(200,100,200,1,1.9);
+        var accepted=new TargetElevationCheck.Confirmation(1.9,200);
         assertFalse(session.surferSetupBlock(values).isEmpty());
         session.captured(values);
         assertFalse(session.surferSetupBlock(values).isEmpty());
         values[FmService.TILT_DISABLE]="true";
         assertFalse(session.surferSetupBlock(values).isEmpty());
-        assertThrows(IllegalStateException.class,()->session.verifiedElevation(values,reading));
+        assertThrows(IllegalStateException.class,()->session.verifiedElevation(values,accepted));
         values[11]="1.9";
-        session.verifiedElevation(values,reading);
+        session.verifiedElevation(values,accepted);
         assertTrue(session.surferSetupBlock(values).isEmpty());
         values[11]="1.900";
         session.checkTargetValue(values);
@@ -26,15 +26,33 @@ public class TargetElevationCheckTest {
         session.checkTargetValue(values);
         values[11]="1.9";
         assertFalse(session.surferSetupBlock(values).isEmpty());
-        session.verifiedElevation(values,reading);
+        session.verifiedElevation(values,accepted);
         session.beginSightCheck();
         assertFalse(session.surferSetupBlock(values).isEmpty());
-        session.verifiedElevation(values,reading);
+        session.verifiedElevation(values,accepted);
         session.captured(values);
         assertNull(session.checkedElevation(values));
-        session.verifiedElevation(values,reading);
+        session.verifiedElevation(values,accepted);
         values[LandmarkCalibration.PIVOT_ELEVATION]="4";
         assertTrue(session.reconcile(values));
+        assertFalse(session.surferSetupBlock(values).isEmpty());
+    }
+
+    @Test public void keepingOriginalConfirmsMeasuredFramingAtTheSavedHeight() {
+        String[] values=FmService.DEFAULTS.clone();
+        values[TargetElevationCheck.TARGET]="1.00";
+        new LandmarkCalibration(90,-2).saveReference(values,new GoTo.Encoders(100,200));
+        var session=new LandmarkCalibration.Session();
+        session.captured(values);
+        var reading=new TargetElevationCheck.Reading(200,100,210,1,1.35);
+        var kept=reading.keepSaved();
+        session.verifiedElevation(values,kept);
+        assertEquals(1,session.checkedElevation(values).height(),0);
+        assertEquals(200,kept.range(),0);
+        assertEquals("1.00",values[TargetElevationCheck.TARGET]);
+        assertTrue(session.surferSetupBlock(values).isEmpty());
+        values[TargetElevationCheck.TARGET]="1.35";
+        session.checkTargetValue(values);
         assertFalse(session.surferSetupBlock(values).isEmpty());
     }
 
@@ -49,9 +67,55 @@ public class TargetElevationCheckTest {
             var measured=TargetElevationCheck.measure(new GoTo.Encoders(100,adjusted),ref,cpr,200,1);
             assertEquals(1.873,measured.proposed(),0.003);
             assertEquals(adjusted,GoTo.tiltTarget(Geo.elevation(200,3,measured.proposed()),ref,cpr));
-            assertThrows(java.io.IOException.class,()->TargetElevationCheck.requireSamePointing(measured,new GoTo.Encoders(130,adjusted)));
+            assertThrows(java.io.IOException.class,()->TargetElevationCheck.requireSamePointing(measured,new GoTo.Encoders(130,adjusted),cpr,cpr));
             assertThrows(IllegalArgumentException.class,()->TargetElevationCheck.height(ref,adjusted,cpr,0));
         }
+    }
+
+    @Test public void keptHeightAcceptsRecordedSettling() throws Exception {
+        int pan=8708509,cpr=2073600;
+        for(int measuredTilt:new int[]{8442045,8434363}) {
+            var reading=new TargetElevationCheck.Reading(200,pan,measuredTilt,1,1.003);
+            TargetElevationCheck.requireSamePointing(reading,new GoTo.Encoders(pan,measuredTilt+5),cpr,cpr);
+            assertEquals(1,reading.keepSaved().height(),0);
+        }
+    }
+
+    @Test public void useMeasuredSnapshotsCurrentTiltOnceAndKeepsThatHeight() throws Exception {
+        var ref=new GoTo.Reference(new GoTo.Point(-28,153,3),90,0,100,1000,1,1);
+        var commands=new ArrayList<String>();
+        int[] actualTilt={1250};
+        var gt=new GoTo(new GoTo.Model() {
+            public long time() { return 1000; }
+            public String reply(String command,long at) {
+                commands.add(command);
+                return GoTo.encode(actualTilt[0]);
+            }
+        },(event,fields)->{});
+        var preview=TargetElevationCheck.measure(new GoTo.Encoders(100,1100),ref,360000,200,1);
+        var captured=TargetElevationCheck.snapshot(gt,ref,360000,preview.range());
+        assertEquals(3.873,captured.height(),0.0001);
+        assertNotEquals(preview.proposed(),captured.height(),0.0001);
+        String[] values=FmService.DEFAULTS.clone();
+        new LandmarkCalibration(90,0).saveReference(values,new GoTo.Encoders(100,1000));
+        var session=new LandmarkCalibration.Session();
+        session.captured(values);
+        values[TargetElevationCheck.TARGET]=Double.toString(captured.height());
+        session.verifiedElevation(values,captured);
+        actualTilt[0]=2500;
+        assertEquals(3.873,session.checkedElevation(values).height(),0.0001);
+        assertTrue(session.surferSetupBlock(values).isEmpty());
+        assertEquals(java.util.List.of("j2"),commands);
+    }
+
+    @Test public void settlingToleranceUsesEachAxisScaleAndEncoderWrap() throws Exception {
+        int panCpr=360000,tiltCpr=2073600;
+        var reading=new TargetElevationCheck.Reading(200,2,0xfffffe,1,1.003);
+        TargetElevationCheck.requireSamePointing(reading,new GoTo.Encoders(0xfffffd,26),panCpr,tiltCpr);
+        assertThrows(java.io.IOException.class,()->TargetElevationCheck.requireSamePointing(
+            reading,new GoTo.Encoders(0xfffffc,26),panCpr,tiltCpr));
+        assertThrows(java.io.IOException.class,()->TargetElevationCheck.requireSamePointing(
+            reading,new GoTo.Encoders(2,27),panCpr,tiltCpr));
     }
 
     @Test public void panOnlySightCheckReadsFixedAngleAndNeverStartsTilt() throws Exception {
