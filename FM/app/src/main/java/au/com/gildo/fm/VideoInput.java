@@ -17,6 +17,7 @@ enum VideoInput {
     }
 
     long canonRecordingSession(long trackingPress) { return this==CANON?trackingPress:-1; }
+    boolean recordsLocally() { return this==PHONE || this==HDMI; }
     boolean usesCanonControls() { return this!=PHONE; }
 
     static VideoInput parse(String value) {

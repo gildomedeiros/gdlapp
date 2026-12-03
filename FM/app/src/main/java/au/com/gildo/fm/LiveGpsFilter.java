@@ -15,7 +15,8 @@ final class LiveGpsFilter {
     static final int DEFAULT_STATIONARY_CONFIRMATION_MS = 2_000;
     private static final int REQUIRED_DIRECTION_FIXES = 3;
     private static final double STATIONARY_RADIUS_M = 1.5;
-    static final int DEFAULT_STATIONARY_DEPARTURE_M = 3;
+    static final int DEFAULT_STATIONARY_DEPARTURE_M = 6;
+    static final double DEFAULT_REVERSAL_TOLERANCE_M = 1.5;
     private static final double SMALL_STEP_M = 1, BEARING_ROUNDING_DEG = 1e-7;
 
     enum State { MOVING, STATIONARY }
@@ -36,7 +37,7 @@ final class LiveGpsFilter {
     private final int maxHeld;
     private final double maxAgeMs;
     private final int stationaryConfirmationMs;
-    private final double stationaryDepartureRadiusM;
+    private final double stationaryDepartureRadiusM, reversalToleranceM;
     private final double panLeadM;
     private final GoTo.Trace log;
     private LiveGpsSource.Fix previous;
@@ -47,7 +48,7 @@ final class LiveGpsFilter {
     private Double firstBearing, stationaryBearing;
     private LiveGpsSource.Direction pending, lastLateralDirection;
     private int pendingCount, heldCount;
-    private boolean leadActive;
+    private boolean leadActive, toleratedReversalStep;
     private boolean gap;
     private long revision;
     private final double jumpCutoffKmh;
@@ -62,6 +63,14 @@ final class LiveGpsFilter {
 
     LiveGpsFilter(GoTo.Point mount, int maxHeld, double maxAgeMs, int stationaryConfirmationMs,
                   double panLeadM, double jumpCutoffKmh, double stationaryDepartureRadiusM, GoTo.Trace log) {
+        this(mount, maxHeld, maxAgeMs, stationaryConfirmationMs, panLeadM, jumpCutoffKmh,
+            stationaryDepartureRadiusM, DEFAULT_REVERSAL_TOLERANCE_M, log);
+    }
+
+    LiveGpsFilter(GoTo.Point mount, int maxHeld, double maxAgeMs, int stationaryConfirmationMs,
+                  double panLeadM, double jumpCutoffKmh, double stationaryDepartureRadiusM,
+                  double reversalToleranceM, GoTo.Trace log) {
+        this.reversalToleranceM = reversalToleranceM;
         this.stationaryDepartureRadiusM = stationaryDepartureRadiusM;
         this.jumpCutoffKmh = jumpCutoffKmh;
         this.mount = mount;
@@ -173,74 +182,70 @@ final class LiveGpsFilter {
         gap = false;
         previous = input;
         decision(4, packet, "accept", "Valid distinct GPS input");
-        boolean enteredStationary = continuous && stationaryBearing == null && confirmStationary(input, prior);
-        if (enteredStationary) {
-            leadActive = false;
-            clearDirectionEvidence();
-            decision(7, packet, "retain", "Stationary retains the published target and direction",
-                "direction", directionOfLatest(), "state", State.STATIONARY.name());
-            refresh(packet, State.STATIONARY, null, 2, 7);
-            showRule(2, packet, "Confirmed within 1.5 m for " + stationaryConfirmationMs + " ms");
-        }
+        if (continuous && stationaryBearing == null && confirmStationary(input, prior, now)) return;
 
-        double publishedBearing = latest == null ? firstBearing : bearing(latest.fix().target());
         double priorBearing = bearing(prior);
-        double reference = stationaryBearing == null ? priorBearing : stationaryBearing;
-        LiveGpsSource.Direction candidate = direction(reference, bearing);
+        if (stationaryBearing != null) {
+            handleStationaryFix(input, now, bearing, priorBearing, continuous);
+            return;
+        }
+        LiveGpsSource.Direction candidate = direction(priorBearing, bearing);
         boolean agreesWithLastStep = continuous && candidate != null && candidate == lastLateralDirection;
-        lastLateralDirection = continuous && stationaryBearing == null ? candidate : null;
-        boolean directionReady = stationaryBearing == null && confirmMovingDirection(packet, candidate, reference);
-
+        lastLateralDirection = continuous ? candidate : null;
         double stepM = Geo.distance(prior.lat(), prior.lon(), point.lat(), point.lon());
+        boolean directionReady = confirmMovingDirection(packet, candidate, priorBearing, stepM);
         if (stepM <= SMALL_STEP_M && heldCount < maxHeld) {
             heldCount++;
             decision(0, packet, "hold", "Small change between consecutive GPS readings",
                 "distanceM", stepM, "heldCount", heldCount, "holdLimit", maxHeld);
             refresh(packet, state(), input.receivedAt(), 0);
-            if (!enteredStationary) {
-                showRule(0, packet, "Holding a change of 1 m or less (" + heldCount + "/" + maxHeld + ")");
-            }
+            showRule(0, packet, "Holding a change of 1 m or less (" + heldCount + "/" + maxHeld + ")");
             return;
         }
         decision(0, packet, "eligible", stepM > SMALL_STEP_M ? "Change over 1 m" : "Small-change hold limit reached",
             "distanceM", stepM, "heldCount", heldCount, "holdLimit", maxHeld);
-        if (enteredStationary) return;
-
-        if (stationaryBearing != null && candidate != null) {
-            double departureM = Geo.distance(stationaryPosition.lat(), stationaryPosition.lon(), point.lat(), point.lon());
-            if (departureM <= stationaryDepartureRadiusM) {
-                decision(3, packet, "hold", "Fix within the Stationary departure radius",
-                    "distanceFromStationaryM", departureM, "thresholdM", stationaryDepartureRadiusM);
-                refresh(packet, State.STATIONARY, input.receivedAt(), 3, 7);
-                showRule(3, packet, "Holding a fix within " + LiveGpsSource.formatMetres(stationaryDepartureRadiusM) + " m of the Stationary reference");
-                return;
-            }
-            decision(3, packet, "confirm", "First eligible bearing change outside the Stationary departure radius",
-                "referenceBearingDeg", stationaryBearing, "direction", candidate.name(),
-                "distanceFromStationaryM", departureM, "thresholdM", stationaryDepartureRadiusM);
-            stationaryBearing = null;
-            stationaryPosition = null;
-            publish(input, candidate, now, 4, 0, 3, 6);
-            // The first eligible departure also counts as a step for the next Rule 1 fix.
-            if (continuous) lastLateralDirection = direction(priorBearing, bearing);
-            showRule(3, packet, "Left Stationary. Published " + directionText(candidate) + " direction.");
-        } else if (directionReady) {
+        if (directionReady) {
             if (panLeadM > 0 && !leadActive && latest != null && latest.direction() == candidate && agreesWithLastStep) {
                 double sidewaysM = Geo.distance(mount.lat(), mount.lon(), point.lat(), point.lon())
                     * Math.abs(Math.toRadians(Geo.delta(bearing, priorBearing)));
                 leadActive = sidewaysM > SMALL_STEP_M;
             }
-            publish(input, candidate, now, 4, 1, 0, 6);
+            publish(input, candidate, now, input.receivedAt(), 4, 1, 0, 6);
             showRule(6, packet, "Published new target · " + directionText(candidate));
-        } else if (candidate == null
-                && direction(latest == null && stationaryBearing != null ? reference : publishedBearing, bearing) == null) {
+        } else if (candidate == null && direction(latest == null ? firstBearing : bearing(latest.fix().target()), bearing) == null) {
             rangeOnly(input, now);
-        } else if (stationaryBearing != null) {
-            showRule(7, packet, "Keeping the last published target and direction");
         }
     }
 
-    private boolean confirmStationary(LiveGpsSource.Fix input, GoTo.Point prior) {
+    private void handleStationaryFix(LiveGpsSource.Fix input, long now, double bearing, double priorBearing, boolean continuous) {
+        long packet = input.packet().sequence;
+        GoTo.Point point = input.target();
+        double distance = Geo.distance(stationaryPosition.lat(), stationaryPosition.lon(), point.lat(), point.lon());
+        if (distance <= stationaryDepartureRadiusM) {
+            decision(3, packet, "hold", "Fix within the Stationary departure radius",
+                "distanceFromStationaryM", distance, "thresholdM", stationaryDepartureRadiusM);
+            showRule(3, packet, "Holding a fix within " + LiveGpsSource.formatMetres(stationaryDepartureRadiusM) + " m of the Stationary reference");
+            return;
+        }
+        LiveGpsSource.Direction departure = direction(stationaryBearing, bearing);
+        if (departure == null && latest == null) {
+            decision(3, packet, "hold", "Range-only departure with no established direction",
+                "distanceFromStationaryM", distance, "thresholdM", stationaryDepartureRadiusM);
+            showRule(3, packet, "Waiting for a fix that establishes direction");
+            return;
+        }
+        if (departure == null) departure = latest.direction();
+        decision(3, packet, "confirm", "Fix outside the Stationary departure radius",
+            "referenceBearingDeg", stationaryBearing, "direction", departure.name(),
+            "distanceFromStationaryM", distance, "thresholdM", stationaryDepartureRadiusM);
+        stationaryBearing = null;
+        stationaryPosition = null;
+        publish(input, departure, now, input.receivedAt(), 4, 3, 6);
+        lastLateralDirection = continuous ? direction(priorBearing, bearing) : null;
+        showRule(3, packet, "Left Stationary. Published " + directionText(departure) + " direction.");
+    }
+
+    private boolean confirmStationary(LiveGpsSource.Fix input, GoTo.Point prior, long now) {
         long packet = input.packet().sequence;
         GoTo.Point point = input.target();
         if (stationaryAnchor == null) {
@@ -265,11 +270,19 @@ final class LiveGpsFilter {
 
         stationaryPosition = anchor;
         stationaryBearing = bearing(anchor);
+        LiveGpsSource.Fix centre = stationaryAnchor;
         stationaryAnchor = null;
+        leadActive = false;
+        lastLateralDirection = null;
+        clearDirectionEvidence();
         decision(2, packet, "stationary", "Consecutive fixes stayed within the stationary radius",
             "referenceLatitude", anchor.lat(), "referenceLongitude", anchor.lon(),
-            "referenceBearingDeg", stationaryBearing, "elapsedMs", elapsedMs,
+            "referenceBearingDeg", stationaryBearing, "centrePacket", centre.packet().sequence, "elapsedMs", elapsedMs,
             "confirmationMs", stationaryConfirmationMs, "radiusM", STATIONARY_RADIUS_M);
+        if (latest != null) {
+            publish(centre, latest.direction(), now, input.receivedAt(), 2, 7, 6);
+        }
+        showRule(2, packet, "Confirmed Stationary centre at GPS #" + centre.packet().sequence);
         return true;
     }
 
@@ -279,7 +292,7 @@ final class LiveGpsFilter {
         stationaryAnchor = null;
     }
 
-    private boolean confirmMovingDirection(long packet, LiveGpsSource.Direction candidate, double reference) {
+    private boolean confirmMovingDirection(long packet, LiveGpsSource.Direction candidate, double reference, double stepM) {
         if (candidate == null) {
             clearDirectionEvidence();
             decision(1, packet, "clear_direction_evidence", "The bearing is unchanged",
@@ -287,6 +300,13 @@ final class LiveGpsFilter {
             return false;
         }
         if (latest != null && latest.direction() == candidate) {
+            if (pendingCount > 0 && !toleratedReversalStep && stepM <= reversalToleranceM) {
+                toleratedReversalStep = true;
+                decision(1, packet, "retain_reversal_votes", "One small step back during reversal",
+                    "distanceM", stepM, "thresholdM", reversalToleranceM, "count", pendingCount);
+                showRule(1, packet, "Kept " + pendingCount + "/3 reversal votes after one small step back");
+                return false;
+            }
             clearDirectionEvidence();
             decision(1, packet, "continue", "Direction already published",
                 "candidateDirection", candidate.name(), "referenceBearingDeg", reference, "count", 0);
@@ -297,7 +317,7 @@ final class LiveGpsFilter {
         boolean ready = pendingCount == REQUIRED_DIRECTION_FIXES;
         showRule(1, packet, "Confirming " + directionText(candidate) + " direction ("
             + pendingCount + "/" + REQUIRED_DIRECTION_FIXES + ")");
-        decision(1, packet, ready ? "confirm" : "hold", "Three consecutive bearing changes in the same direction",
+        decision(1, packet, ready ? "confirm" : "hold", "Three supporting bearing changes required",
             "candidateDirection", candidate.name(), "referenceBearingDeg", reference, "count", pendingCount);
         return ready;
     }
@@ -314,15 +334,14 @@ final class LiveGpsFilter {
         } else {
             decision(5, packet, "retain_direction", "Range change at the published bearing",
                 "direction", latest.direction().name());
-            publish(input, latest.direction(), now, 4, 0, 5, 6);
+            publish(input, latest.direction(), now, input.receivedAt(), 4, 0, 5, 6);
             showRule(5, packet, "Published a range change. Kept " + directionText(latest.direction()) + " direction.");
         }
     }
 
     private State state() { return stationaryBearing == null ? State.MOVING : State.STATIONARY; }
-    private String directionOfLatest() { return latest == null ? null : latest.direction().name(); }
 
-    private void publish(LiveGpsSource.Fix input, LiveGpsSource.Direction direction, long now, int... rules) {
+    private void publish(LiveGpsSource.Fix input, LiveGpsSource.Direction direction, long now, long freshAt, int... rules) {
         if (latest != null && latest.direction() != direction) leadActive = false;
         double appliedLeadM = leadActive ? panLeadM : 0;
         GoTo.Point panTarget = input.target();
@@ -330,7 +349,7 @@ final class LiveGpsFilter {
             double signedLeadM = direction == LiveGpsSource.Direction.CLOCKWISE ? appliedLeadM : -appliedLeadM;
             panTarget = LiveGpsSource.rotateAroundMount(mount, panTarget, signedLeadM);
         }
-        latest = new Snapshot(input, direction, state(), ++revision, now, input.receivedAt(), ruleIds(rules),
+        latest = new Snapshot(input, direction, state(), ++revision, now, freshAt, ruleIds(rules),
             panTarget, appliedLeadM);
         heldCount = 0;
         clearDirectionEvidence();
@@ -364,6 +383,7 @@ final class LiveGpsFilter {
     private void clearDirectionEvidence() {
         pending = null;
         pendingCount = 0;
+        toleratedReversalStep = false;
     }
 
     private void showRule(int rule, long packet, String summary) {

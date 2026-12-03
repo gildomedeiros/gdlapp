@@ -17,6 +17,15 @@ final class SessionPlayer {
     record Drive(GoTo mount,GoTo.Reference calibrated,int panCpr,int tiltCpr,
                  GoTo.PanTiming panTiming,Integer tiltPeriod) {}
 
+    static void finishLocalClip(VideoInput input,java.util.concurrent.CountDownLatch released,BooleanSupplier running,
+                                Runnable showFinishing) throws InterruptedException {
+        if(!input.recordsLocally() || released.getCount()==0) return;
+        showFinishing.run();
+        while(running.getAsBoolean() && !released.await(250,java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            // Local recorders must finish writing before a second run opens them.
+        }
+    }
+
     static void play(SessionArchive.Run run,String[] settings,Drive drive,Camera camera,GoTo.Trace log,BooleanSupplier active,
                      BooleanSupplier canConfirmStop,Display display,LongSupplier clock,Wait wait) throws IOException,InterruptedException {
         run.geometry.validateRange();
@@ -31,22 +40,22 @@ final class SessionPlayer {
         long start=clock.getAsLong(),origin=run.origin(),press=start+(run.press-origin),end=start+run.duration();
         BooleanSupplier canMove=()->active.getAsBoolean() && clock.getAsLong()<end;
         var lt=new LiveTracking(gt,cpr,drive.panTiming(),drive.tiltPeriod(),tilt,Double.parseDouble(settings[LIVE_PAN_SPEED_MULTIPLIER]),canMove,s->{});
-        double departureRadius=stationaryDepartureRadius(settings);
+        double departureRadius=stationaryDepartureRadius(settings), reversalTolerance=reversalTolerance(settings);
         var gp=new LiveGpsFilter(pivot,(int)Double.parseDouble(settings[LIVE_GPS_HOLD]),age,
             (int)Double.parseDouble(settings[LIVE_GPS_STATIONARY_MS]),Double.parseDouble(settings[LIVE_PAN_LEAD]),
-            Double.parseDouble(settings[LIVE_GPS_JUMP_KMH]),departureRadius,log);
+            Double.parseDouble(settings[LIVE_GPS_JUMP_KMH]),departureRadius,reversalTolerance,log);
         var gate=new LiveRangeGate(pivot,minimum);
         var speeds=new LiveSpeedReport(pivot,cpr,ref.panSign(),age,lt.panFeedback,Double.parseDouble(settings[WAVE_RIDE_THRESHOLD_KMH]));
         var cameraSettings=new CameraSettings(settings);
         var recovery=new PositionRecovery(gt,ref,cpr,age,recoverySetting(settings,PR_DISTANCE),
             recoverySetting(settings,PR_DELAY),recoverySetting(settings,PR_WAVE_WINDOW),canMove);
         var gps=new ReplayGpsFeed(run,start,elevation,gp,log,clock,active);
-        boolean cameraStarted=false;
+        boolean cameraStarted=false, cameraUpdates=true;
         long nextTick=press,nextDisplay=press,revision=-1;
         log.event("replay_configuration","waveRideThresholdKmh",Double.parseDouble(settings[WAVE_RIDE_THRESHOLD_KMH]),
             "jumpCutoffKmh",Double.parseDouble(settings[LIVE_GPS_JUMP_KMH]),"panLeadM",Double.parseDouble(settings[LIVE_PAN_LEAD]),
             "gpsMaxAgeMs",age,"holdCount",settings[LIVE_GPS_HOLD],"stationaryMs",settings[LIVE_GPS_STATIONARY_MS],
-            "stationaryDepartureRadiusM",departureRadius,
+            "stationaryDepartureRadiusM",departureRadius,"reversalToleranceM",reversalTolerance,
             "minimumRangeM",minimum,"panMultiplier",settings[LIVE_PAN_SPEED_MULTIPLIER],"videoInput",cameraSettings.videoInput.label,
             "initialHeadingDeg",GoTo.panHeading(initialEncoder.count(),ref,cpr),"initialPanEncoder",initialEncoder.count(),
             "referencePanEncoder",ref.pan(),"referenceTiltEncoder",ref.tilt(),"panCpr",cpr,"tiltCpr",drive.tiltCpr(),
@@ -66,10 +75,20 @@ final class SessionPlayer {
                 if(now>=nextTick || offset>=run.duration()) {
                     if(!cameraStarted && now>=press && active.getAsBoolean()) {
                         cameraStarted=true;
-                        speeds.rideFeed(camera.start(press));
+                        try { speeds.rideFeed(camera.start(press)); }
+                        catch(RuntimeException failure) {
+                            cameraUpdates=false;
+                            log.event("replay_camera_start_error","reason",failure.toString());
+                        }
                     }
                     var snapshot=batch.published();
-                    if(cameraStarted) camera.position(snapshot);
+                    if(cameraStarted && cameraUpdates) {
+                        try { camera.position(snapshot); }
+                        catch(RuntimeException failure) {
+                            cameraUpdates=false;
+                            log.event("replay_camera_position_error","reason",failure.toString());
+                        }
+                    }
                     boolean usable=snapshot!=null && snapshot.ageMs(now)<=age;
                     boolean hold=gate.inside() || (usable && !gate.allows(snapshot));
                     if(usable && revision!=snapshot.revision()) {
@@ -87,13 +106,20 @@ final class SessionPlayer {
                         } catch(IllegalArgumentException e){log.event("live_target_unusable","reason",e.getMessage());}
                     }
                     speeds.report(now,log);
-                    if(!recovery.tick(lt,speeds)) lt.track(usable && gate.allows(snapshot)?targets:null,hold);
+                    recovery.track(lt,speeds,snapshot,usable && gate.allows(snapshot)?targets:null,hold);
                     nextTick=now+LiveTracking.POLL_MS;
                     if(now>=nextDisplay || batch.delivered()==run.raw.size()&&offset>=run.duration()) {
                         var sample=recovery.latestSample(lt.lastPanSample());
                         String state=recovery.ownsMount()?"Position Recovery":lt.panState();
                         double heading=GoTo.panHeading((sample==null?initialEncoder:sample).count(),ref,cpr);
-                        var zoom=camera.zoom(snapshot==null?null:snapshot.fix().packet().sequence);
+                        CameraZoomReader.MapZoom zoom=null;
+                        if(cameraUpdates) {
+                            try { zoom=camera.zoom(snapshot==null?null:snapshot.fix().packet().sequence); }
+                            catch(RuntimeException failure) {
+                                cameraUpdates=false;
+                                log.event("replay_camera_observation_error","reason",failure.toString());
+                            }
+                        }
                         display.show(batch.packet(),batch.delivered(),state,cameraSettings.videoInput.displayName,
                             new LiveMapFrame(pivot,mark,batch.position(),batch.position()!=null&&now-batch.receivedAt()<=age,heading,true,state,zoom==null?null:zoom.optical(),zoom!=null && zoom.fresh(),cameraSettings.wideFrameFactor));
                         nextDisplay=now+1000;
@@ -108,10 +134,8 @@ final class SessionPlayer {
         } finally {
             log.event("replay_stopping","reason",reachedEnd?"End of recorded run":active.getAsBoolean()?"Playback interrupted":"Stop requested");
             // Recording stop is queued on its own worker before waiting for physical motor stops.
-            RuntimeException cameraStopError=null;
             try { if(cameraStarted) camera.stop(); }
             catch(RuntimeException failure) {
-                cameraStopError=failure;
                 log.event("replay_camera_stop_error","reason",failure.toString());
             }
             boolean stopped=false;
@@ -123,7 +147,6 @@ final class SessionPlayer {
             log.event("replay_run_end","rawDelivered",gps.delivered(),"rawTotal",run.raw.size(),"completed",stopped && reachedEnd,
                 "elapsedPlaybackMs",clock.getAsLong()-start);
             if(!stopped) throw new IOException("Replay ended without a confirmed motor stop");
-            if(cameraStopError!=null) throw new IOException("Could not request camera Stop",cameraStopError);
         }
     }
 }

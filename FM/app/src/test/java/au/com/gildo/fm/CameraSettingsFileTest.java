@@ -54,14 +54,17 @@ public class CameraSettingsFileTest {
         assertEquals("192.168.4.4",camera.cameraHost);
         assertEquals("8",loaded[FmService.LIVE_GPS_HOLD]);
         assertEquals("13",loaded[FmService.LIVE_PAN_LEAD]);
+        assertEquals("6",loaded[FmService.PR_DISTANCE]);
         assertEquals("1.1",loaded[FmService.LIVE_PAN_SPEED_MULTIPLIER]);
         assertEquals("",loaded[MountCoordinates.LATITUDE]);
         assertEquals("",loaded[LandmarkCalibration.LANDMARK_LAT]);
         fields.put(FmService.KEYS[FmService.CANON_FHD_MIN],"4.5");
         fields.put(FmService.KEYS[FmService.LIVE_PAN_LEAD],"35");
+        fields.put(FmService.KEYS[FmService.PR_DISTANCE],"5");
         String[] edited=SettingsFile.decode(fields,defaults);
         assertEquals(270_000,new CameraSettings(edited).fullHdMs);
         assertEquals("35",edited[FmService.LIVE_PAN_LEAD]);
+        assertEquals("5",edited[FmService.PR_DISTANCE]);
         fields.put(FmService.KEYS[FmService.CANON_FHD_MIN],"0");
         assertThrows(IllegalArgumentException.class,()->SettingsFile.decode(fields,defaults));
     }

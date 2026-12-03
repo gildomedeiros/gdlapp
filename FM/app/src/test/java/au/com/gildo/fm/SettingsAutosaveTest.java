@@ -78,7 +78,7 @@ public class SettingsAutosaveTest {
         reply("Storage unavailable");
         assertTrue(form.hasDraft(lead));
         assertFalse(form.waitingForAction());
-        assertEquals("13",saved[lead]);
+        assertEquals(FmService.DEFAULTS[lead],saved[lead]);
         form.finishAll(()->events.add("retry started"));
         reply(null);
         assertEquals("retry started",events.get(events.size()-1));

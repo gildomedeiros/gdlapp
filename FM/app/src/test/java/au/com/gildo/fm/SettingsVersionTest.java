@@ -2,12 +2,63 @@ package au.com.gildo.fm;
 
 import org.json.JSONObject;
 import org.junit.Test;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.Assert.*;
 
 public class SettingsVersionTest {
     private final String[] defaults=FmService.DEFAULTS.clone();
     private static final String KEY=SettingsFile.VERSION_KEY;
+
+    private static List<String> writtenFields(byte[] bytes) {
+        return Arrays.stream(new String(bytes,StandardCharsets.UTF_8).split("\n"))
+            .filter(line -> line.startsWith("    \""))
+            .map(line -> line.substring(5,line.indexOf("\": ")))
+            .toList();
+    }
+
+    @Test public void newFilePutsTakeoffAndGeometryFirstAndLongFieldsLast() throws Exception {
+        var snapshot=new SettingsFile.Snapshot(defaults,"003",HotspotSettings.DEFAULT);
+        byte[] bytes=SettingsFile.encode(snapshot.document());
+        List<String> names=writtenFields(bytes);
+        assertEquals(List.of(KEY,"Live pan lead (m)","Live GPS Rule 3 departure radius (m)","Live pan speed multiplier",
+            "Live GPS Rule 1 reversal tolerance (m)","Live GPS small-step hold (fixes)","Live GPS stationary confirmation (ms)",
+            "Live GPS jump cutoff (km/h)","GPS max age (ms)","Minimum surfer-to-mount distance (m)","PR distance (m)",
+            "PR delay (s)","Wave ride speed threshold (km/h)","PR wave ride window (s)","Pivot elevation (m)",
+            "Target elevation (m)","Landmark elevation (m)",MountCoordinates.KEY,LandmarkCalibration.COORDINATES),
+            names.subList(0,19));
+        assertEquals(List.of("Calibration basis","Canon zoom scales","Canon zoom bands (JSON)","Canon zoom mapping (JSON)"),
+            names.subList(names.size()-4,names.size()));
+        assertTrue(names.indexOf("HS gap warning (m)")<names.indexOf("GPS IP"));
+        assertEquals("003",SettingsFile.parseDocument(bytes).getJSONObject("settings").get(KEY));
+    }
+
+    @Test public void upgradeAndAutosavePreserveTypedValuesAndUnknownKeysInTheOrderedFile() throws Exception {
+        var legacy=new JSONObject().put("schema",1).put("site","test").put("settings",new JSONObject()
+            .put("Canon zoom scales","[1.3]").put("Live pan lead (m)",7.5)
+            .put("field note","line one\n\"two\"").put(KEY,"003"));
+        var fields=legacy.getJSONObject("settings");
+        assertTrue(SettingsFile.upgradeSettingsFields(fields,SettingsFile.decode(fields,defaults)));
+        byte[] upgraded=SettingsFile.encode(legacy);
+        assertEquals(KEY,writtenFields(upgraded).get(0));
+        var loaded=SettingsFile.fromDocument(SettingsFile.parseDocument(upgraded),defaults);
+        var edited=loaded.values().clone();
+        edited[FmService.PR_DELAY]="35";
+        byte[] saved=SettingsFile.encode(loaded.withValues(edited).document());
+        var document=SettingsFile.parseDocument(saved);
+        var actual=document.getJSONObject("settings");
+        assertEquals("003",actual.get(KEY));
+        assertEquals("35",actual.get("PR delay (s)"));
+        assertEquals(7.5,actual.get("Live pan lead (m)"));
+        assertEquals("test",document.get("site"));
+        assertEquals("line one\n\"two\"",actual.get("field note"));
+        assertEquals(1.3,actual.getJSONArray("Canon zoom scales").getDouble(0),0);
+        for(String table:List.of("Canon zoom bands (JSON)","Canon zoom mapping (JSON)"))
+            assertEquals(fields.get(table).toString(),actual.get(table).toString());
+        assertArrayEquals(saved,SettingsFile.encode(SettingsFile.fromDocument(document,defaults).document()));
+    }
 
     @Test public void oldFilesGetTheDefaultWaveThresholdAndDecimalEditsRoundTrip() throws Exception {
         String key="Wave ride speed threshold (km/h)";

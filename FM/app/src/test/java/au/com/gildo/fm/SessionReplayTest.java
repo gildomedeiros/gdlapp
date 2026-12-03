@@ -184,6 +184,39 @@ public class SessionReplayTest {
         assertEquals(List.of("K1","K2","f1","f2","K2","f2"),commands.subList(commands.size()-6,commands.size()));
     }
 
+    @Test public void missingCanonStopEventDoesNotHoldReplayButLocalClipsMustFinish() throws Exception {
+        var pending=new CameraRecording.TrackingStop();
+        pending.claim();
+        assertFalse(pending.confirm((method,path,body)->"{}",1000));
+        var unconfirmed=new java.util.concurrent.CountDownLatch(1);
+        SessionPlayer.finishLocalClip(VideoInput.CANON,unconfirmed,()->{throw new AssertionError("Waited for Canon");},
+            ()->fail("Canon blocked replay"));
+        assertTrue(pending.needed());
+        for(VideoInput local:List.of(VideoInput.PHONE,VideoInput.HDMI)) {
+            var released=new java.util.concurrent.CountDownLatch(1);
+            SessionPlayer.finishLocalClip(local,released,()->true,released::countDown);
+            assertEquals(0,released.getCount());
+        }
+    }
+
+    @Test public void unavailableCanonDoesNotAbortEitherRunOrSkipMotorStop() throws Exception {
+        var run=SessionArchive.load(List.of(entry("r.jsonl",header("r",1)+"\n"+fix("r",1,1000)+"\n"+fix("r",2,1500)),
+            entry("FM-settings.json",geometry())),()->true,(n,f)->{}).get(0);
+        long[] clock={1000};
+        List<String> events=new ArrayList<>();
+        var offline=new SessionPlayer.Camera() {
+            public CanonRideFeed start(long session){throw new IllegalStateException("SX unreachable");}
+            public void position(LiveGpsFilter.Snapshot fix){throw new AssertionError("Camera unavailable");}
+            public CameraZoomReader.MapZoom zoom(Long id){throw new AssertionError("Camera unavailable");}
+            public void stop(){throw new IllegalStateException("SX Stop unconfirmed");}
+        };
+        for(int i=0;i<2;i++)
+            SessionPlayer.play(run,FmService.DEFAULTS,drive(()->clock[0]),offline,(n,f)->events.add(n),
+                ()->true,()->true,(id,count,pan,input,map)->{},()->clock[0],ms->clock[0]+=ms);
+        for(String event:List.of("replay_camera_start_error","replay_camera_stop_error","replay_full_stop","replay_run_end"))
+            assertEquals(event,2,Collections.frequency(events,event));
+    }
+
     @Test public void cancellationDuringGapDoesNotConsumeNextFix() throws Exception {
         var run=SessionArchive.load(List.of(entry("x.jsonl",header("r",1)+"\n"+fix("r",1,1000)+"\n"+fix("r",2,11000)),
             entry("FM-settings.json",geometry())),()->true,(n,f)->{}).get(0);

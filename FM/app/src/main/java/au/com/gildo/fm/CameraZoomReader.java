@@ -45,7 +45,13 @@ final class CameraZoomReader {
     private String recordingBase="";
     private Runnable recordingReleased; // Accessed on the serial camera worker.
     private final CameraRecording.TrackingStop trackingStop=new CameraRecording.TrackingStop();
-    private volatile boolean forceClose;
+    private long recordingOwner = -1; // Only the camera worker may transfer ownership.
+    private volatile ConnectionFlag unconfirmedStop;
+
+    ConnectionFlag recordingFlag() {
+        ConnectionFlag pendingStop=unconfirmedStop;
+        return pendingStop==null?flags.recording:pendingStop;
+    }
     private final AtomicReference<BiConsumer<Bitmap, String>> preview = new AtomicReference<>();
     private static final int PREVIEW_TIMEOUT_MS = 1500;
     private static final int MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
@@ -100,6 +106,12 @@ final class CameraZoomReader {
         return new MapZoom(current.zoomMapping.optical(last.value),SystemClock.elapsedRealtime()-last.at<=5000);
     }
     String status() { return display; }
+
+    void discoveryResult(boolean reachable,String detail) {
+        flags.link=reachable?ConnectionFlag.good(detail):ConnectionFlag.failed(detail);
+        log.record("camera_discovery_result","reachable",reachable,"result",detail);
+        changed.run();
+    }
 
     private void refreshDisplay() {
         if(recordingReleased!=null && !trackingStop.needed()) {
@@ -241,7 +253,7 @@ final class CameraZoomReader {
         String base = "http://"+settingsAtPoll.cameraHost+":"+settingsAtPoll.cameraPort+"/ccapi/ver100";
         long session = canonRecordingSession();
         boolean changedEndpoint=!base.equals(recordingBase);
-        if(trackingStop.needed() && (changedEndpoint || session<0 || trackingStop.pending() || (movies!=null && !movies.owns(session)))) {
+        if(trackingStop.needed() && (changedEndpoint || session<0 || trackingStop.pending() || (recordingOwner>=0 && recordingOwner!=session) || (movies!=null && !movies.owns(session)))) {
             if(!sendRecordingStop(changedEndpoint?"Canon endpoint changed":"Live Tracking ended")) {
                 if(changedEndpoint) flags.events=ConnectionFlag.pending("Waiting for Stop · "+java.net.URI.create(recordingBase).getAuthority());
                 return;
@@ -264,6 +276,8 @@ final class CameraZoomReader {
                 if(movies!=null) movies.observed(action,observed);
                 flags.recordingEvent(action,session>=0);
                 trackingStop.observe(action,session>=0);
+                if ("start".equals(action) && session>=0) recordingOwner=session;
+                if ("stop".equals(action)) { recordingOwner=-1; unconfirmedStop=null; }
                 if (!action.isEmpty()) log.record("camera_recording_event", "action", action, "aimingSession", session);
             }
         } catch (Exception failure) {
@@ -319,7 +333,7 @@ final class CameraZoomReader {
         String reply=jsonRequest(wifi,base+path,method,body,
                 ()->canRecord(wifi,s,session) && movies!=null && movies.allowsWrite(method,path,body),
                 "camera_recording_command",body==null?null:()->{
-                    if(starting) trackingStop.claim();
+                    if(starting) { trackingStop.claim(); recordingOwner=session; }
                     movies.sending(path,body);
                 });
         if(starting) flags.startAccepted();
@@ -557,6 +571,7 @@ final class CameraZoomReader {
             try {
                 if(!settings.get().cameraHost.isEmpty()||trackingStop.needed())
                     log.record("camera_tracking_ended","trackingPressMs",session);
+                if(recordingOwner>=0 && recordingOwner!=session) return; // A later session already owns the SX.
                 if(movies!=null && movies.owns(session)) endMovieSession();
                 if(recording.startedAt()>=0) trackingStop.claim();
                 if(!trackingStop.needed()) flags.recording=ConnectionFlag.idle("Idle");
@@ -578,42 +593,47 @@ final class CameraZoomReader {
             if(wifi==null)throw new IOException("No camera Wi-Fi connection");
             if(!trackingStop.confirm((method,path,body)->jsonRequest(wifi,base+path,method,body,()->true,
                     body==null?"camera_recording_stop_check":"camera_recording_command"),SystemClock.elapsedRealtime())) {
-                flags.recording=ConnectionFlag.pending("Waiting for Canon Stop");
-                recordingStatus="Waiting for Canon recording to stop";
+                markStopUnconfirmed(base);
+                log.record("camera_recording_stop_unconfirmed","trackingPressMs",recordingOwner,"reason",reason,"outcome","awaiting Canon Stop event");
                 return false;
             }
             recording.reset();
+            recordingOwner=-1;
+            unconfirmedStop=null;
             flags.recording=ConnectionFlag.idle("Stopped");
             recordingStatus="Recording stopped";
             log.record("camera_recording_stop","reason",reason,"outcome","confirmed by Canon Stop event");
             return true;
         }catch(Exception e){
-            flags.stopFailed(java.net.URI.create(base).getAuthority());
-            recordingStatus="Recording Stop unconfirmed";
-            log.error("camera_recording_stop_failed",e,"reason",reason);
+            markStopUnconfirmed(base);
+            log.error("camera_recording_stop_failed",e,"trackingPressMs",recordingOwner,"command","Recording Stop","trigger",reason);
             return false;
         }
     }
 
-    void close() { forceClose=true; close(()->{}); }
-
-    synchronized void close(Runnable finished) {
-        if(closing)return;
-        closing=true;
-        loop.execute(()->finishClose(finished));
+    private void markStopUnconfirmed(String base) {
+        flags.stopFailed(java.net.URI.create(base).getAuthority());
+        unconfirmedStop=flags.recording;
+        recordingStatus="Recording Stop unconfirmed";
     }
 
-    private void finishClose(Runnable finished) {
-        endMovieSession();
-        if(!sendRecordingStop("Camera session closing") && !forceClose) {
-            refreshDisplay();
-            loop.after(()->finishClose(finished),1000);
-            return;
-        }
-        closed=true;
-        BiConsumer<Bitmap,String> pending=preview.getAndSet(null);
-        try{if(pending!=null)pending.accept(null,"Camera connection closed.");}
-        finally{loop.close(); finished.run();}
+    synchronized void close(Runnable releaseWifi) {
+        if(closing) return;
+        closing=true;
+        loop.execute(()->{
+            try {
+                endMovieSession();
+                sendRecordingStop("Stop FM");
+            } finally {
+                closed=true;
+                BiConsumer<Bitmap,String> pending=preview.getAndSet(null);
+                try { if(pending!=null) pending.accept(null,"Camera connection closed."); }
+                finally {
+                    try { loop.close(); }
+                    finally { releaseWifi.run(); }
+                }
+            }
+        });
     }
 
 }

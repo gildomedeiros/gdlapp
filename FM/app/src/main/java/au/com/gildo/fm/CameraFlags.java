@@ -32,5 +32,5 @@ final class CameraFlags {
     }
 
     void startAccepted() { recording = pending("Start accepted · awaiting event"); }
-    void stopFailed(String host) { recording = failed("Stop unconfirmed · " + host); }
+    void stopFailed(String host) { recording = failed("Recording Stop unconfirmed · " + host); }
 }

@@ -80,7 +80,11 @@ final class LiveSpeedReport {
         this.waveRideThresholdKmh = waveRideThresholdKmh;
     }
 
-    private long lastRideDetectedAt = -1;
+    private long lastRideDetectedAt = -1, lastRideFixId = -1;
+    private int lastRideTurn;
+
+    int lastRideTurn() { return lastRideTurn; } // Bearing around the mount: CW +1, ACW -1, unknown/radial 0.
+    long lastRideFixId() { return lastRideFixId; }
 
     long lastRideDetectedAt() { return lastRideDetectedAt; }
 
@@ -137,9 +141,15 @@ final class LiveSpeedReport {
         }
         long duration = last.time - start;
         double rate = 3600.0 / duration;
+        // Bearing calculations on a radial path can leave a sub-micrometre rounding residual.
+        if (Math.abs(sideways) < 1e-6) sideways = 0;
         double surferGroundKmh = ground * rate;
         boolean detected = LiveGpsFilter.waveRideDetected(surferGroundKmh,waveRideThresholdKmh);
-        if (detected) lastRideDetectedAt = now;
+        if (detected) {
+            lastRideDetectedAt = now;
+            lastRideFixId = last.id;
+            lastRideTurn = Double.isFinite(sideways) ? (int)Math.signum(sideways) : 0;
+        }
         if (rideFeed != null) rideFeed.publish(detected,now,last.time + (long)maxAgeMs,last.id);
         log.event("live_speed_window", "firstFixId", firstId, "lastFixId", last.id, "startMs", start,
             "endMs", last.time, "durationMs", duration, "rangeM", last.range,

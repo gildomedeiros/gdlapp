@@ -47,7 +47,10 @@ final class StartupWifi {
     }
 
     boolean canSearchDevice() { return !requesting && !discoverHotspot && stage==Stage.IDLE; }
+    boolean canSearchMount() { return !requesting && !discoverHotspot && stage!=Stage.GTI; }
     void startDeviceSearch(boolean mount) {
+        // A mount search may supersede an SX search on the same Wi-Fi network.
+        if (mount && stage==Stage.CANON) routeRevision++;
         stage=mount?Stage.GTI:Stage.CANON;
         showProgress=true;
     }

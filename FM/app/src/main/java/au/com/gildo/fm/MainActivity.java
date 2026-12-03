@@ -300,6 +300,7 @@ public final class MainActivity extends Activity {
         addSetting(settingsPanel,values,FmService.LIVE_GPS_JUMP_KMH);
         addSetting(settingsPanel,values,FmService.WAVE_RIDE_THRESHOLD_KMH);
         addSetting(settingsPanel,values,FmService.LIVE_GPS_STATIONARY_MS);
+        addSetting(settingsPanel,values,FmService.LIVE_GPS_REVERSAL_TOLERANCE);
         addSetting(settingsPanel,values,FmService.LIVE_GPS_DEPARTURE_RADIUS);
         addSetting(settingsPanel,values,FmService.LIVE_PAN_LEAD);
         addSetting(settingsPanel,values,FmService.SIMULATOR_SHOT_WIDTH);
@@ -559,7 +560,7 @@ public final class MainActivity extends Activity {
 
     private void renderDiscovery() {
         String message=service==null?"":service.discoveryProgress();
-        if(message.isEmpty()) {
+        if(message.isEmpty() || message.equals("Finding Canon SX…")) {
             closeDiscoveryDialog();
         } else if(discoveryDialog!=null) {
             discoveryDialog.setMessage(message);
@@ -621,11 +622,12 @@ public final class MainActivity extends Activity {
         if(!TextUtils.equals(connectHotspot.getText(),hotspotLabel)) connectHotspot.setText(hotspotLabel);
         connectHotspot.setEnabled(hotspotAvailable && !showGdlCredentials);
         boolean canFindDevice=ready && service.canConnectDevice();
-        connectGti.setEnabled(canFindDevice);
+        connectGti.setEnabled(ready && service.canConnectMount());
+        connectSx.setText(service!=null && "Finding Canon SX…".equals(service.discoveryProgress())?"Finding Canon SX…":"Connect to SX");
         connectSx.setEnabled(canFindDevice && !service.manualCamera());
         stopFm.setEnabled(service!=null && !service.stopping());
         stopFm.setText(service!=null && service.stopping()?service.resultText():"Stop FM");
-        discoverCanon.setEnabled(ready && !service.manualCamera());
+        discoverCanon.setEnabled(canFindDevice && !service.manualCamera());
         manualCamera.setEnabled(editSettings);
         videoInputButton.setEnabled(editSettings);
         chooseCsv.setEnabled(editSettings);
@@ -1213,7 +1215,7 @@ public final class MainActivity extends Activity {
         if(index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
             ||index==FmService.LIVE_PAN_LEAD||index==FmService.SIMULATOR_SHOT_WIDTH||index==FmService.LIVE_MIN_RANGE
             ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN
-            ||index==FmService.LIVE_GPS_DEPARTURE_RADIUS||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.PR_WAVE_WINDOW||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
+            ||index==FmService.LIVE_GPS_REVERSAL_TOLERANCE||index==FmService.LIVE_GPS_DEPARTURE_RADIUS||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.PR_WAVE_WINDOW||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         if(index==FmService.LIVE_GPS_HOLD||index==FmService.LIVE_GPS_STATIONARY_MS||index==FmService.MANUAL_RECORDING_RESOLUTION)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);

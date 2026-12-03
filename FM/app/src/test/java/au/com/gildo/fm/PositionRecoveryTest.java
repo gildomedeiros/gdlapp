@@ -99,6 +99,46 @@ public class PositionRecoveryTest {
         assertEquals(1,events.get("pr_takeover").size());
     }
 
+    private void trackPublication(long packet, long sourceTime, long revision) throws IOException {
+        var point = Geo.destination(pivot, 70, 100);
+        var gps = LoRaTelemetry.parse(String.format(Locale.ROOT,
+            "RX,GPS,%d,%d,%.12f,%.12f,8,1,-80,8,0", packet, sourceTime, point.lat(), point.lon()));
+        var fix = source.toFilterInput(gps, sourceTime, pivot, 0);
+        var published = new LiveGpsFilter.Snapshot(fix, LiveGpsSource.Direction.CLOCKWISE,
+            LiveGpsFilter.State.MOVING, revision, now, now, List.of(), point, 0);
+        var target = new LiveTracking.Targets(packet, revision, GoTo.panTarget(70, reference, ReplayMount.CPR), null, 1, 100);
+        pr.track(lt, speed, published, target, false);
+    }
+
+    @Test public void handoverUsesFixOrderEvenWhenAnOldTargetGetsNewFreshnessOrRevision() throws Exception {
+        reachTakeover();
+        tick(20, 100);
+        long snapshot = id;
+        long snapshotTime = (long)events.get("pr_snapshot").get(0).get("sourceReceivedMs");
+        while (pr.ownsMount()) tick(20, 100);
+        trackPublication(snapshot - 1, snapshotTime - 500, 1);
+        trackPublication(snapshot - 1, snapshotTime - 500, 1); // Freshness-only update.
+        trackPublication(snapshot, snapshotTime, 2); // Same fix published later as a centre.
+        assertEquals(1L, commands.stream().filter("J1"::equals).count());
+        assertEquals(2, events.get("pr_target_retired").size());
+        trackPublication(snapshot + 1, snapshotTime, 3); // Subsequent packet in the same receipt millisecond.
+        assertEquals(2L, commands.stream().filter("J1"::equals).count());
+    }
+
+    @Test public void targetReceivedDuringRecoveryCanStartOnTheHandoverTick() throws Exception {
+        reachTakeover();
+        tick(20, 100);
+        long packet = id + 1, received = now;
+        tiltMoving = true;
+        for (int i=0; i<20; i++) tick(20, 100);
+        trackPublication(packet, received, 3);
+        assertTrue(pr.ownsMount());
+        tiltMoving = false;
+        trackPublication(packet, received, 3);
+        assertFalse(pr.ownsMount());
+        assertEquals(2L, commands.stream().filter("J1"::equals).count());
+    }
+
     @Test public void proximityDuringMoveStopsPanAndRequiresNewTimerOutsideMinimum() throws Exception {
         reachTakeover();
         tick(20,100);
@@ -168,14 +208,15 @@ public class PositionRecoveryTest {
         assertEquals(1,events.get("pr_timer_start").size());
     }
 
-    @Test public void waveProtectionAbortsRecoveryAndExpiresFromLastDetection() throws Exception {
+    @Test public void oppositeRideStopsRecoveryAndProtectionExpiresFromLastDetection() throws Exception {
         reachTakeover();
         tick(20,100);
         assertTrue(commands.contains("J1"));
         tiltMoving = true;
-        tick(80,100);
-        tick(90,100);
+        tick(320,100);
+        tick(310,100);
         assertTrue(speed.lastRideDetectedAt() >= 0);
+        assertEquals("Opposite ride direction",events.get("pr_cancel").get(0).get("reason"));
         assertTrue(commands.contains("K1"));
         assertTrue(pr.ownsMount());
         tiltMoving = false;
@@ -192,6 +233,44 @@ public class PositionRecoveryTest {
         assertTrue(pr.tick(lt,speed));        // Already due. Wave OFF reconfirmation is unnecessary.
         pr.tick(lt,speed);
         assertEquals(2, events.get("pr_snapshot").size());
+    }
+
+    @Test public void sameDirectionRideFinishesSnapshotAndLaterOppositeRideCanInterrupt() throws Exception {
+        reachTakeover();
+        tick(20,100);
+        tiltMoving=true;
+        tick(70,100);
+        tick(80,100);
+        assertTrue(speed.lastRideDetectedAt()>=0);
+        assertEquals(1,speed.lastRideTurn());
+        assertFalse(commands.contains("K1"));
+        assertEquals("keep_snapshot",events.get("pr_ride_direction").get(0).get("decision"));
+        tick(310,100);
+        tick(300,100);
+        assertEquals(-1,speed.lastRideTurn());
+        assertTrue(commands.contains("K1"));
+        assertEquals(1,events.get("pr_cancel").size());
+    }
+
+    @Test public void sameDirectionRideHandsBackAtOriginalTarget() throws Exception {
+        reachTakeover();
+        tick(20,100);
+        for(int i=0;i<20;i++) tick(70,100);
+        assertFalse(commands.contains("K1"));
+        assertFalse(pr.ownsMount());
+        assertEquals(1,events.get("pr_snapshot").size());
+        assertEquals(1,events.get("pr_handover").size());
+    }
+
+    @Test public void radialRideDoesNotInterruptSnapshotPan() throws Exception {
+        reachTakeover();
+        tick(20,100);
+        tick(20,140);
+        tick(20,180);
+        assertTrue(speed.lastRideDetectedAt()>=0);
+        assertEquals(0,speed.lastRideTurn());
+        assertEquals("keep_snapshot",events.get("pr_ride_direction").get(0).get("decision"));
+        assertFalse(commands.contains("K1"));
     }
 
     @Test public void stopPressedAfterTakeoverPreventsRecoveryStart() throws Exception {

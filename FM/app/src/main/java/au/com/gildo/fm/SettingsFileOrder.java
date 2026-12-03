@@ -1,0 +1,77 @@
+package au.com.gildo.fm;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.StringJoiner;
+import java.util.TreeSet;
+
+/** File presentation order. The UI and tracking logs keep their existing settings indexes. */
+final class SettingsFileOrder {
+    private static final String[] FIRST = {
+        SettingsFile.VERSION_KEY,
+        "Live pan lead (m)", "Live GPS Rule 3 departure radius (m)", "Live pan speed multiplier",
+        "Live GPS Rule 1 reversal tolerance (m)", "Live GPS small-step hold (fixes)",
+        "Live GPS stationary confirmation (ms)", "Live GPS jump cutoff (km/h)", "GPS max age (ms)",
+        "Minimum surfer-to-mount distance (m)",
+        "PR distance (m)", "PR delay (s)", "Wave ride speed threshold (km/h)", "PR wave ride window (s)",
+        "Pivot elevation (m)", "Target elevation (m)", "Landmark elevation (m)",
+        MountCoordinates.KEY, LandmarkCalibration.COORDINATES, "tilt-disable", "Live slow tilt speed (× sidereal)",
+        "Reference bearing", "Reference elevation", "Reference pan count", "Reference tilt count",
+        "Pan sign", "Tilt sign", "HS gap warning (m)"
+    };
+    private static final List<String> LAST = Arrays.asList(
+        "Calibration basis", "Canon zoom scales", "Canon zoom bands (JSON)", "Canon zoom mapping (JSON)");
+
+    static List<String> keys(JSONObject object) {
+        List<String> result = new ArrayList<>(object.length());
+        for (Iterator<?> it = object.keys(); it.hasNext();) result.add((String)it.next());
+        return result;
+    }
+
+    static List<String> orderedKeys(JSONObject fields) {
+        var order = new LinkedHashSet<>(Arrays.asList(FIRST));
+        order.addAll(Arrays.asList(FmService.KEYS));
+        order.add(HotspotSettings.NAME_KEY);
+        order.add(HotspotSettings.PASSWORD_KEY);
+        order.addAll(new TreeSet<>(keys(fields)));
+        order.removeAll(LAST);
+        order.addAll(LAST);
+        order.removeIf(key -> !fields.has(key));
+        return new ArrayList<>(order);
+    }
+
+    static String format(JSONObject document) throws JSONException {
+        var rootKeys = new LinkedHashSet<>(Arrays.asList("schema", "settings"));
+        rootKeys.addAll(keys(document));
+        var root = new StringJoiner(",\n", "{\n", "\n}\n");
+        for (String key : rootKeys) {
+            Object value = document.get(key);
+            String formatted;
+            if ("settings".equals(key)) {
+                JSONObject fields = (JSONObject)value;
+                var members = new StringJoiner(",\n", "{\n", "\n  }").setEmptyValue("{}");
+                for (String field : orderedKeys(fields))
+                    members.add("    " + JSONObject.quote(field).replace("\\/", "/") + ": " + formatValue(fields.get(field), "    "));
+                formatted = members.toString();
+            } else {
+                formatted = formatValue(value, "  ");
+            }
+            root.add("  " + JSONObject.quote(key) + ": " + formatted);
+        }
+        return root.toString();
+    }
+
+    private static String formatValue(Object value, String indent) throws JSONException {
+        if (value instanceof JSONObject object) return object.toString(2).replace("\n", "\n" + indent);
+        if (value instanceof JSONArray array) return array.toString(2).replace("\n", "\n" + indent);
+        if (value instanceof String string) return JSONObject.quote(string);
+        if (value instanceof Number number) return JSONObject.numberToString(number);
+        return value.toString(); // JSON boolean or null.
+    }
+}

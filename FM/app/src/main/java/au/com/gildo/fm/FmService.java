@@ -22,7 +22,7 @@ public final class FmService extends Service {
         LIVE_GPS_STATIONARY_MS=26, LIVE_PAN_LEAD=27, SIMULATOR_SHOT_WIDTH=28, LIVE_MIN_RANGE=37, MANUAL_CAMERA=38,
         LIVE_PAN_SPEED_MULTIPLIER=39, CANON_POLL_SECONDS=40, VIDEO_INPUT=41, LIVE_GPS_JUMP_KMH=42,
         WAVE_RIDE_THRESHOLD_KMH=43, CANON_RIDE_OFF_MIN=44, CANON_FHD_MIN=45, CANON_HEAT_MIN=46, MANUAL_RECORDING_RESOLUTION=47, PR_DISTANCE=48, PR_DELAY=49,
-        LIVE_GPS_DEPARTURE_RADIUS=50, PR_WAVE_WINDOW=51;
+        LIVE_GPS_DEPARTURE_RADIUS=50, PR_WAVE_WINDOW=51, LIVE_GPS_REVERSAL_TOLERANCE=52;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
@@ -35,7 +35,7 @@ public final class FmService extends Service {
         "Live pan speed multiplier","Canon SX polling interval (s)","Video input","Live GPS jump cutoff (km/h)",
         "Wave ride speed threshold (km/h)","Canon ride OFF delay (minutes)","Canon Full HD interval (minutes)",
         "Canon heat cooldown (minutes)","Manual recording resolution","PR distance (m)","PR delay (s)",
-        "Live GPS Rule 3 departure radius (m)","PR wave ride window (s)"};
+        "Live GPS Rule 3 departure radius (m)","PR wave ride window (s)","Live GPS Rule 1 reversal tolerance (m)"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
@@ -43,8 +43,8 @@ public final class FmService extends Service {
         Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_CONFIRMATION_MS),
         Integer.toString(LiveGpsFilter.DEFAULT_PAN_LEAD_M),Integer.toString(LiveFraming.DEFAULT_SHOT_WIDTH_M),
         "20","bands","40","1.648",CameraSettings.DEFAULT_BANDS,ZoomMapping.DEFAULT,"[1.0]","10","5","false","1.1","2",VideoInput.CANON.label,
-        Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","5","30",
-        Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M),"60"};
+        Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","6","30",
+        Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M),"60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M)};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -144,6 +144,7 @@ public final class FmService extends Service {
     void hideDiscovery() { startupWifi.hideProgress(); }
 
     boolean canConnectDevice() { return ready() && startupWifi.canSearchDevice(); }
+    boolean canConnectMount() { return ready() && startupWifi.canSearchMount(); }
 
     void connectCanon() {
         if(!canConnectDevice() || camera==null || manualCamera()) return;
@@ -180,9 +181,7 @@ public final class FmService extends Service {
         String[] before=SettingsFile.cached(prefs);
         CameraSettings canon=new CameraSettings(before);
         if(canon.manual || !canSearchCanon(revision)) return "";
-        Network route=gdl.route();
-        List<DeviceDiscovery.Device> found=DeviceDiscovery.find(network,route,false,canon.cameraHost,
-            canon.cameraPort,()->canSearchCanon(revision));
+        List<DeviceDiscovery.Device> found=scanCanon(canon,revision);
         if(!canSearchCanon(revision)) return "";
         if(found.isEmpty()) return "Canon SX not found";
         if(found.size()>1) return "Several cameras found · Choose one in Discover Canon SX";
@@ -199,6 +198,17 @@ public final class FmService extends Service {
             }
         }
         return "Canon SX found · "+address;
+    }
+
+    private List<DeviceDiscovery.Device> scanCanon(CameraSettings requested,long revision) throws Exception {
+        try {
+            var found=DeviceDiscovery.find(network,gdl.route(),false,requested.cameraHost,requested.cameraPort,()->canSearchCanon(revision));
+            if(canSearchCanon(revision)) camera.discoveryResult(!found.isEmpty(),found.isEmpty()?"Canon SX not found":found.get(0).address());
+            return found;
+        } catch(Exception failure) {
+            if(canSearchCanon(revision)) camera.discoveryResult(false,Objects.toString(failure.getMessage(),"Discovery failed"));
+            throw failure;
+        }
     }
 
     private boolean canSearchCanon(long route) {
@@ -456,7 +466,7 @@ public final class FmService extends Service {
         if(foreground) getSystemService(NotificationManager.class).notify(NOTIFICATION,notification());
     }
     boolean stopping() { return stopWhenIdle; }
-    private boolean closingCameraAfterMotorStop;
+    private boolean finishingLocalVideo;
     private boolean motionAllowed() { return !destroyed && !stopWhenIdle; }
 
     void requestStopFm() {
@@ -503,25 +513,28 @@ public final class FmService extends Service {
         }
         main.post(()->{
             if(destroyed) return;
-            Runnable stopped=()->{
-                resultText=mount==null?"FM stopped · GTi disconnected":"FM stopped · Both motors stopped";
-                LocalVideo recorder=localVideo;
-                localVideo=null;
-                if(recorder==null) stopMonitoring();
-                else recorder.close(()->main.post(this::stopMonitoring));
-            };
-            CameraZoomReader reader=camera;
-            if(reader==null) stopped.run();
+            resultText=mount==null?"FM stopped · GTi disconnected":"FM stopped · Both motors stopped";
+            LocalVideo recorder=localVideo;
+            localVideo=null;
+            if(recorder==null) stopMonitoring();
             else {
-                closingCameraAfterMotorStop=true;
+                finishingLocalVideo=true;
                 publish();
-                refreshNotification();
-                reader.close(()->main.post(stopped));
+                recorder.close(()->main.post(this::stopMonitoring));
             }
         });
     }
 
+    private boolean cameraShutdownQueued;
+    private void closeCameraAndWifi() {
+        if(cameraShutdownQueued) return;
+        cameraShutdownQueued=true;
+        if(camera==null) gdl.release();
+        else camera.close(()->main.post(gdl::release));
+    }
+
     private void stopMonitoring() {
+        closeCameraAndWifi();
         foreground=false;
         destroyed=true;
         gtiConnection=null;
@@ -531,12 +544,10 @@ public final class FmService extends Service {
     }
     @Override public void onDestroy() {
         destroyed=true;
-        gdl.release();
+        closeCameraAndWifi();
         settingsWatcher.shutdown(); // Finish any accepted file save.
         cancelGpsCapture();
         cameraSession=-1;
-        CameraZoomReader closingCamera=camera;
-        if(closingCamera!=null) closingCamera.close();
         if(localVideo!=null) { localVideo.close(()->{}); localVideo=null; }
         gtiConnection=null;
         stopGpsSimulator();
@@ -608,7 +619,7 @@ public final class FmService extends Service {
         CameraFlags flags=reader.flags;
         return switch(channel) {
             case CANON -> flags.link;
-            case RECORDING -> flags.recording;
+            case RECORDING -> reader.recordingFlag();
             case EVENTS -> flags.events;
             case ZOOM -> flags.zoom;
             default -> throw new AssertionError(channel);
@@ -628,8 +639,7 @@ public final class FmService extends Service {
     }
     String resultText() {
         if(stopWhenIdle && !destroyed) {
-            if(!closingCameraAfterMotorStop) return "Waiting for full stop";
-            return videoInput()==VideoInput.CANON?"Waiting for Canon recording to stop":"Finishing video recording";
+            return finishingLocalVideo?"Finishing video recording":"Waiting for full stop";
         }
         if(liveGps!=null && liveStopRequested>=0) return liveStopConfirmed?"Both motors stopped":"Waiting for full stop";
         return resultText;
@@ -957,7 +967,7 @@ public final class FmService extends Service {
     }
 
     void connectGti() {
-        if(!canConnectDevice()) return;
+        if(!canConnectMount()) return;
         startupWifi.startDeviceSearch(true);
         long route=startupWifi.routeRevision();
         begin("Finding GTi…");
@@ -1060,15 +1070,32 @@ public final class FmService extends Service {
     void discover(boolean mount,String[] values,java.util.function.Consumer<List<DeviceDiscovery.Device>> done) {
         if(!ready()) return;
         if(!mount) {
-            if(camera==null || manualCamera()) return;
-            begin("Discovering Canon SX");
+            if(!canConnectDevice() || camera==null || manualCamera()) return;
+            startupWifi.startDeviceSearch(false);
+            long revision=startupWifi.routeRevision();
+            resultText="Finding Canon SX…";
+            publish();
             camera.execute(()->{
                 try {
                     CameraSettings requested=new CameraSettings(values);
-                    List<DeviceDiscovery.Device> found=DeviceDiscovery.find(network,gdl.route(),false,requested.cameraHost,requested.cameraPort,()->!manualCamera() && motionAllowed());
-                    finish(found.isEmpty()?"No camera found":"Select a discovered camera");
-                    main.post(()->done.accept(found));
-                } catch(Exception failure) { finish("Camera discovery: "+failure.getMessage()); }
+                    List<DeviceDiscovery.Device> found=scanCanon(requested,revision);
+                    main.post(()->{
+                        if(!startupWifi.findingCanon(revision)) return;
+                        startupWifi.finishDiscovery(revision);
+                        if(ready() && resultText.equals("Finding Canon SX…")) {
+                            resultText=found.isEmpty()?"No camera found":"Select a discovered camera";
+                            done.accept(found);
+                        }
+                        publish();
+                    });
+                } catch(Exception failure) {
+                    main.post(()->{
+                        if(!startupWifi.findingCanon(revision)) return;
+                        startupWifi.finishDiscovery(revision);
+                        if(resultText.equals("Finding Canon SX…")) resultText="Camera discovery: "+failure.getMessage();
+                        publish();
+                    });
+                }
             });
             return;
         }
@@ -1365,7 +1392,7 @@ public final class FmService extends Service {
         byte[] bytes=SettingsFile.contents(this,prefs);
         String[] cached=SettingsFile.cached(prefs);
         return bytes==null?new SettingsFile.Snapshot(cached,"",hotspot):
-            SettingsFile.readSnapshot(SettingsFile.parseDocument(bytes).getJSONObject("settings"),cached);
+            SettingsFile.fromDocument(SettingsFile.parseDocument(bytes),cached);
     }
 
     private void storeSettings(SettingsFile.Snapshot snapshot,boolean captured) throws Exception {
@@ -1408,7 +1435,7 @@ public final class FmService extends Service {
             mapPan=new MapPan(null,"Awaiting encoder");
         if(settings!=null) {
             for(int key:new int[]{MountCoordinates.LATITUDE,MountCoordinates.LONGITUDE,3,
-                LIVE_GPS_HOLD,LIVE_GPS_STATIONARY_MS,LIVE_PAN_LEAD,LIVE_GPS_JUMP_KMH,LIVE_GPS_DEPARTURE_RADIUS}) {
+                LIVE_GPS_HOLD,LIVE_GPS_STATIONARY_MS,LIVE_PAN_LEAD,LIVE_GPS_JUMP_KMH,LIVE_GPS_DEPARTURE_RADIUS,LIVE_GPS_REVERSAL_TOLERANCE}) {
                 if(!settings[key].equals(values[key])) { idleSimulatorFilter=null; break; }
             }
         }
@@ -1426,7 +1453,7 @@ public final class FmService extends Service {
                 SettingsFile.LastLoad last=lastSettingsLoad;
                 if(last!=null && last.matches(bytes) && !settingsFileStatus.startsWith("Settings file error")) return;
                 String[] before=SettingsFile.cached(prefs);
-                SettingsFile.Snapshot snapshot=SettingsFile.readSnapshot(SettingsFile.parseDocument(bytes).getJSONObject("settings"),before);
+                SettingsFile.Snapshot snapshot=SettingsFile.fromDocument(SettingsFile.parseDocument(bytes),before);
                 String[] loaded=snapshot.values();
                 if(calibrationSession.reconcile(loaded)) bytes=SettingsFile.write(this,prefs,snapshot);
                 reconcileSightReading(loaded);
@@ -1607,10 +1634,10 @@ public final class FmService extends Service {
         }
         @Override public void close() throws InterruptedException {
             if(session<0) return;
-            if(released.getCount()>0) updateResult("Replay · finishing camera recording");
-            while(motionAllowed() && !released.await(250,TimeUnit.MILLISECONDS)) { /* Stop FM takes over shutdown. */ }
+            SessionPlayer.finishLocalClip(VideoInput.parse(values[VIDEO_INPUT]),released,FmService.this::motionAllowed,
+                ()->updateResult("Replay · finishing local video"));
             log.event("replay_camera_session_end","trackingPressMs",session,"released",released.getCount()==0,
-                "recordingStatus",connectionFlag(ConnectionFlag.Channel.RECORDING).label());
+                "waitForCanon",false,"recordingStatus",connectionFlag(ConnectionFlag.Channel.RECORDING).label());
         }
     }
 
@@ -1769,7 +1796,7 @@ public final class FmService extends Service {
             if(idleSimulatorFilter==null)
                 idleSimulatorFilter=new LiveGpsFilter(mount,liveGpsHold(settings),number(3),
                     stationaryConfirmationMs(settings),livePanLead(settings),liveJumpCutoff(settings),
-                    stationaryDepartureRadius(settings),(event,fields)->{});
+                    stationaryDepartureRadius(settings),reversalTolerance(settings),(event,fields)->{});
         } catch(IllegalArgumentException unavailable) {
             return;
         }
@@ -1919,6 +1946,7 @@ public final class FmService extends Service {
         waveRideThreshold(values);
         stationaryConfirmationMs(values);
         stationaryDepartureRadius(values);
+        reversalTolerance(values);
         livePanLead(values);
         simulatorShotWidth(values);
         if(number(values,LIVE_MIN_RANGE)<0) throw new IllegalArgumentException(KEYS[LIVE_MIN_RANGE]+" must be non-negative");
@@ -1966,6 +1994,12 @@ public final class FmService extends Service {
         if(count<0||count>Integer.MAX_VALUE||count!=Math.rint(count))
             throw new IllegalArgumentException(KEYS[LIVE_GPS_HOLD]+" must be a non-negative whole number");
         return (int)count;
+    }
+
+    static double reversalTolerance(String[] values) {
+        double metres=number(values,LIVE_GPS_REVERSAL_TOLERANCE);
+        if(metres<0) throw new IllegalArgumentException(KEYS[LIVE_GPS_REVERSAL_TOLERANCE]+" must be non-negative");
+        return metres;
     }
 
     static double stationaryDepartureRadius(String[] values) {
@@ -2174,7 +2208,7 @@ public final class FmService extends Service {
             int holdCount=liveGpsHold(values);
             double cutoff=liveJumpCutoff(values);
             int confirmationMs=stationaryConfirmationMs(values);
-            double departureRadius=stationaryDepartureRadius(values);
+            double departureRadius=stationaryDepartureRadius(values), reversalTolerance=reversalTolerance(values);
             double minimumRange=number(values,LIVE_MIN_RANGE);
             double panSpeedMultiplier=livePanSpeedMultiplier(values);
             double lead=livePanLead(values), shotWidth=simulatorShotWidth(values);
@@ -2183,12 +2217,12 @@ public final class FmService extends Service {
             log.event("live_tracking_ready","initialPanSpeed",GoTo.MAX_HS_SIDEREAL,"restartSpeedSource","surfer-to-mount distance",
                 "panSpeedMultiplier",panSpeedMultiplier,"tiltDisabled",disableTilt,"tiltSpeed",tiltSpeed,
                 "tiltPeriod",tiltPeriod,"maxGpsAgeMs",maximumGpsAge,"gpsSmallStepHold",holdCount,
-                "gpsStationaryConfirmationMs",confirmationMs,"stationaryDepartureRadiusM",departureRadius,
+                "gpsStationaryConfirmationMs",confirmationMs,"stationaryDepartureRadiusM",departureRadius,"reversalToleranceM",reversalTolerance,
                 "gpsJumpCutoffKmh",cutoff,"panLeadM",lead,"simulatorShotWidthM",shotWidth,"minimumSurferRangeM",minimumRange);
             LiveTracking controller=new LiveTracking(mount,panCpr,panTiming,tiltPeriod,disableTilt,panSpeedMultiplier,this::liveActive,this::updateResult);
             readyToTrack=true;
             idleSimulatorFilter=null;
-            LiveGpsFilter filter=new LiveGpsFilter(pointing.pivot(),holdCount,maximumGpsAge,confirmationMs,lead,cutoff,departureRadius,
+            LiveGpsFilter filter=new LiveGpsFilter(pointing.pivot(),holdCount,maximumGpsAge,confirmationMs,lead,cutoff,departureRadius,reversalTolerance,
                 (event,fields)->{if(workerGpsPad==null || event.equals("live_gps_jump_rejected")) log.event(event,fields);});
             LiveRangeGate rangeGate=new LiveRangeGate(pointing.pivot(),minimumRange);
             LiveSpeedReport speedReport=new LiveSpeedReport(pointing.pivot(),panCpr,pointing.panSign(),
@@ -2303,7 +2337,7 @@ public final class FmService extends Service {
                 boolean inRange=usable && rangeGate.allows(fix);
                 speedReport.report(GoTo.now(),log);
                 boolean recovering=recovery.ownsMount();
-                if(!recovery.tick(controller,speedReport)) controller.track(inRange?targets:null,holdForRange);
+                recovery.track(controller,speedReport,fix,inRange?targets:null,holdForRange);
                 if(recovering!=recovery.ownsMount()) updateResult(recovery.ownsMount()
                     ?"Position Recovery · aiming at surfer":"Live Tracking · Position Recovery complete");
                 long reply=controller.lastPanStartReply();
@@ -3267,6 +3301,7 @@ public final class FmService extends Service {
             case 3,10,11,20 -> number(values,index);
             case PR_DISTANCE,PR_DELAY,PR_WAVE_WINDOW -> recoverySetting(values,index);
             case LIVE_GPS_DEPARTURE_RADIUS -> stationaryDepartureRadius(values);
+            case LIVE_GPS_REVERSAL_TOLERANCE -> reversalTolerance(values);
             case LIVE_GPS_JUMP_KMH -> liveJumpCutoff(values);
             case WAVE_RIDE_THRESHOLD_KMH -> waveRideThreshold(values);
             case 16,17 -> {

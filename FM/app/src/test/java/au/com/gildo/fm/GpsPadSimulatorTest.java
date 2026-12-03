@@ -68,7 +68,8 @@ public class GpsPadSimulatorTest {
         assertNull(filter.latest());
         assertEquals(2, filter.currentRule().rule());
 
-        simulator.move(GpsPadSimulator.Move.UP_RIGHT, 3);
+        // At 0.5 s between fixes, 6.5 m clears Rule 3 and stays below the jump cutoff.
+        simulator.move(GpsPadSimulator.Move.UP_RIGHT, 6.5);
         var moved = feed(simulator, tracker, source, filter, mount, 4000);
         var published = filter.latest();
         assertEquals(1, published.revision());
@@ -83,7 +84,7 @@ public class GpsPadSimulatorTest {
         tracker = new LoRaTelemetry.Tracker();
         for (long time = 4500; time <= 7000; time += 500)
             feed(simulator, tracker, source, filter, mount, time);
-        simulator.move(GpsPadSimulator.Move.UP_LEFT, 3);
+        simulator.move(GpsPadSimulator.Move.UP_LEFT, 6.5);
         feed(simulator, tracker, source, filter, mount, 7500);
         assertEquals(2, filter.latest().revision());
         assertEquals(LiveGpsSource.Direction.COUNTERCLOCKWISE, filter.latest().direction());
@@ -215,7 +216,9 @@ public class GpsPadSimulatorTest {
         feed(simulator, tracker, source, filter, mount, 5000);
         assertNull(filter.latest());
         assertEquals(3, filter.currentRule().rule());
-        var departure = feed(simulator, tracker, source, filter, mount, 5500);
+        feed(simulator, tracker, source, filter, mount, 5500);
+        assertNull(filter.latest());
+        var departure = feed(simulator, tracker, source, filter, mount, 6000);
         assertEquals(departure.sequence, filter.latest().fix().packet().sequence);
         assertEquals(LiveGpsSource.Direction.CLOCKWISE, filter.latest().direction());
         assertTrue(filter.latest().rules().contains("GPS_DATA_FILTER_RULE_3"));

@@ -29,8 +29,9 @@ final class SettingsFile {
     private static final int ACCESS=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     static final String LOCATION=PATH+NAME;
 
-    record Snapshot(String[] values,Object version,HotspotSettings hotspot) {
-        Snapshot withValues(String[] updated) { return new Snapshot(updated,version,hotspot); }
+    record Snapshot(String[] values,Object version,HotspotSettings hotspot,JSONObject original) {
+        Snapshot(String[] values,Object version,HotspotSettings hotspot) { this(values,version,hotspot,null); }
+        Snapshot withValues(String[] updated) { return new Snapshot(updated,version,hotspot,original); }
 
         String displayVersion() {
             if(version==null || version==JSONObject.NULL) return "Not set";
@@ -44,6 +45,22 @@ final class SettingsFile {
             JSONObject fields=document.getJSONObject("settings");
             fields.put(VERSION_KEY,version==null?"":version);
             hotspot.writeTo(fields);
+            if(original!=null) {
+                for(String key:SettingsFileOrder.keys(original))
+                    if(!document.has(key)) document.put(key,original.get(key));
+                JSONObject previous=original.getJSONObject("settings");
+                for(String key:SettingsFileOrder.keys(previous)) {
+                    Object prior=previous.get(key), current=fields.opt(key);
+                    if(current==null) {
+                        // Split coordinates and the obsolete fixed pan speed have canonical replacements.
+                        if(!java.util.Arrays.asList(FmService.KEYS).contains(key) && !key.equals("Live HS pan speed (× sidereal)"))
+                            fields.put(key,prior);
+                    } else if(!(current instanceof JSONArray || current instanceof JSONObject)
+                            && prior.toString().equals(current.toString())) {
+                        fields.put(key,prior);
+                    }
+                }
+            }
             return document;
         }
     }
@@ -172,15 +189,17 @@ final class SettingsFile {
         try(InputStream in=resolver.openInputStream(uri)) { contents=readBytes(in); }
         JSONObject document=parseDocument(contents);
         JSONObject fields=document.getJSONObject("settings");
-        Snapshot snapshot=readSnapshot(fields,cached(prefs));
+        Snapshot snapshot=fromDocument(document,cached(prefs));
         String warning="";
-        if(upgradeSettingsFields(fields,snapshot.values())) {
+        if(upgradeSettingsFields(fields,snapshot.values()) || !SettingsFileOrder.keys(fields).equals(SettingsFileOrder.orderedKeys(fields))) {
             try {
                 byte[] bytes=encode(document);
-                if("file".equals(uri.getScheme())) writeLegacy(bytes);
-                else writeBytes(resolver,uri,bytes);
-                contents=bytes;
-                refreshFileMetadata(context,name);
+                if(!java.util.Arrays.equals(contents,bytes)) {
+                    if("file".equals(uri.getScheme())) writeLegacy(bytes);
+                    else writeBytes(resolver,uri,bytes);
+                    contents=bytes;
+                    refreshFileMetadata(context,name);
+                }
             } catch(IOException|SecurityException failure) {
                 warning="Could not update settings in "+PATH+name+" · "+failure.getMessage();
             }
@@ -214,7 +233,12 @@ final class SettingsFile {
     private static final int MAX_BYTES=1024*1024;
 
     static Snapshot readSnapshot(JSONObject fields,String[] previous) throws Exception {
-        return new Snapshot(decode(fields,previous),fields.opt(VERSION_KEY),HotspotSettings.read(fields));
+        return fromDocument(new JSONObject().put("schema",1).put("settings",fields),previous);
+    }
+
+    static Snapshot fromDocument(JSONObject document,String[] previous) throws Exception {
+        JSONObject fields=document.getJSONObject("settings");
+        return new Snapshot(decode(fields,previous),fields.opt(VERSION_KEY),HotspotSettings.read(fields),document);
     }
 
     static String[] decode(JSONObject fields,String[] previous) throws Exception {
@@ -285,8 +309,8 @@ final class SettingsFile {
         return changed;
     }
 
-    private static byte[] encode(JSONObject document) throws Exception {
-        byte[] bytes=(document.toString(2)+"\n").getBytes(StandardCharsets.UTF_8);
+    static byte[] encode(JSONObject document) throws Exception {
+        byte[] bytes=SettingsFileOrder.format(document).getBytes(StandardCharsets.UTF_8);
         if(bytes.length>MAX_BYTES) throw new IOException("Settings file exceeds 1 MB");
         return bytes;
     }

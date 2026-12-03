@@ -13,12 +13,15 @@ final class PositionRecovery {
     private final long delayMs, waveWindowMs;
     private final BooleanSupplier active;
     private Phase phase = Phase.WATCH;
-    private LiveGpsSource.Fix fix;
+    private LiveGpsSource.Fix fix, snapshotCutoff;
+    private long lastBlockedRevision = -1;
     private GoTo.PanSample sample;
     private long since = -1, snapshotId = -1, started, nextRead;
     private boolean near, ready, waitingForFreshFix, cancelMove;
     private int insideFixes;
     private long lastRideAt = -1;
+    private int snapshotTurn;
+    private Long oppositeRidePacket;
     private double bearing, range;
 
     PositionRecovery(GoTo mount, GoTo.Reference reference, int cpr, double maxAgeMs,
@@ -37,13 +40,38 @@ final class PositionRecovery {
 
     boolean ownsMount() { return phase != Phase.WATCH; }
 
+    /** Called by the live and replay session controllers on the shared mount worker. */
+    void track(LiveTracking lt, LiveSpeedReport speed, LiveGpsFilter.Snapshot published,
+               LiveTracking.Targets target, boolean holdForRange) throws IOException {
+        if (tick(lt, speed)) return;
+        if (target != null && snapshotCutoff != null && !afterSnapshot(published.fix())) {
+            if (lastBlockedRevision != published.revision()) {
+                lastBlockedRevision = published.revision();
+                mount.trace.event("pr_target_retired", "packet", published.fix().packet().sequence,
+                    "sourceReceivedMs", published.fix().receivedAt(), "positionRevision", published.revision(),
+                    "snapshotPacket", snapshotCutoff.packet().sequence, "snapshotReceivedMs", snapshotCutoff.receivedAt());
+            }
+            target = null;
+        }
+        lt.track(target, holdForRange);
+    }
+
+    private boolean afterSnapshot(LiveGpsSource.Fix source) {
+        if (source.receivedAt() != snapshotCutoff.receivedAt())
+            return source.receivedAt() > snapshotCutoff.receivedAt();
+        // Batched packets may share a receipt millisecond. Receiver sequence wraps at 32 bits.
+        long advance = (source.packet().sequence - snapshotCutoff.packet().sequence) & 0xffffffffL;
+        return advance > 0 && advance < 0x80000000L;
+    }
+
     GoTo.PanSample latestSample(GoTo.PanSample lt) {
         return lt != null && (sample == null || lt.timeMs() > sample.timeMs()) ? lt : sample;
     }
 
     void resetSource() {
         resetTimer("GPS source changed");
-        fix = null;
+        fix = snapshotCutoff = null;
+        lastBlockedRevision = -1;
         if (ownsMount()) cancelMove = true;
     }
 
@@ -117,7 +145,14 @@ final class PositionRecovery {
         sample = latestSample(lt.lastPanSample());
         if (speed.lastRideDetectedAt() > lastRideAt) {
             lastRideAt = speed.lastRideDetectedAt();
-            mount.trace.event("pr_wave_window", "detectedAtMs", lastRideAt, "windowMs", waveWindowMs);
+            mount.trace.event("pr_wave_window", "detectedAtMs", lastRideAt, "windowMs", waveWindowMs,
+                "ridePacket", speed.lastRideFixId(), "surferTurn", speed.lastRideTurn());
+            if (phase == Phase.AIMING) {
+                if(snapshotTurn * speed.lastRideTurn() < 0) oppositeRidePacket=speed.lastRideFixId();
+                mount.trace.event("pr_ride_direction", "snapshotPacket", snapshotId, "ridePacket", speed.lastRideFixId(),
+                    "prTurn", snapshotTurn, "surferTurn", speed.lastRideTurn(),
+                    "decision", oppositeRidePacket != null ? "opposite_stop" : "keep_snapshot");
+            }
             if (!ready) resetTimer("Wave ride detected");
         }
         if (phase == Phase.WATCH) {
@@ -188,10 +223,14 @@ final class PositionRecovery {
                         phase = Phase.WAITING_FOR_STOP;
                         return true;
                     }
+                    snapshotCutoff = fix;
+                    lastBlockedRevision = -1;
                     snapshotId = fix.packet().sequence;
+                    snapshotTurn = Integer.signum(step) * reference.panSign();
+                    oppositeRidePacket = null;
                     mount.trace.event("pr_snapshot", "packet", snapshotId, "latitude", fix.raw().lat(), "longitude", fix.raw().lon(),
-                        "gapM", gap(sample), "rangeM", range, "baseline", sample.count(), "targetCount", goal, "leadM", 0,
-                        "fixAgeMs", now - fix.receivedAt(), "timerMs", now - since);
+                        "gapM", gap(sample), "rangeM", range, "baseline", sample.count(), "targetCount", goal, "prTurn", snapshotTurn, "leadM", 0,
+                        "sourceReceivedMs", fix.receivedAt(), "fixAgeMs", now - fix.receivedAt(), "timerMs", now - since);
                     mount.startAxis(1, lt.panFeedback::start);
                     clearCountdown();
                     phase = Phase.AIMING;
@@ -199,10 +238,11 @@ final class PositionRecovery {
             }
             return true;
         }
-        if (phase == Phase.AIMING && (cancelMove || protectedRide(now))) {
+        if (phase == Phase.AIMING && (cancelMove || oppositeRidePacket != null)) {
             mount.stopAxis(1, null);
             phase = Phase.WAITING_FOR_STOP;
-            mount.trace.event("pr_cancel", "packet", snapshotId, "reason", protectedRide(now) ? "Wave ride detected" : "Proximity or GPS source change");
+            mount.trace.event("pr_cancel", "packet", snapshotId, "reason", cancelMove ? "Proximity or GPS source change" : "Opposite ride direction",
+                "prTurn", snapshotTurn, "surferTurn", oppositeRidePacket == null ? null : -snapshotTurn, "ridePacket", oppositeRidePacket);
         }
         try {
             boolean panMoving = mount.panMoving();

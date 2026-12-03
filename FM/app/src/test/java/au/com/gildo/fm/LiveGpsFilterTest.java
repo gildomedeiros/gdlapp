@@ -89,45 +89,44 @@ public class LiveGpsFilterTest {
         }
         input(9, 6.7, 100);
         assertEquals(LiveGpsFilter.State.STATIONARY, filter.latest().state());
-        assertSame(atMove.fix(), filter.latest().fix());
+        assertEquals(5, filter.latest().fix().packet().sequence);
         assertEquals(CLOCKWISE, filter.latest().direction());
-        assertEquals(atMove.revision(), filter.latest().revision());
+        assertEquals(atMove.revision() + 1, filter.latest().revision());
         // This fix is more than 1 m from the anchor and still inside the 1.5 m entry radius.
         input(10, 5.3, 100);
         assertEquals(LiveGpsFilter.State.MOVING, filter.latest().state());
         assertEquals(COUNTERCLOCKWISE, filter.latest().direction());
-        assertEquals(2, filter.latest().revision());
+        assertEquals(3, filter.latest().revision());
         assertTrue(decisions.contains("GPS_DATA_FILTER_RULE_2 stationary"));
-        assertTrue(decisions.contains("GPS_DATA_FILTER_RULE_7 retain"));
         assertTrue(decisions.contains("GPS_DATA_FILTER_RULE_3 confirm"));
     }
 
     @Test public void stationaryBounceStaysHeldAfterRuleZeroLimitAndRealDeparturePublishesImmediately() {
         filter = newFilter(2000, 8, 0);
         startClockwise();
-        var original = filter.latest();
+        var previousMove = filter.latest();
         double anchor = 6 + Math.toDegrees(.5 / 100);
         double bounce = anchor + Math.toDegrees(.982 / 100);
         for (int seq = 5; seq <= 10; seq++) input(seq, anchor, 100);
         assertEquals(LiveGpsFilter.State.STATIONARY, filter.latest().state());
+        var centre = filter.latest();
         input(11, bounce, 100);
         input(12, anchor, 100);
         input(13, bounce, 100);
 
-        assertEquals(original.revision(), filter.latest().revision());
-        assertEquals(original.direction(), filter.latest().direction());
-        assertSame(original.panTarget(), filter.latest().panTarget());
-        assertEquals(6500, filter.latest().freshAt());
-        assertRule(3, 13, "Holding a fix within 3 m");
-        assertTrue(decisions.contains("GPS_DATA_FILTER_RULE_3 hold"));
+        assertEquals(previousMove.revision() + 1, centre.revision());
+        assertEquals(6, centre.fix().packet().sequence);
+        assertEquals(3000, centre.fix().receivedAt());
+        assertEquals(5000, centre.freshAt());
+        assertSame(centre, filter.latest());
+        assertRule(3, 13, "Holding a fix within 6 m");
 
-        input(14, anchor + Math.toDegrees(2.99 / 100), 100);
-        assertRule(3, 14, "Holding a fix within 3 m");
-        assertEquals(original.revision(), filter.latest().revision());
-
-        input(15, anchor - Math.toDegrees(3.01 / 100), 100);
+        input(14, anchor - Math.toDegrees(5.99 / 100), 100);
+        assertSame(centre, filter.latest());
+        // A 0.02 m step across the boundary publishes without waiting for Rule 0.
+        input(15, anchor - Math.toDegrees(6.01 / 100), 100);
         assertEquals(LiveGpsFilter.State.MOVING, filter.latest().state());
-        assertEquals(original.revision() + 1, filter.latest().revision());
+        assertEquals(centre.revision() + 1, filter.latest().revision());
         assertEquals(15, filter.latest().fix().packet().sequence);
         assertEquals(COUNTERCLOCKWISE, filter.latest().direction());
     }
@@ -136,17 +135,22 @@ public class LiveGpsFilterTest {
         int key = FmService.LIVE_GPS_DEPARTURE_RADIUS;
         String[] defaults = FmService.DEFAULTS.clone();
         var fields = SettingsFile.settingsDocument(defaults).getJSONObject("settings");
+        int tolerance = FmService.LIVE_GPS_REVERSAL_TOLERANCE;
         fields.remove(FmService.KEYS[key]);
+        fields.remove(FmService.KEYS[tolerance]);
         fields.put("Video input", "hdmi input");
         String[] loaded = SettingsFile.decode(fields, defaults);
         assertTrue(SettingsFile.upgradeSettingsFields(fields, loaded));
-        assertEquals(3, fields.getDouble(FmService.KEYS[key]), 0);
+        assertEquals(6, fields.getDouble(FmService.KEYS[key]), 0);
+        assertEquals(1.5, fields.getDouble(FmService.KEYS[tolerance]), 0);
         assertEquals("hdmi input", fields.getString("Video input"));
 
-        fields.put(FmService.KEYS[key], 2.5);
+        fields.put(FmService.KEYS[tolerance], 0.75);
+        fields.put(FmService.KEYS[key], 3);
         loaded = SettingsFile.decode(fields, defaults);
-        assertEquals(2.5, FmService.stationaryDepartureRadius(loaded), 0);
-        assertEquals(2.5, SettingsFile.settingsDocument(loaded).getJSONObject("settings").getDouble(FmService.KEYS[key]), 0);
+        assertEquals(0.75, FmService.reversalTolerance(loaded), 0);
+        assertEquals(3, FmService.stationaryDepartureRadius(loaded), 0);
+        assertEquals(3, SettingsFile.settingsDocument(loaded).getJSONObject("settings").getDouble(FmService.KEYS[key]), 0);
         fields.put(FmService.KEYS[key], -1);
         assertThrows(IllegalArgumentException.class, () -> SettingsFile.decode(fields, defaults));
     }
@@ -154,7 +158,7 @@ public class LiveGpsFilterTest {
     @Test public void firstStationaryDeparturePublishesPositionAndDirectionTogether() {
         for (int seq = 1; seq <= 6; seq++) input(seq, 180, 100);
         assertNull(filter.latest());
-        input(7, 182, 100);
+        input(7, 183.8, 100);
         assertEquals(CLOCKWISE, filter.latest().direction());
         assertEquals(7, filter.latest().fix().packet().sequence);
     }
@@ -230,6 +234,67 @@ public class LiveGpsFilterTest {
         assertTrue(decisions.contains("GPS_DATA_FILTER_RULE_5 retain_direction"));
     }
 
+    @Test public void oneSmallStepBackKeepsReversalCountWithoutPublishing() {
+        startClockwise();
+        input(5, 4, 100);
+        input(6, 4.8, 100); // 1.40 m clockwise.
+        assertEquals(4, filter.latest().fix().packet().sequence);
+        assertRule(1, 6, "Kept 1/3");
+        input(7, 3, 100);
+        input(8, 1, 100);
+        assertEquals(COUNTERCLOCKWISE, filter.latest().direction());
+    }
+
+    @Test public void secondSmallStepBackOrOneLargeStepClearsPendingReversal() {
+        for (double step : new double[]{0.7, 1.2}) {
+            filter = newFilter(2000);
+            startClockwise();
+            input(5, 4, 100);
+            input(6, 4 + step, 100); // 1.22 m or 2.09 m
+            int seq = 7;
+            if (step == 0.7) input(seq++, 4 + 2 * step, 100); // Second small step in this attempt.
+            input(seq++, 3, 100);
+            input(seq++, 2, 100);
+            assertEquals(CLOCKWISE, filter.latest().direction());
+            input(seq, 1, 100);
+            assertEquals(COUNTERCLOCKWISE, filter.latest().direction());
+        }
+    }
+
+    @Test public void exactDepartureRadiusIsInside() {
+        // Use the distance of the actual wire-format coordinates for an exact equality check.
+        var centre = gpsFix(5, 6, 100).target();
+        var edge = gpsFix(10, 8.8, 100).target();
+        double radius = Geo.distance(centre.lat(), centre.lon(), edge.lat(), edge.lon());
+        filter = newFilter(2000, 8, 0, radius);
+        startClockwise();
+        for (int seq = 5; seq <= 9; seq++) input(seq, 6, 100);
+        var published = filter.latest();
+        input(10, 8.8, 100);
+        assertSame(published, filter.latest());
+        input(11, 8.81, 100);
+        assertEquals(11, filter.latest().fix().packet().sequence);
+    }
+
+    @Test public void rangeOnlyDepartureUsesEstablishedDirectionAndWaitsAtStartup() {
+        startClockwise();
+        for (int seq=5; seq<=9; seq++) input(seq, 6, 100);
+        var centre = filter.latest();
+        input(10, 6, 105.8);
+        assertSame(centre, filter.latest());
+        input(11, 6, 106.2);
+        assertEquals(11, filter.latest().fix().packet().sequence);
+        assertEquals(CLOCKWISE, filter.latest().direction());
+        assertEquals(LiveGpsFilter.State.MOVING, filter.latest().state());
+
+        filter = newFilter(2000);
+        for (int seq=1; seq<=6; seq++) input(seq, 6, 100);
+        input(7, 6, 106.2);
+        assertNull(filter.latest());
+        input(8, 5, 107);
+        assertEquals(COUNTERCLOCKWISE, filter.latest().direction());
+    }
+
     @Test public void gapsClearPendingReversalEvidence() {
         startClockwise();
         input(5, 5, 100);
@@ -255,11 +320,11 @@ public class LiveGpsFilterTest {
         input(6, 0, 100);
         assertRule(2, 6, "Stationary");
         input(7, 0, 100);
-        assertRule(5, 7, "Waiting for a fix that establishes direction");
+        assertRule(3, 7, "Holding a fix within 6 m");
         filter.reject(null, "Not a GPS packet");
-        assertRule(5, 7, "Waiting for a fix that establishes direction");
+        assertRule(3, 7, "Holding a fix within 6 m");
 
-        input(8, 2, 100);
+        input(8, 3.8, 100);
         assertRule(3, 8, "Published clockwise direction");
         input(9, 0, 100);
         assertRule(1, 9, "counterclockwise direction (1/3)");
@@ -311,19 +376,21 @@ public class LiveGpsFilterTest {
             filter.latest().panTarget().lat(), filter.latest().panTarget().lon()), .0001);
     }
 
-    @Test public void stationaryRetainsExistingAimAndFirstDepartureHasNoLead() {
+    @Test public void stationaryPublishesTheCentreOnceWithoutLeadAndFirstDepartureHasNoLead() {
         filter = newFilter(2000, 4, 5);
         startClockwise();
         input(5, 8, 100);
         var led = filter.latest();
         for (int i = 6; i <= 10; i++) input(i, 8, 100);
         assertEquals(LiveGpsFilter.State.STATIONARY, filter.latest().state());
-        assertEquals(led.revision(), filter.latest().revision());
-        assertSame(led.panTarget(), filter.latest().panTarget());
-        input(11, 10, 100);
+        assertEquals(led.revision()+1, filter.latest().revision());
+        assertEquals(6, filter.latest().fix().packet().sequence);
+        assertEquals(0, filter.latest().panLeadM(), 0);
+        assertEquals(filter.latest().fix().target(), filter.latest().panTarget());
+        input(11, 11.8, 100);
         assertEquals(11, filter.latest().fix().packet().sequence);
         assertEquals(0, filter.latest().panLeadM(), 0);
-        input(12, 12, 100);
+        input(12, 14, 100);
         assertEquals(5, filter.latest().panLeadM(), 0);
     }
 
@@ -350,12 +417,17 @@ public class LiveGpsFilterTest {
         assertEquals(CLOCKWISE, filter.latest().direction());
     }
 
-    private void input(int seq, double bearing, double range) {
+    private LiveGpsSource.Fix gpsFix(int seq, double bearing, double range) {
         GoTo.Point p = Geo.destination(MOUNT, bearing, range);
         long time = seq * 500L;
         LoRaTelemetry packet = LoRaTelemetry.parse(String.format(Locale.ROOT,
             "RX,GPS,%d,%d,%.12f,%.12f,8,1.15,-85,7.0,0", seq, time, p.lat(), p.lon()));
-        filter.accept(source.toFilterInput(packet, time, MOUNT, 2), time);
+        return source.toFilterInput(packet, time, MOUNT, 2);
+    }
+
+    private void input(int seq, double bearing, double range) {
+        var fix = gpsFix(seq, bearing, range);
+        filter.accept(fix, fix.receivedAt());
     }
 }
 

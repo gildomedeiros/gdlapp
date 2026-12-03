@@ -54,6 +54,19 @@ public class StartupWifiTest {
         }
     }
 
+    @Test public void mountCanPreemptCanonAndLateCameraResultCannotEndMountSearch() {
+        StartupWifi wifi=new StartupWifi();
+        wifi.startDeviceSearch(false);
+        long cameraRoute=wifi.routeRevision();
+        assertFalse(wifi.canSearchDevice());
+        assertTrue(wifi.canSearchMount());
+        wifi.startDeviceSearch(true);
+        assertFalse(wifi.findingCanon(cameraRoute));
+        wifi.finishDiscovery(cameraRoute);
+        assertEquals("Finding GTi…",wifi.progress());
+        assertFalse(wifi.canSearchMount());
+    }
+
     @Test public void manualCameraEndsDialogAfterMountAttempt() {
         StartupWifi wifi=new StartupWifi();
         wifi.networkChanged(true);

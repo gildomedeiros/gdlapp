@@ -324,7 +324,8 @@ a { color:var(--camera); }
             <th scope="col" title="GPS fix that set GP’s Stationary center">Center</th>
             <th scope="col" title="GPS bearing change around the mount since the previous fix">Surfer turn</th>
             <th scope="col" title="New GPS fix published by GP and its published direction">GP published</th>
-            <th scope="col" title="FM’s logged PR gap or the gap calculated from the latest GTi encoder reading within 1 second of the fix">Real gap (m)</th>
+            <th scope="col" title="Pan lead on the new fix GP published on this row">Published lead (m)</th>
+            <th scope="col" title="FM’s logged PR gap or the gap from the last known GTi pan encoder at this fix. ≈ marks a reading over 1 second old.">Real gap (m)</th>
             <th scope="col" title="Live Tracking pan actions from the FM log">Pan GTi</th>
             <th scope="col" title="Position Recovery is ON from takeover until handover. The delay before takeover counts as OFF.">PR</th>
             <th scope="col" title="GPS fix that started the current PR countdown. Shown through recovery.">PR timer started at fix</th>
@@ -705,6 +706,7 @@ function createFmRecordingReader(name, replayStart = null) {
   let panCpr = null;
   let panReferenceCount = null;
   let panReferenceBearing = null;
+  let minTargetCpr = 1, maxTargetCpr = Infinity;
   const encoderSamples = [];
   const panEncoderRequests = new Set();
   const recoveryEncoderChecks = [];
@@ -941,6 +943,20 @@ function createFmRecordingReader(name, replayStart = null) {
       const packet = unsigned(row.packet ?? row.sourceFixId);
       const publication = publicationsByRevision.get(optionalNumber(row.positionRevision ?? row.targetRevision));
       const usable = row.event !== "live_target_unusable";
+      if (row.event === "live_target" && !(panCpr > 0) && panReferenceCount !== null && panReferenceBearing !== null && panSign !== null) {
+        const count = unsigned(row.panCount), heading = optionalNumber(row.bearingDeg);
+        if (count !== null && count < 0x1000000 && heading !== null) {
+          const turns = angleDelta(heading, panReferenceBearing) * panSign / 360;
+          if (Math.abs(turns) > 1e-8 && Math.abs(turns) < 0.5) {
+            // FM rounds each commanded heading to the nearest encoder count. Intersect
+            // the possible resolutions so standalone LT logs can supply their own scale.
+            const steps = encoderDelta(count, panReferenceCount);
+            const scale = steps / turns, tolerance = 0.50000001 / Math.abs(turns);
+            minTargetCpr = Math.max(minTargetCpr, Math.ceil(scale - tolerance));
+            maxTargetCpr = Math.min(maxTargetCpr, Math.floor(scale + tolerance));
+          }
+        }
+      }
       const lead = optionalNumber(row.panLeadM ?? row.appliedLeadM) ?? publication?.lead ?? null;
       const direction = replayStart ? { CLOCKWISE: 1, COUNTERCLOCKWISE: -1 }[row.direction] ?? null : null;
       const target = { event: "target", elapsed, packet, usable, lead, direction, simulated: row.event === "pan_target" };
@@ -960,6 +976,7 @@ function createFmRecordingReader(name, replayStart = null) {
     panSpeeds.sort((a, b) => a.time - b.time);
     panMotion.sort((a, b) => a.time - b.time);
     encoderSamples.sort((a, b) => a.time - b.time);
+    if (!(panCpr > 0) && minTargetCpr === maxTargetCpr) panCpr = minTargetCpr;
     for (const fix of fixes) {
       if (panSpeeds.length) fix.panSpeed = panSpeeds[lastIndex(panSpeeds, fix.received ?? -Infinity)] ?? null;
       fix.panMotion = panMotion[lastIndex(panMotion, fix.received ?? -Infinity)];
@@ -1058,10 +1075,10 @@ function fillRealAimGaps(recording, panResolutions) {
   for (const fix of fixes) {
     if (fix.realGap || fix.received === null) continue;
     const sample = encoderSamples[lastIndex(encoderSamples, fix.received)];
-    if (!sample || fix.received - sample.time > 1000) continue;
+    if (!sample) continue;
     const heading = panReferenceBearing + encoderDelta(sample.count, panReferenceCount) * panSign * 360 / panCpr;
     const offset = angleDelta(bearing(mount, fix.point), heading);
-    fix.realGap = { metres: distance(mount, fix.point) * Math.abs(offset) * RAD, time: sample.time };
+    fix.realGap = { metres: distance(mount, fix.point) * Math.abs(offset) * RAD, time: sample.time, encoderAgeMs: fix.received - sample.time };
   }
 }
 
@@ -2433,10 +2450,18 @@ function renderFixMovement(fixes, index) {
     const publication = fix.leadPublication;
     row.insertCell().textContent = publication ? "#" + publication.packet +
       (publishedDirections[String(publication.direction).toUpperCase()] ?? "") : "—";
+    const lead = publication?.lead;
+    row.insertCell().textContent = Number.isFinite(lead) ? lead.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—";
     const realGap = row.insertCell();
     realGap.textContent = fix.realGap ? fix.realGap.metres.toFixed(2) : "—";
     if (fix.realGap) {
-      const { event, time } = fix.realGap;
+      const { event, time, encoderAgeMs } = fix.realGap;
+      if (encoderAgeMs > 1000) {
+        const age = document.createElement("small");
+        age.textContent = (encoderAgeMs / 1000).toFixed(1) + " s old";
+        realGap.textContent = "≈" + fix.realGap.metres.toFixed(2);
+        realGap.append(document.createElement("br"), age);
+      }
       const source = event ? "FM logged gap at " + event : "GTi encoder reading";
       const delta = time === null || fix.recordedMs === null ? null : Math.round(time - fix.recordedMs);
       const timing = delta === null ? "" : ` · ${Math.abs(delta)} ms ${delta > 0 ? "after" : "before"} this GPS fix`;
