@@ -113,8 +113,9 @@ button:disabled { opacity:.55; cursor:default; }
 .fix-movement-table tr[data-movement-fix] { cursor:pointer; }
 .fix-movement-table tr[data-movement-fix]:hover { background:var(--surface); }
 .fix-movement-fix-button { background:none; border:0; padding:0; font:inherit; color:inherit; white-space:nowrap; }
+.fix-movement-coordinates { white-space:pre-line; }
 .fix-movement-video { overflow-wrap:anywhere; }
-@media (max-width:780px) {
+@media (max-width:900px) {
   .fix-movement-table th,.fix-movement-table td { overflow-wrap:anywhere; }
 }
 @media (max-width:420px) {
@@ -316,7 +317,9 @@ a { color:var(--camera); }
         </svg>
         <button type="button" id="fix-movement-play">Play</button>
         <table class="fix-movement-table" aria-labelledby="fix-movement-title">
-          <thead><tr><th scope="col">Fix</th><th scope="col">Direction</th><th scope="col">Moved (m)</th>
+          <thead><tr><th scope="col">Fix</th>
+            <th scope="col" title="Recorded surfer latitude and longitude for this GPS fix">Surfer coordinates</th>
+            <th scope="col">Direction</th><th scope="col">Moved (m)</th>
             <th scope="col" title="Recorded time since the previous fix">Gap (s)</th>
             <th scope="col" title="Recorded time since the oldest fix shown">Since first (s)</th>
             <th scope="col" title="FM rolling surfer speed">Avg (km/h)</th>
@@ -325,7 +328,7 @@ a { color:var(--camera); }
             <th scope="col" title="GPS bearing change around the mount since the previous fix">Surfer turn</th>
             <th scope="col" title="New GPS fix published by GP and its published direction">GP published</th>
             <th scope="col" title="Pan lead on the new fix GP published on this row">Published lead (m)</th>
-            <th scope="col" title="FM’s logged PR gap or the gap from the last known GTi pan encoder at this fix. ≈ marks a reading over 1 second old.">Real gap (m)</th>
+            <th scope="col" title="FM’s logged PR gap or a gap from a GTi encoder reading at most 1 second before the fix. A dash means no qualifying data.">Real gap (m)</th>
             <th scope="col" title="Live Tracking pan actions from the FM log">Pan GTi</th>
             <th scope="col" title="Position Recovery is ON from takeover until handover. The delay before takeover counts as OFF.">PR</th>
             <th scope="col" title="GPS fix that started the current PR countdown. Shown through recovery.">PR timer started at fix</th>
@@ -1075,10 +1078,10 @@ function fillRealAimGaps(recording, panResolutions) {
   for (const fix of fixes) {
     if (fix.realGap || fix.received === null) continue;
     const sample = encoderSamples[lastIndex(encoderSamples, fix.received)];
-    if (!sample) continue;
+    if (!sample || fix.received - sample.time > 1000) continue;
     const heading = panReferenceBearing + encoderDelta(sample.count, panReferenceCount) * panSign * 360 / panCpr;
     const offset = angleDelta(bearing(mount, fix.point), heading);
-    fix.realGap = { metres: distance(mount, fix.point) * Math.abs(offset) * RAD, time: sample.time, encoderAgeMs: fix.received - sample.time };
+    fix.realGap = { metres: distance(mount, fix.point) * Math.abs(offset) * RAD, time: sample.time };
   }
 }
 
@@ -1761,7 +1764,7 @@ function renderPanCrossing(fix) {
   if ($("pan-crossing-text").textContent !== label) $("pan-crossing-text").textContent = label;
 }
 
-function formatPosition(point) { return point ? point[1].toFixed(8) + ", " + point[0].toFixed(8) : ""; }
+function formatPosition(point, separator = ", ") { return point ? point[1].toFixed(8) + separator + point[0].toFixed(8) : ""; }
 
 function currentFix() {
   const selectedFix = timeline?.fixes[currentReplayIndex];
@@ -2435,6 +2438,9 @@ function renderFixMovement(fixes, index) {
     button.title = "Pulse this fix on the movement map";
     label.append(button);
     row.append(label);
+    const coordinates = row.insertCell();
+    coordinates.className = "fix-movement-coordinates";
+    coordinates.textContent = formatPosition(fix.point, ",\n");
     const direction = row.insertCell();
     direction.textContent = metres === null ? "—" : metres === 0 ? "Still" : compass[Math.round(heading / 45) % compass.length];
     if (metres > 0) direction.title = heading.toFixed(1) + "° true from GPS #" + previous.sequence;
@@ -2455,13 +2461,7 @@ function renderFixMovement(fixes, index) {
     const realGap = row.insertCell();
     realGap.textContent = fix.realGap ? fix.realGap.metres.toFixed(2) : "—";
     if (fix.realGap) {
-      const { event, time, encoderAgeMs } = fix.realGap;
-      if (encoderAgeMs > 1000) {
-        const age = document.createElement("small");
-        age.textContent = (encoderAgeMs / 1000).toFixed(1) + " s old";
-        realGap.textContent = "≈" + fix.realGap.metres.toFixed(2);
-        realGap.append(document.createElement("br"), age);
-      }
+      const { event, time } = fix.realGap;
       const source = event ? "FM logged gap at " + event : "GTi encoder reading";
       const delta = time === null || fix.recordedMs === null ? null : Math.round(time - fix.recordedMs);
       const timing = delta === null ? "" : ` · ${Math.abs(delta)} ms ${delta > 0 ? "after" : "before"} this GPS fix`;

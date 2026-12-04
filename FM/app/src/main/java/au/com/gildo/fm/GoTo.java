@@ -60,7 +60,20 @@ final class GoTo {
 
     PositionResult goToPosition(MountSetup setup, Point target, Reference ref, BooleanSupplier canStart, long press,
                                 boolean tiltDisabled) throws IOException {
-        int axisCount=tiltDisabled?1:2;
+        return goToPositionAxes(setup,target,ref,canStart,press,true,!tiltDisabled);
+    }
+
+    PositionResult goToPositionAxes(MountSetup setup, Point target, Reference ref, BooleanSupplier canStart,
+                                    long press, boolean panEnabled, boolean tiltEnabled) throws IOException {
+        return goToPositionAxes(setup,target,ref,canStart,press,panEnabled,tiltEnabled,null);
+    }
+
+    PositionResult goToPositionAxes(MountSetup setup, Point target, Reference ref, BooleanSupplier canStart,
+                                    long press, boolean panEnabled, boolean tiltEnabled, Long packet) throws IOException {
+        int axisCount=(panEnabled?1:0)+(tiltEnabled?1:0);
+        int firstAxis=panEnabled?0:1;
+        int endAxis=tiltEnabled?2:1;
+        if(axisCount==0) throw new IllegalArgumentException("Select a GoTo axis");
         if (!Geo.valid(target.lat, target.lon) || !Double.isFinite(target.elevation))
             throw new IOException("Invalid target coordinates or elevation");
         double range = Geo.distance(ref.pivot.lat, ref.pivot.lon, target.lat, target.lon);
@@ -74,22 +87,22 @@ final class GoTo {
         int[] cpr = {setup.panCpr(),setup.tiltCpr()}, baseline = new int[2], goal = new int[2], step = new int[2];
         String startIssue = "";
         // POS-01 lists the two encoder reads before the two status checks.
-        for (int i=0; i<axisCount; i++) {
+        for (int i=firstAxis; i<endAxis; i++) {
             baseline[i]=decode(exchange("j"+(i+1)).payload());
         }
-        for (int i=0; i<axisCount; i++) {
+        for (int i=firstAxis; i<endAxis; i++) {
             int axis=i+1;
             trace.event("axis_setup","axis",axis,"countsPerRevolution",cpr[i],
                 "firmware",i==0?setup.panFirmware():setup.tiltFirmware(),"source","GTi connection");
             if (moving(axis)) throw new IOException("Axis "+axis+" is already moving");
         }
-        for (int i=0; i<axisCount; i++) {
+        for (int i=firstAxis; i<endAxis; i++) {
             goal[i] = i==0 ? panTarget(bearing,ref,cpr[i]) : tiltTarget(elevation,ref,cpr[i]);
             step[i] = delta(goal[i], baseline[i]);
             trace.event("axis_target", "axis",i+1,"baseline",baseline[i],"target",goal[i],"delta",step[i]);
         }
 
-        for (int i=0; i<axisCount; i++) {
+        for (int i=firstAxis; i<endAxis; i++) {
             int axis=i+1;
             setPositionMode(axis, positionMode(step[i], cpr[i]), step[i]);
             setAbsoluteTarget(axis, goal[i]);
@@ -100,15 +113,19 @@ final class GoTo {
         Long firstStartAcknowledgedAtMs=null,requiredStartsAcknowledgedAtMs=null;
         long firstStart=now();
         long[] replyMs={-1,-1};
-        for (int i=0; i<axisCount; i++) {
-            if(i>0 && !canStart.getAsBoolean()) {
+        for (int i=firstAxis; i<endAxis; i++) {
+            if(i>firstAxis && !canStart.getAsBoolean()) {
                 startIssue="Move cancelled before tilt Start";
                 break;
             }
             long sentAt=now();
             trace.event("start_requested","axis",i+1,"pressToStartMs",sentAt-press);
             try {
-                long receivedAt=startAxis(i+1,null);
+                int axis=i+1;
+                String axisName=axis==1?"pan":"tilt";
+                long receivedAt=startAxis(axis,packet==null?null:sent->trace.event("ltg2_axis_start_sent",
+                    "motor",axisName,"packet",packet,"sentMs",sent));
+                if(packet!=null) trace.event("ltg2_axis_start_ack","motor",axisName,"packet",packet,"replyMs",receivedAt);
                 if(firstStartAcknowledgedAtMs==null) firstStartAcknowledgedAtMs=receivedAt;
                 startReplies++;
                 if(startReplies==axisCount) requiredStartsAcknowledgedAtMs=receivedAt;
@@ -121,19 +138,21 @@ final class GoTo {
             }
         }
         long done=now();
-        String success=tiltDisabled?"GoTo sent · pan Start acknowledged · tilt disabled":"GoTo sent · pan and tilt Start acknowledged";
+        String success=!tiltEnabled?"GoTo sent · pan Start acknowledged · tilt disabled":
+            panEnabled?"GoTo sent · pan and tilt Start acknowledged":"GoTo sent · tilt Start acknowledged";
         String outcome=startIssue.isEmpty() ? success :
             "GoTo Start issue: "+startIssue+"\nStart acknowledgments: "+startReplies+" of "+axisCount;
-        String tiltCounts=tiltDisabled?"disabled":baseline[1]+" → "+goal[1]+" counts";
+        String panCounts=panEnabled?baseline[0]+" → "+goal[0]+" counts":"held";
+        String tiltCounts=!tiltEnabled?"disabled":baseline[1]+" → "+goal[1]+" counts";
         String report=String.format(Locale.US,
             "%s\nTarget %.7f, %.7f · %.2f m elevation\nBearing %.2f° true · Elevation angle %+.2f° · Range %.1f m"+
-            "\nGTi pan %d → %d counts · Tilt %s"+
+            "\nGTi pan %s · Tilt %s"+
             "\nRequest to first Start reply %s · Press to Start %d ms · Pan Start reply %s · Tilt Start reply %s"+
             "\nPress to result %d ms · Arrival unverified",
             outcome,target.lat,target.lon,target.elevation,bearing,elevation,range,
-            baseline[0],goal[0],tiltCounts,
+            panCounts,tiltCounts,
             duration(firstStartAcknowledgedAtMs==null?-1:firstStartAcknowledgedAtMs-press),
-            firstStart-press,duration(replyMs[0]),tiltDisabled?"disabled":duration(replyMs[1]),done-press);
+            firstStart-press,panEnabled?duration(replyMs[0]):"held",!tiltEnabled?"disabled":duration(replyMs[1]),done-press);
         return new PositionResult(report,requiredStartsAcknowledgedAtMs);
     }
 

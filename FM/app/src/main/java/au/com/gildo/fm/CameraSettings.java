@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 final class CameraSettings {
-    static final int FIRST=29, BANDS=FIRST+4, MAPPING=FIRST+5, SCALES=FIRST+6, LAST=FIRST+7;
+    static final int FIRST=28, BANDS=FIRST+4, MAPPING=FIRST+5, SCALES=FIRST+6, LAST=FIRST+7;
     static final String DEFAULT_BANDS="{\"bufferMetres\":1,\"bands\":[{\"maxDistanceMetres\":60,\"zoomX\":1},{\"maxDistanceMetres\":70,\"zoomX\":1.5},{\"maxDistanceMetres\":80,\"zoomX\":2},{\"maxDistanceMetres\":90,\"zoomX\":2.5},{\"maxDistanceMetres\":100,\"zoomX\":3},{\"maxDistanceMetres\":110,\"zoomX\":3.5},{\"maxDistanceMetres\":120,\"zoomX\":4},{\"maxDistanceMetres\":130,\"zoomX\":4.5},{\"maxDistanceMetres\":140,\"zoomX\":5},{\"maxDistanceMetres\":150,\"zoomX\":5.5},{\"maxDistanceMetres\":160,\"zoomX\":6},{\"maxDistanceMetres\":170,\"zoomX\":6.5},{\"maxDistanceMetres\":180,\"zoomX\":7},{\"maxDistanceMetres\":190,\"zoomX\":7.5},{\"maxDistanceMetres\":200,\"zoomX\":8},{\"maxDistanceMetres\":210,\"zoomX\":8.5},{\"maxDistanceMetres\":220,\"zoomX\":9},{\"maxDistanceMetres\":230,\"zoomX\":9.5},{\"maxDistanceMetres\":240,\"zoomX\":10},{\"maxDistanceMetres\":250,\"zoomX\":10.5},{\"maxDistanceMetres\":260,\"zoomX\":11},{\"maxDistanceMetres\":270,\"zoomX\":11.5},{\"maxDistanceMetres\":null,\"zoomX\":12}]}";
 
     final String cameraHost, zoomMode;

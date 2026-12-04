@@ -19,32 +19,37 @@ import java.util.function.Consumer;
 
 public final class FmService extends Service {
     static final int HS_GAP_WARNING=22, TILT_DISABLE=23, LIVE_TILT_SPEED=24, LIVE_GPS_HOLD=25,
-        LIVE_GPS_STATIONARY_MS=26, LIVE_PAN_LEAD=27, SIMULATOR_SHOT_WIDTH=28, LIVE_MIN_RANGE=37, MANUAL_CAMERA=38,
-        LIVE_PAN_SPEED_MULTIPLIER=39, CANON_POLL_SECONDS=40, VIDEO_INPUT=41, LIVE_GPS_JUMP_KMH=42,
-        WAVE_RIDE_THRESHOLD_KMH=43, CANON_RIDE_OFF_MIN=44, CANON_FHD_MIN=45, CANON_HEAT_MIN=46, MANUAL_RECORDING_RESOLUTION=47, PR_DISTANCE=48, PR_DELAY=49,
-        LIVE_GPS_DEPARTURE_RADIUS=50, PR_WAVE_WINDOW=51, LIVE_GPS_REVERSAL_TOLERANCE=52;
+        LIVE_PAN_LEAD=26, SIMULATOR_SHOT_WIDTH=27, LIVE_MIN_RANGE=36, MANUAL_CAMERA=37,
+        LIVE_PAN_SPEED_MULTIPLIER=38, CANON_POLL_SECONDS=39, VIDEO_INPUT=40, LIVE_GPS_JUMP_KMH=41,
+        WAVE_RIDE_THRESHOLD_KMH=42, CANON_RIDE_OFF_MIN=43, CANON_FHD_MIN=44, CANON_HEAT_MIN=45, MANUAL_RECORDING_RESOLUTION=46, PR_DISTANCE=47, PR_DELAY=48,
+        PR_WAVE_WINDOW=49, LIVE_GPS_REVERSAL_TOLERANCE=50, GPG2_FIRST=51, GPG2_LAST=56;
+    static final int LTF_LEAD=57, LTF_TOLERANCE=58, LTF_WINDOW=59, LTF_OPPOSITE_ZOOM=60, LTF_AWAY_TOLERANCE=61,
+        LTF_WAVE_KMH=62, LTF_GPS_AGE=63, LTF_FIRST_HS=64, LTF_RESTART_KMH=65, LTF_RESTART_MULT=66;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
         "Reference pan count","Reference tilt count","Pan sign","Tilt sign",
         "Landmark latitude","Landmark longitude","Landmark elevation (m)","Calibration basis","HS gap warning (m)",
         "tilt-disable","Live slow tilt speed (× sidereal)","Live GPS small-step hold (fixes)",
-        "Live GPS stationary confirmation (ms)","Live pan lead (m)","Simulator horizontal shot width (m)",
+        "Live pan lead (m)","Simulator horizontal shot width (m)",
         "Canon clip limit (minutes)","Canon zoom mode","Canon frame width (m)","Canon wide frame factor",
         "Canon zoom bands (JSON)","Canon zoom mapping (JSON)","Canon zoom scales","Canon zoom scale interval (s)","Minimum surfer-to-mount distance (m)","Manual camera",
         "Live pan speed multiplier","Canon SX polling interval (s)","Video input","Live GPS jump cutoff (km/h)",
         "Wave ride speed threshold (km/h)","Canon ride OFF delay (minutes)","Canon Full HD interval (minutes)",
         "Canon heat cooldown (minutes)","Manual recording resolution","PR distance (m)","PR delay (s)",
-        "Live GPS Rule 3 departure radius (m)","PR wave ride window (s)","Live GPS Rule 1 reversal tolerance (m)"};
+        "PR wave ride window (s)","Live GPS Rule 1 reversal tolerance (m)",
+        "GPG2 pan radius (m)","GPG2 tilt tolerance (deg)","GPG2 wave lead (m)",
+        "GPG2 wave ride speed threshold (km/h)","GPG2 reversal cooldown (s)","GPG2 GPS jump cutoff (km/h)",
+        "LTF lead distance (m)","LTF pan aim tolerance (m)","LTF wave window duration (s)","LTF opposite-ride zoom factor","LTF away-side tolerance factor",
+        "LTF wave ride speed threshold (km/h)","LTF GPS max age (ms)","LTF first HS pan speed (× sidereal)","LTF HS restart speed (km/h at the surfer)","LTF HS restart speed multiplier"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
         Integer.toString(LiveGpsFilter.DEFAULT_HOLD_FIXES),
-        Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_CONFIRMATION_MS),
         Integer.toString(LiveGpsFilter.DEFAULT_PAN_LEAD_M),Integer.toString(LiveFraming.DEFAULT_SHOT_WIDTH_M),
         "20","bands","40","1.648",CameraSettings.DEFAULT_BANDS,ZoomMapping.DEFAULT,"[1.0]","10","5","false","1.1","2",VideoInput.CANON.label,
         Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","6","30",
-        Integer.toString(LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M),"60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M)};
+        "60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M),"7","0.5","5","12","3","30","15","1.5","60","0.7","1.5","12","2000","800","9","1.1"};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -226,7 +231,12 @@ public final class FmService extends Service {
     private volatile CanonRideFeed cameraRide;
     private volatile CameraPosition cameraPosition;
 
-    private record CameraPosition(GoTo.Point mount,GoTo.Point surfer,long freshAt,double maxAgeMs) {}
+    private record CameraPosition(GoTo.Point mount,GoTo.Point surfer,long freshAt,double maxAgeMs,
+                                  long wideUntil,double wideFactor) {
+        CameraPosition(GoTo.Point mount,GoTo.Point surfer,long freshAt,double maxAgeMs) {
+            this(mount,surfer,freshAt,maxAgeMs,-1,1);
+        }
+    }
     private PowerManager.WakeLock wake;
     private Listener listener;
     private boolean foreground,busy,linkingSettings;
@@ -474,6 +484,7 @@ public final class FmService extends Service {
         stopWhenIdle=true;
         boolean tracking=liveGps!=null;
         if(tracking) stopLiveTracking();
+        else if(ltg2Running) endCameraSession();
         else if(replayingSession) stopSessionReplay();
         hsCancelled=true;
         cancelGpsCapture();
@@ -858,7 +869,7 @@ public final class FmService extends Service {
     boolean settingsLoaded() { return settingsLoaded; }
     boolean linkingSettingsFolder() { return linkingSettings; }
     boolean settingsEditable() {
-        return foreground && motionAllowed() && !replayingSession && SettingsAutosave.editable(settingsLoaded(),liveGps!=null,liveStopConfirmed);
+        return foreground && motionAllowed() && !calibrating && !replayingSession && !ltg2Running && !ltfRunning && SettingsAutosave.editable(settingsLoaded(),liveGps!=null,liveStopConfirmed);
     }
     private void begin(String message) { busy=true; resultText=message; publish(); refreshNotification(); }
     private void finish(String message) { finish(message,null); }
@@ -1435,7 +1446,7 @@ public final class FmService extends Service {
             mapPan=new MapPan(null,"Awaiting encoder");
         if(settings!=null) {
             for(int key:new int[]{MountCoordinates.LATITUDE,MountCoordinates.LONGITUDE,3,
-                LIVE_GPS_HOLD,LIVE_GPS_STATIONARY_MS,LIVE_PAN_LEAD,LIVE_GPS_JUMP_KMH,LIVE_GPS_DEPARTURE_RADIUS,LIVE_GPS_REVERSAL_TOLERANCE}) {
+                LIVE_GPS_HOLD,LIVE_PAN_LEAD,LIVE_GPS_JUMP_KMH,LIVE_GPS_REVERSAL_TOLERANCE}) {
                 if(!settings[key].equals(values[key])) { idleSimulatorFilter=null; break; }
             }
         }
@@ -1514,10 +1525,12 @@ public final class FmService extends Service {
         long session=cameraSession;
         CameraPosition position=cameraPosition;
         if(position==null) return new ZoomPlan.Input(Double.NaN,0,false,session);
-        long age=Math.max(0,GoTo.now()-position.freshAt());
+        long now=GoTo.now();
+        long age=Math.max(0,now-position.freshAt());
         GoTo.Point mount=position.mount(), surfer=position.surfer();
         double distance=Geo.distance(mount.lat(),mount.lon(),surfer.lat(),surfer.lon());
-        return new ZoomPlan.Input(distance,age,age<=position.maxAgeMs(),session);
+        return new ZoomPlan.Input(distance,age,age<=position.maxAgeMs(),session,
+            now<position.wideUntil()?position.wideFactor():1);
     }
 
     private synchronized void endCameraSession() {
@@ -1602,7 +1615,7 @@ public final class FmService extends Service {
                 if(!replayActive()) return null;
                 session=press;
                 log.event("replay_camera_session","trackingPressMs",press,"videoInput",values[VIDEO_INPUT],
-                    "manualCamera",values[MANUAL_CAMERA],"zoomMode",values[30]);
+                    "manualCamera",values[MANUAL_CAMERA],"zoomMode",values[CameraSettings.FIRST+1]);
                 return beginCameraSession(values,press,rotation,false,released::countDown);
             }
         }
@@ -1795,8 +1808,8 @@ public final class FmService extends Service {
             if(!Geo.valid(mount.lat(),mount.lon())) return;
             if(idleSimulatorFilter==null)
                 idleSimulatorFilter=new LiveGpsFilter(mount,liveGpsHold(settings),number(3),
-                    stationaryConfirmationMs(settings),livePanLead(settings),liveJumpCutoff(settings),
-                    stationaryDepartureRadius(settings),reversalTolerance(settings),(event,fields)->{});
+                    livePanLead(settings),liveJumpCutoff(settings),
+                    reversalTolerance(settings),(event,fields)->{});
         } catch(IllegalArgumentException unavailable) {
             return;
         }
@@ -1934,7 +1947,48 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("tilt-disable must be true or false");
     }
 
+    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_RESTART_MULT; }
+
+    static String ltfSettingsBlock(String[] values) {
+        try {
+            for(int i=LTF_LEAD;i<=LTF_RESTART_MULT;i++) validateLtfField(values,i);
+            if(number(values,LTF_TOLERANCE)>=number(values,LTF_LEAD))
+                return "LTF aim tolerance must be smaller than LTF lead.";
+            if(!Double.isFinite(number(values,LTF_AWAY_TOLERANCE)*number(values,LTF_TOLERANCE)))
+                return KEYS[LTF_AWAY_TOLERANCE]+" must yield a finite tolerance";
+            return "";
+        } catch(IllegalArgumentException invalid) { return invalid.getMessage(); }
+    }
+
+    private static void validateLtfField(String[] values,int index) {
+        double n=number(values,index);
+        switch(index) {
+            case LTF_LEAD,LTF_TOLERANCE,LTF_WINDOW -> recoverySetting(values,index);
+            case LTF_WAVE_KMH -> {
+                if(n<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative");
+            }
+            case LTF_FIRST_HS -> {
+                if(n<GoTo.MIN_HS_SIDEREAL || n>GoTo.MAX_HS_SIDEREAL)
+                    throw new IllegalArgumentException(KEYS[index]+" must be between 128 and 800");
+            }
+            case LTF_GPS_AGE -> {
+                if(n<1 || n>Integer.MAX_VALUE || n!=Math.rint(n))
+                    throw new IllegalArgumentException(KEYS[index]+" must be a positive whole number of milliseconds in range");
+            }
+            case LTF_RESTART_KMH,LTF_RESTART_MULT -> {
+                if(n<=0) throw new IllegalArgumentException(KEYS[index]+" must be positive");
+            }
+            case LTF_OPPOSITE_ZOOM -> {
+                if(n<=0 || n>1) throw new IllegalArgumentException(KEYS[index]+" must be above 0 and at most 1");
+            }
+            case LTF_AWAY_TOLERANCE -> {
+                if(n<1) throw new IllegalArgumentException(KEYS[index]+" must be at least 1");
+            }
+        }
+    }
+
     static void validateLiveSettings(String[] values) {
+        gpg2Config(values);
         tiltDisabled(values);
         LiveTracking.tiltSpeed(number(values,LIVE_TILT_SPEED));
         livePanSpeedMultiplier(values);
@@ -1944,8 +1998,6 @@ public final class FmService extends Service {
         liveGpsHold(values);
         liveJumpCutoff(values);
         waveRideThreshold(values);
-        stationaryConfirmationMs(values);
-        stationaryDepartureRadius(values);
         reversalTolerance(values);
         livePanLead(values);
         simulatorShotWidth(values);
@@ -2002,19 +2054,6 @@ public final class FmService extends Service {
         return metres;
     }
 
-    static double stationaryDepartureRadius(String[] values) {
-        double radius=number(values,LIVE_GPS_DEPARTURE_RADIUS);
-        if(radius<0) throw new IllegalArgumentException(KEYS[LIVE_GPS_DEPARTURE_RADIUS]+" must be non-negative");
-        return radius;
-    }
-
-    private static int stationaryConfirmationMs(String[] values) {
-        double time=number(values,LIVE_GPS_STATIONARY_MS);
-        if(time<1||time>Integer.MAX_VALUE||time!=Math.rint(time))
-            throw new IllegalArgumentException(KEYS[LIVE_GPS_STATIONARY_MS]+" must be a positive whole number");
-        return (int)time;
-    }
-
     synchronized void launchLiveTracking(String[] values,long press,Instant pressedAt,int rotation,boolean requestingPermission) {
         if(!ready()) return;
         String block=MountCoordinates.liveStartBlock(values);
@@ -2064,6 +2103,380 @@ public final class FmService extends Service {
             catch(RuntimeException failure) { blocked="Camera service unavailable · "+failure.getMessage(); }
         }
         localVideo.start(press,videoInput(),videoRotation,audio,videoClipMinutes,blocked);
+    }
+
+    private volatile boolean ltfRunning, ltfStop, ltfReplayRunning;
+
+    private volatile Gpf.AimOptions ltfOptions = new Gpf.AimOptions(1,true);
+
+    private volatile Ltf ltfController;
+    Gpf.AimOptions ltfActiveOptions() {
+        Ltf controller=ltfController;
+        return controller==null?null:controller.activeOptions();
+    }
+    boolean ltfRunning() { return ltfRunning; }
+    boolean ltfReplayRunning() { return ltfReplayRunning; }
+    Gpf.AimOptions ltfOptions() { return ltfOptions; }
+
+    void setLtfOptions(int side, boolean useLead) {
+        if(ltfRunning && Math.abs(side)==1) ltfOptions=new Gpf.AimOptions(side,useLead);
+    }
+
+    synchronized void toggleLtf(String[] values,int side,int rotation) {
+        if(ltfRunning) {
+            ltfStop=true;
+            endCameraSession();
+            updateResult("LTF · Waiting for full stop");
+            return;
+        }
+        if(!ready() || Math.abs(side)!=1) return;
+        String block=MountCoordinates.liveStartBlock(values);
+        if(block.isEmpty()) block=targetSetupBlock(values);
+        if(block.isEmpty()) block=ltfSettingsBlock(values);
+        if(!block.isEmpty()) { updateResult(block); return; }
+        ltfStop=false;
+        ltfOptions=new Gpf.AimOptions(side,true);
+        ltfRunning=true;
+        begin("LTF · Preparing");
+        worker.execute(()->runLtf(values,side,rotation,null));
+    }
+
+    synchronized void replayLtf(Uri folder,int rotation) {
+        if(!canReplaySession()) return;
+        String block=replaySetupBlock();
+        if(block.isEmpty()) block=ltfSettingsBlock(settings);
+        if(!block.isEmpty()) { updateResult(block); return; }
+        String[] values=settings.clone();
+        ltfStop=false;
+        ltfOptions=new Gpf.AimOptions(1,true);
+        ltfRunning=ltfReplayRunning=true;
+        begin("Replay session LTF · Reading folder");
+        worker.execute(()->runLtf(values,1,rotation,folder));
+    }
+
+    private boolean ltfActive() {
+        return !ltfStop && motionAllowed() && !Thread.currentThread().isInterrupted();
+    }
+
+    private void runLtf(String[] values,int side,int rotation,Uri folder) {
+        String id=UUID.randomUUID().toString().substring(0,12);
+        String name=(folder==null?"LTF-":"Replay-LTF-")+id+".jsonl";
+        String outcome="Stopped", kmlStatus="";
+        try(Trace log=new Trace(this,name,id,AttemptDownload.DIRECTORY+"/LTF")) {
+            try {
+                prefs.edit().putString("lastLog",name).apply();
+                if(!ltfActive()) return;
+                apply(values);
+                var connection=connectedMount();
+                var setup=connection.setup();
+                var ref=reference();
+                // Resolve the current Wi-Fi route to this calibrated GTi for every exchange, including Stop and status.
+                var endpoint=connection.endpoint();
+                var mount=Ltf.connection(()->deviceLink(endpoint.getHostString()).udp(),endpoint,log);
+                GoTo.PanTiming timing=null;
+                try {
+                    timing=connection.requireHsTiming();
+                } catch(IOException | IllegalArgumentException failure) {
+                    log.event("ltf_hs_timing_failed","reason",failure.toString());
+                }
+                Integer tiltPeriod=null;
+                if(!tiltDisabled(values)) try {
+                    var tiltTiming=connection.tilt().require("tilt");
+                    tiltPeriod=new GoTo.PanTiming(tiltTiming.frequency(),1).period(
+                        LiveTracking.tiltSpeed(number(values,LIVE_TILT_SPEED))*setup.tiltCpr()/GoTo.SIDEREAL_DAY_SECONDS);
+                } catch(IOException | IllegalArgumentException failure) {
+                    log.event("ltf_tilt_setup_failed","reason",failure.toString());
+                }
+                if(folder==null) {
+                    runLtfSource(values,rotation,log,setup,ref,mount,timing,tiltPeriod,null);
+                } else {
+                    var files=ReplayFolder.files(getContentResolver(),folder,this::ltfActive,log);
+                    var runs=LtfReplay.load(files,this::ltfActive,log);
+                    int completed=0;
+                    for(var run:runs) {
+                        if(!ltfActive()) break;
+                        if(run.side()!=null) ltfOptions=new Gpf.AimOptions(run.side(),true);
+                        var pointing=run.geometry()==null?ref:run.geometry().pointing(ref);
+                        log.event("ltf_replay_source","sourceRun",run.id(),"file",run.path(),"inputs",run.count(),
+                            "geometry",run.geometry()==null?"current calibration":"recorded geometry");
+                        updateResult("Replay session LTF · "+run.path());
+                        runLtfSource(values,rotation,log,setup,pointing,mount,timing,tiltPeriod,run);
+                        if(ltfActive()) completed++;
+                    }
+                    outcome=runs.isEmpty()?"No usable LTF logs. Choose the LTF log folder.":
+                        (ltfActive()?"Replay complete":"Replay stopped")+" · "+completed+" of "+runs.size()+" runs";
+                }
+                outcome+="\n"+log.location()+log.downloadWarning();
+            } finally {
+                String kmlName=name.substring(0,name.length()-6)+".kml";
+                String dir=AttemptDownload.DIRECTORY+"/LTF/kml";
+                try {
+                    log.out.flush();
+                    saveKml(kmlName,dir,out->LtfKml.write(log.local,out,kmlName));
+                    log.event("ltf_kml_saved","path",dir+"/"+kmlName);
+                    kmlStatus="\n"+dir+"/"+kmlName;
+                } catch(IOException | RuntimeException exportFailure) {
+                    log.event("ltf_kml_failed","reason",exportFailure.toString());
+                    kmlStatus="\nKML export failed: "+exportFailure.getMessage();
+                }
+            }
+        } catch(InterruptedIOException failure) {
+            outcome=ltfActive()?failure.getMessage():"Replay stopped";
+        } catch(IOException | RuntimeException failure) {
+            outcome=Objects.toString(failure.getMessage(),failure.getClass().getSimpleName());
+        } catch(InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            outcome="Tracking interrupted";
+        } finally {
+            ltfReplayRunning=false;
+            ltfRunning=false;
+            finish("LTF · "+outcome+kmlStatus);
+        }
+    }
+
+    private void runLtfSource(String[] values,int rotation,Trace log,GoTo.MountSetup setup,GoTo.Reference ref,
+                              GoTo mount,GoTo.PanTiming timing,Integer tiltPeriod,LtfReplay.Run run)
+            throws InterruptedException {
+        double lead=number(values,LTF_LEAD), tolerance=number(values,LTF_TOLERANCE), age=number(values,LTF_GPS_AGE);
+        var speeds=new Ltf.Speeds(number(values,LTF_FIRST_HS),number(values,LTF_RESTART_KMH),number(values,LTF_RESTART_MULT));
+        double awayFactor=number(values,LTF_AWAY_TOLERANCE);
+        long window=Math.max(1,Math.round(number(values,LTF_WINDOW)*1000));
+        var gps=new Gpf(ref.pivot(),tiltDisabled(values)?ref.pivot().elevation():number(values,11),
+            age,number(values,LIVE_MIN_RANGE),liveJumpCutoff(values),number(values,LTF_WAVE_KMH),lead,
+            ()->ltfOptions.side(),log);
+        double wideFactor=number(values,LTF_OPPOSITE_ZOOM);
+        long session=GoTo.now();
+        var feed=run==null?null:new LtfReplay(run,session);
+        var released=new CountDownLatch(1);
+        GoTo.Point landmark=run!=null && run.geometry()!=null?run.geometry().landmark():reportPosition(values,18,19,20);
+        log.event(run==null?"ltf_start":"ltf_replay_start","build",BuildConfig.VERSION_NAME,
+            "wallTimeMs",System.currentTimeMillis(),"settings",new JSONArray(Arrays.asList(values)),
+            "leadDistanceM",lead,"initialSide",ltfOptions.side(),"toleranceM",tolerance,"awayToleranceFactor",awayFactor,"windowMs",window,
+            "waveThresholdKmh",number(values,LTF_WAVE_KMH),"oppositeZoomFactor",wideFactor,"gpsMaxAgeMs",age,
+            "firstHsSidereal",speeds.first(),"restartGroundKmh",speeds.baseline(),"restartMultiplier",speeds.multiplier(),
+            "mountLatitude",ref.pivot().lat(),"mountLongitude",ref.pivot().lon(),
+            "landmarkLatitude",landmark==null?null:landmark.lat(),"landmarkLongitude",landmark==null?null:landmark.lon(),
+            "panCpr",setup.panCpr(),"referenceBearingDeg",ref.bearing());
+        try {
+            try {
+                synchronized(this) {
+                    if(ltfActive()) beginCameraSession(values,session,rotation,false,released::countDown);
+                    else released.countDown();
+                }
+            } catch(RuntimeException failure) {
+                log.event("ltf_camera_start_failed","reason",failure.toString());
+                released.countDown();
+            }
+            Ltf controller=new Ltf(mount,setup,ref,gps,()->ltfActive() && (feed==null || !feed.finished(GoTo.now())),
+                this::ltfOptions,timing,speeds,window,tolerance,awayFactor,tiltPeriod);
+            ltfController=controller;
+            controller.run(()->!destroyed,()->{
+                    if(feed==null) {
+                        GpsPadSimulator selected=gpsPad;
+                        if(selectGpsSource(selected)) {
+                            log.event("gpf_reset");
+                            gps.reset();
+                        }
+                        readGps(selected,raw->{
+                            if(raw.firstPlaybackFix()) {
+                                log.event("gpf_reset");
+                                gps.reset();
+                            }
+                            gps.observe(raw.fix(),raw.receivedAt(),raw.rejection());
+                        },log);
+                    } else feed.read(GoTo.now(),gps);
+                    long now=GoTo.now();
+                    var fix=gps.fresh(now);
+                    synchronized(this) {
+                        if(cameraSession!=session) return;
+                        long wideUntil=gps.oppositeZoomUntil(window);
+                        boolean wide=now<wideUntil;
+                        cameraPosition=fix==null?null:new CameraPosition(ref.pivot(),fix.raw(),fix.received(),age,wideUntil,wideFactor);
+                        if(cameraRide!=null) {
+                            Boolean riding=wide?Boolean.TRUE:(fix==null?null:fix.riding());
+                            long validUntil=fix==null?now:fix.received()+(long)age;
+                            cameraRide.publish(riding,now,wide?Math.max(wideUntil,validUntil):validUntil,
+                                fix==null?null:fix.packet());
+                        }
+                    }
+                },this::updateResult);
+            if(!destroyed) lastMovingMount=null;
+        } finally {
+            ltfController=null;
+            try {
+                synchronized(this) {
+                    if(cameraSession==session) endCameraSession();
+                    else released.countDown();
+                }
+            } catch(RuntimeException failure) {
+                log.event("ltf_camera_stop_failed","reason",failure.toString());
+                released.countDown();
+            }
+            SessionPlayer.finishLocalClip(VideoInput.parse(values[VIDEO_INPUT]),released,this::motionAllowed,
+                ()->updateResult("LTF · Finishing local video"));
+        }
+    }
+
+    private volatile boolean ltg2Running, ltg2Stop, ltg2ReplayRunning;
+
+    boolean ltg2Running() { return ltg2Running; }
+    boolean ltg2ReplayRunning() { return ltg2ReplayRunning; }
+
+    synchronized void toggleLtg2(String[] values,int rotation) {
+        if(ltg2Running) {
+            ltg2Stop=true;
+            endCameraSession();
+            updateResult("LTG2 · Waiting for full stop");
+            return;
+        }
+        if(!ready()) return;
+        String block=MountCoordinates.liveStartBlock(values);
+        if(block.isEmpty()) block=targetSetupBlock(values);
+        if(!block.isEmpty()) { updateResult(block); return; }
+        ltg2Stop=false;
+        ltg2Running=true;
+        begin("LTG2 · Preparing");
+        worker.execute(()->runLtg2(values,null,rotation));
+    }
+
+    synchronized void replayLtg2(Uri folder,int rotation) {
+        if(!canReplaySession()) return;
+        String block=replaySetupBlock();
+        if(!block.isEmpty()) { updateResult(block); return; }
+        String[] values=settings.clone();
+        ltg2Stop=false;
+        ltg2Running=true;
+        ltg2ReplayRunning=true;
+        begin("Replay session LTG2 · Reading folder");
+        worker.execute(()->runLtg2(values,folder,rotation));
+    }
+
+    private boolean ltg2Active() {
+        return !ltg2Stop && motionAllowed() && !Thread.currentThread().isInterrupted();
+    }
+
+    private void runLtg2(String[] values,Uri folder,int rotation) {
+        String id=UUID.randomUUID().toString().substring(0,12);
+        String directory=AttemptDownload.DIRECTORY+"/LTG2";
+        String name="LTG2-"+id+".jsonl";
+        String outcome="Stopped";
+        try(Trace gpsLog=new Trace(this,"GPG2-"+id+".jsonl",id,directory);
+            Trace motionLog=new Trace(this,name,id,directory)) {
+            prefs.edit().putString("lastLog",name).apply();
+            if(!ltg2Active()) return;
+            apply(values);
+            Gpg2.Config config=gpg2Config(values);
+            GoTo.Reference pointing=reference();
+            MountConnection connected=connectedMount();
+            GoTo mount=connected.client(motionLog);
+            GoTo stopper=shutdownClient(connected,motionLog);
+            boolean tiltEnabled=!tiltDisabled(values);
+            gpsLog.event("gpg2_settings","panRadiusM",config.radius(),"tiltToleranceDeg",config.tiltTolerance(),
+                "leadM",config.lead(),"waveThresholdKmh",config.waveThreshold(),
+                "cooldownMs",config.cooldownMs(),"jumpCutoffKmh",config.jumpCutoff());
+            motionLog.event("ltg2_start","build",BuildConfig.VERSION_NAME,"wallTimeMs",System.currentTimeMillis(),
+                "tiltEnabled",tiltEnabled,"mountLat",pointing.pivot().lat(),"mountLon",pointing.pivot().lon());
+            if(folder==null) {
+                Gpg2 gps=new Gpg2(config,pointing.pivot(),number(11),number(3),number(LIVE_MIN_RANGE),gpsLog);
+                runLtg2Source(mount,stopper,connected.setup(),pointing,gps,tiltEnabled,this::ltg2Active,()->{
+                    GpsPadSimulator selected=gpsPad;
+                    if(selectGpsSource(selected)) gps.reset();
+                    readGps(selected,raw->{
+                        if(raw.firstPlaybackFix()) gps.reset();
+                        gps.observe(raw.fix(),raw.receivedAt(),raw.rejection());
+                    },null);
+                },motionLog,values,rotation);
+            } else {
+                var files=ReplayFolder.files(getContentResolver(),folder,this::ltg2Active,gpsLog);
+                var runs=SessionArchive.load(files,this::ltg2Active,gpsLog);
+                int completed=0;
+                for(var run:runs) {
+                    if(!ltg2Active()) break;
+                    run.geometry.validateRange();
+                    var ref=run.geometry.pointing(pointing);
+                    var gps=new Gpg2(config,ref.pivot(),number(11),number(3),number(LIVE_MIN_RANGE),gpsLog);
+                    long start=GoTo.now();
+                    var feed=new Ltg2ReplayFeed(run,start,gps,gpsLog);
+                    motionLog.event("ltg2_replay_start","sourceRun",run.id,"file",run.path,"rawFixes",run.raw.size(),
+                        "durationMs",run.duration(),"mountLat",ref.pivot().lat(),"mountLon",ref.pivot().lon(),
+                        "referenceBearingDeg",ref.bearing(),"referenceElevationDeg",ref.elevation());
+                    updateResult("Replay session LTG2 · "+run.path);
+                    runLtg2Source(mount,stopper,connected.setup(),ref,gps,tiltEnabled,
+                        ()->ltg2Active() && !feed.finished(GoTo.now()),()->feed.read(GoTo.now()),motionLog,values,rotation);
+                    if(ltg2Active()) {
+                        completed++;
+                        motionLog.event("ltg2_replay_end","sourceRun",run.id,"delivered",feed.delivered());
+                    }
+                }
+                outcome=runs.isEmpty()?"No normal LT logs with raw GPS fixes and mount/landmark geometry. Choose the folder containing the original FM JSONL logs.":
+                    (ltg2Active()?"Replay complete":"Replay stopped")+" · "+completed+" of "+runs.size()+" runs";
+            }
+            outcome+="\n"+motionLog.location()+motionLog.downloadWarning()+gpsLog.downloadWarning();
+        } catch(IOException|RuntimeException failure) {
+            outcome=failure.getMessage();
+        } catch(InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            outcome="Tracking interrupted";
+        } finally {
+            ltg2ReplayRunning=false;
+            ltg2Running=false;
+            finish("LTG2 · "+outcome);
+        }
+    }
+
+    private void runLtg2Source(GoTo mount,GoTo stopper,GoTo.MountSetup setup,GoTo.Reference ref,Gpg2 gps,
+                               boolean tiltEnabled,java.util.function.BooleanSupplier active,Runnable readGps,
+                               Trace motionLog,String[] values,int rotation) throws InterruptedException {
+        long session=GoTo.now();
+        var released=new java.util.concurrent.CountDownLatch(1);
+        double maxAge=number(values,3);
+        try {
+            synchronized(this) {
+                if(active.getAsBoolean()) {
+                    try {
+                        beginCameraSession(values,session,rotation,false,released::countDown);
+                    } catch(RuntimeException failure) {
+                        motionLog.event("ltg2_camera_start_failed","reason",failure.toString());
+                        released.countDown();
+                    }
+                } else released.countDown();
+            }
+            Ltg2.run(mount,stopper,setup,ref,gps,tiltEnabled,active,()->!destroyed,()->{
+                readGps.run();
+                long now=GoTo.now();
+                var fix=gps.cameraFix(now);
+                synchronized(this) {
+                    if(cameraSession!=session) return;
+                    cameraPosition=fix==null?null:new CameraPosition(ref.pivot(),fix.point(),fix.received(),maxAge);
+                    CanonRideFeed ride=cameraRide;
+                    if(ride!=null) ride.publish(fix==null?null:fix.riding(),now,
+                        fix==null?now:fix.received()+(long)maxAge,fix==null?null:fix.packet());
+                }
+            },this::updateResult,motionLog);
+        } finally {
+            synchronized(this) {
+                if(cameraSession==session) try {
+                    endCameraSession();
+                } catch(RuntimeException failure) {
+                    motionLog.event("ltg2_camera_stop_failed","reason",failure.toString());
+                    released.countDown();
+                }
+            }
+            if(!destroyed) lastMovingMount=null;
+            SessionPlayer.finishLocalClip(VideoInput.parse(values[VIDEO_INPUT]),released,this::motionAllowed,
+                ()->updateResult("LTG2 · Finishing local video"));
+        }
+    }
+
+    private static Gpg2.Config gpg2Config(String[] values) {
+        double[] fields=new double[GPG2_LAST-GPG2_FIRST+1];
+        for(int index=GPG2_FIRST;index<=GPG2_LAST;index++) {
+            fields[index-GPG2_FIRST]=number(values,index);
+            if(fields[index-GPG2_FIRST]<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative");
+        }
+        if(fields[4]*1000>=Long.MAX_VALUE || fields[5]<=0)
+            throw new IllegalArgumentException("Invalid GPG2 cooldown or GPS jump cutoff");
+        return new Gpg2.Config(fields[0],fields[1],fields[2],fields[3],Math.round(fields[4]*1000),fields[5]);
     }
 
     private boolean liveActive() { return liveStopRequested<0&&!destroyed&&!Thread.currentThread().isInterrupted(); }
@@ -2207,8 +2620,7 @@ public final class FmService extends Service {
             }
             int holdCount=liveGpsHold(values);
             double cutoff=liveJumpCutoff(values);
-            int confirmationMs=stationaryConfirmationMs(values);
-            double departureRadius=stationaryDepartureRadius(values), reversalTolerance=reversalTolerance(values);
+            double reversalTolerance=reversalTolerance(values);
             double minimumRange=number(values,LIVE_MIN_RANGE);
             double panSpeedMultiplier=livePanSpeedMultiplier(values);
             double lead=livePanLead(values), shotWidth=simulatorShotWidth(values);
@@ -2217,12 +2629,12 @@ public final class FmService extends Service {
             log.event("live_tracking_ready","initialPanSpeed",GoTo.MAX_HS_SIDEREAL,"restartSpeedSource","surfer-to-mount distance",
                 "panSpeedMultiplier",panSpeedMultiplier,"tiltDisabled",disableTilt,"tiltSpeed",tiltSpeed,
                 "tiltPeriod",tiltPeriod,"maxGpsAgeMs",maximumGpsAge,"gpsSmallStepHold",holdCount,
-                "gpsStationaryConfirmationMs",confirmationMs,"stationaryDepartureRadiusM",departureRadius,"reversalToleranceM",reversalTolerance,
+                "reversalToleranceM",reversalTolerance,
                 "gpsJumpCutoffKmh",cutoff,"panLeadM",lead,"simulatorShotWidthM",shotWidth,"minimumSurferRangeM",minimumRange);
             LiveTracking controller=new LiveTracking(mount,panCpr,panTiming,tiltPeriod,disableTilt,panSpeedMultiplier,this::liveActive,this::updateResult);
             readyToTrack=true;
             idleSimulatorFilter=null;
-            LiveGpsFilter filter=new LiveGpsFilter(pointing.pivot(),holdCount,maximumGpsAge,confirmationMs,lead,cutoff,departureRadius,reversalTolerance,
+            LiveGpsFilter filter=new LiveGpsFilter(pointing.pivot(),holdCount,maximumGpsAge,lead,cutoff,reversalTolerance,
                 (event,fields)->{if(workerGpsPad==null || event.equals("live_gps_jump_rejected")) log.event(event,fields);});
             LiveRangeGate rangeGate=new LiveRangeGate(pointing.pivot(),minimumRange);
             LiveSpeedReport speedReport=new LiveSpeedReport(pointing.pivot(),panCpr,pointing.panSign(),
@@ -3100,13 +3512,17 @@ public final class FmService extends Service {
     private interface KmlContent { void write(Writer out) throws IOException; }
 
     private void saveKml(String filename,KmlContent content) throws IOException {
+        saveKml(filename,REPORT_DIRECTORY,content);
+    }
+
+    private void saveKml(String filename,String directory,KmlContent content) throws IOException {
         File local=File.createTempFile("FM-report-",".kml",getCacheDir());
         AttemptDownload download=null;
         try {
             try(Writer out=new BufferedWriter(new OutputStreamWriter(new FileOutputStream(local),StandardCharsets.UTF_8))) {
                 content.write(out);
             }
-            download=AttemptDownload.create(this,filename,REPORT_DIRECTORY,Kml.MIME_TYPE);
+            download=AttemptDownload.create(this,filename,directory,Kml.MIME_TYPE);
             download.publish(local);
         } catch(IOException|RuntimeException failure) {
             if(download!=null) download.abandon();
@@ -3293,6 +3709,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Enter a valid "+KEYS[index]);
     }
     static void validateEditedField(String[] values,int index) {
+        if(index>=GPG2_FIRST && index<=GPG2_LAST) gpg2Config(values);
         switch(index) {
             case 0,4 -> {
                 if(!DeviceDiscovery.ipv4(values[index])) throw new IllegalArgumentException("Invalid "+KEYS[index]);
@@ -3300,7 +3717,6 @@ public final class FmService extends Service {
             case 1,2,5 -> port(values,index);
             case 3,10,11,20 -> number(values,index);
             case PR_DISTANCE,PR_DELAY,PR_WAVE_WINDOW -> recoverySetting(values,index);
-            case LIVE_GPS_DEPARTURE_RADIUS -> stationaryDepartureRadius(values);
             case LIVE_GPS_REVERSAL_TOLERANCE -> reversalTolerance(values);
             case LIVE_GPS_JUMP_KMH -> liveJumpCutoff(values);
             case WAVE_RIDE_THRESHOLD_KMH -> waveRideThreshold(values);
@@ -3325,6 +3741,7 @@ public final class FmService extends Service {
         final BufferedWriter out;
         final File local;
         final AttemptDownload download;
+        final String directory;
         final String id;
         String attempt;
         long fixReceived=-1;
@@ -3333,11 +3750,16 @@ public final class FmService extends Service {
         long dropped;
         String downloadError;
         Trace(Context context,String name,String id) throws IOException {
+            this(context,name,id,AttemptDownload.DIRECTORY);
+        }
+
+        Trace(Context context,String name,String id,String directory) throws IOException {
             this.id=id;
+            this.directory=directory;
             local=new File(context.getFilesDir(),name);
             out=new BufferedWriter(new OutputStreamWriter(new FileOutputStream(local),StandardCharsets.UTF_8),65536);
             AttemptDownload destination=null;
-            try { destination=AttemptDownload.create(context,name); }
+            try { destination=AttemptDownload.create(context,name,directory,"application/x-ndjson"); }
             catch(IOException|RuntimeException e) {
                 downloadError=e.toString();
                 event("downloads_log_unavailable","reason",downloadError);
@@ -3346,7 +3768,7 @@ public final class FmService extends Service {
         }
 
         String location() {
-            return (download==null?"":AttemptDownload.DIRECTORY+"/")+local.getName();
+            return (download==null?"":directory+"/")+local.getName();
         }
 
         String downloadWarning() {

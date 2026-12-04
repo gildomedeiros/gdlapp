@@ -179,10 +179,13 @@ final class CameraZoomReader {
             flags.zoom=ConnectionFlag.good("Readback OK");
             value=text;receivedAt=SystemClock.elapsedRealtime();sample=new ZoomSample(zoom,receivedAt,url);status="Camera zoom available";
             log.record("camera_zoom_response","url",url,"elapsedMs",receivedAt-began,"body",body,"zoom",zoom,"opticalZoomX",s.zoomMapping.optical(zoom));
-            if(pendingTarget>=0&&zoom==pendingTarget){log.record("camera_zoom_confirmed","trackingPressMs",pendingSession,"requestedCcapi",pendingTarget,"readbackCcapi",zoom,"elapsedMs",receivedAt-pendingAt);pendingTarget=-1;}
+            if(pendingTarget>=0&&zoom==pendingTarget){log.record("camera_zoom_confirmed","trackingPressMs",pendingSession,"requestedCcapi",pendingTarget,"readbackCcapi",zoom,"appliedOpticalZoomX",s.zoomMapping.optical(zoom),"elapsedMs",receivedAt-pendingAt);pendingTarget=-1;}
             if(ability!=null){
                 ZoomPlan.Input gps=input.get();
-                controlZoom(wifi,s,url,zoom,ability,gps,()->input.get().canSendFor(gps.aimingSession),"Live Tracking");
+                controlZoom(wifi,s,url,zoom,ability,gps,()->{
+                    ZoomPlan.Input latest=input.get();
+                    return latest.canSendFor(gps.aimingSession) && latest.zoomFactor==gps.zoomFactor;
+                },"Live Tracking");
             }
             else {zoomStatus="Zoom waiting for camera limits";log.record("camera_zoom_skipped","reason","Camera ability missing");}
             String clockKey=url+"@"+wifi.toString();

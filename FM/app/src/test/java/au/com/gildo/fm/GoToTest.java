@@ -50,6 +50,15 @@ public class GoToTest {
         }
     }
 
+    @Test public void tiltOnlyGoToSendsNoPanCommands() throws Exception {
+        try (Mount mount=new Mount(null)) {
+            GoTo.PositionResult result=mount.client().goToPositionAxes(SETUP,TARGET,REFERENCE,()->true,GoTo.now(),false,true);
+            assertNotNull(result.requiredStartsAcknowledgedAtMs());
+            assertEquals(java.util.List.of("j2","f2","G2","S2","J2"),
+                mount.commands.stream().map(command->command.substring(0,2)).toList());
+        }
+    }
+
     @Test public void gotoAcceptsMovesBeyondTheOldTravelLimits() throws Exception {
         GoTo.Reference north=new GoTo.Reference(new GoTo.Point(0,0,0),0,0,0x800000,0x800000,1,1);
         try(Mount mount=new Mount(null)) {

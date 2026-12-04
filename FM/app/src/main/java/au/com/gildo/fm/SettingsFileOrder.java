@@ -15,9 +15,9 @@ import java.util.TreeSet;
 final class SettingsFileOrder {
     private static final String[] FIRST = {
         SettingsFile.VERSION_KEY,
-        "Live pan lead (m)", "Live GPS Rule 3 departure radius (m)", "Live pan speed multiplier",
+        "Live pan lead (m)", "Live pan speed multiplier",
         "Live GPS Rule 1 reversal tolerance (m)", "Live GPS small-step hold (fixes)",
-        "Live GPS stationary confirmation (ms)", "Live GPS jump cutoff (km/h)", "GPS max age (ms)",
+        "Live GPS jump cutoff (km/h)", "GPS max age (ms)",
         "Minimum surfer-to-mount distance (m)",
         "PR distance (m)", "PR delay (s)", "Wave ride speed threshold (km/h)", "PR wave ride window (s)",
         "Pivot elevation (m)", "Target elevation (m)", "Landmark elevation (m)",
@@ -26,7 +26,12 @@ final class SettingsFileOrder {
         "Pan sign", "Tilt sign", "HS gap warning (m)"
     };
     private static final List<String> LAST = Arrays.asList(
-        "Calibration basis", "Canon zoom scales", "Canon zoom bands (JSON)", "Canon zoom mapping (JSON)");
+        "LTF lead distance (m)", "LTF pan aim tolerance (m)", "LTF wave window duration (s)",
+        "LTF opposite-ride zoom factor", "LTF away-side tolerance factor",
+        "LTF wave ride speed threshold (km/h)", "LTF GPS max age (ms)", "LTF first HS pan speed (× sidereal)", "LTF HS restart speed (km/h at the surfer)", "LTF HS restart speed multiplier",
+        "Calibration basis", "Canon zoom scales", "Canon zoom bands (JSON)", "Canon zoom mapping (JSON)",
+        "GPG2 pan radius (m)", "GPG2 tilt tolerance (deg)", "GPG2 wave lead (m)",
+        "GPG2 wave ride speed threshold (km/h)", "GPG2 reversal cooldown (s)", "GPG2 GPS jump cutoff (km/h)");
 
     static List<String> keys(JSONObject object) {
         List<String> result = new ArrayList<>(object.length());

@@ -191,7 +191,6 @@ final class PositionRecovery {
             lt.yieldPan();
             return true; // Drain new GPS and wave observations before committing to a move.
         }
-        if (near && ownsMount()) lt.stopActiveTilt();
         if (phase == Phase.STOPPING_PAN) {
             if (cancelMove || !ready || protectedRide(now) || !fresh(now)) {
                 if (ready && fix != null && !fresh(now)) waitForFreshFix(now);
@@ -248,7 +247,7 @@ final class PositionRecovery {
             boolean panMoving = mount.panMoving();
             sample = mount.readPan();
             lt.panFeedback.encoder(sample, !panMoving);
-            if (panMoving || mount.moving(2)) return true;
+            if (panMoving) return true;
         } catch (IOException e) {
             mount.trace.event("pr_feedback_failed", "phase", phase.name(), "reason", e.getMessage());
             return true;
@@ -257,7 +256,7 @@ final class PositionRecovery {
         mount.trace.event("pr_handover", "snapshotPacket", snapshotId < 0 ? null : snapshotId,
             "latestPacket", fix == null ? null : fix.packet().sequence, "panCount", sample.count(),
             "gapM", fix != null && !near && range >= 0.1 && now-fix.receivedAt()<=maxAgeMs ? gap(sample) : null,
-            "elapsedMs", mount.time()-started, "panStopped", true, "tiltStopped", true);
+            "elapsedMs", mount.time()-started, "panStopped", true);
         phase = Phase.WATCH;
         cancelMove = false;
         return false;

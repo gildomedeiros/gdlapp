@@ -12,8 +12,13 @@ final class ZoomPlan {
         final double distance;
         final long ageMs,aimingSession;
         final boolean valid;
+        final double zoomFactor;
         Input(double distance,long ageMs,boolean valid,long aimingSession) {
+            this(distance,ageMs,valid,aimingSession,1);
+        }
+        Input(double distance,long ageMs,boolean valid,long aimingSession,double zoomFactor) {
             this.distance=distance;this.ageMs=ageMs;this.valid=valid;this.aimingSession=aimingSession;
+            this.zoomFactor=zoomFactor;
         }
         boolean canSendFor(long session) {
             return session>=0&&aimingSession==session&&valid&&Double.isFinite(distance)&&distance>0;
@@ -86,6 +91,12 @@ final class ZoomPlan {
             f.put("effectiveFrameWidthMetres",input.distance*s.wideFrameFactor/Math.max(1,Math.min(65,requested)));
             f.put("widthToleranceFraction",null);
         }else requested=s.wideFrameFactor*input.distance/desired;
+        if(input.zoomFactor!=1) {
+            f.put("oppositeRideZoomFactor",input.zoomFactor);
+            f.put("normalRequestedOpticalZoom",requested);
+            requested=Math.max(1,Math.min(65,requested))*input.zoomFactor;
+            f.put("effectiveFrameWidthMetres",input.distance*s.wideFrameFactor/Math.max(1,requested));
+        }
         double limited=Math.max(1,Math.min(65,requested));
         if(min<0||max<min||step<1)throw new IllegalArgumentException("Invalid camera zoom ability");
         double raw=s.zoomMapping.raw(limited);

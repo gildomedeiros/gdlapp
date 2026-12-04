@@ -13,7 +13,7 @@ public class PositionRecoveryTest {
     private static final int MID = 0x800000;
     private final GoTo.Point pivot = new GoTo.Point(-28, 153, 0);
     private long now = 1000, id;
-    private boolean active = true, tiltMoving, failNextTiltRead;
+    private boolean active = true, tiltMoving;
     private long setTargetDelay;
     private final ReplayMount motors = new ReplayMount(() -> now, MID, MID);
     private final List<String> commands = new ArrayList<>();
@@ -29,10 +29,6 @@ public class PositionRecoveryTest {
         public String reply(String command, long t) throws IOException {
             commands.add(command);
             if (command.startsWith("S1")) now += setTargetDelay;
-            if (command.equals("f2") && failNextTiltRead) {
-                failNextTiltRead = false;
-                throw new IOException("missing tilt status");
-            }
             if (command.equals("f2") && tiltMoving) return "011";
             return motors.reply(command, t);
         }
@@ -71,28 +67,24 @@ public class PositionRecoveryTest {
         assertEquals(30000L, events.get("pr_takeover").get(0).get("elapsedMs"));
     }
 
-    @Test public void snapshotsOnceAndHandsBackOnlyWithBothAxesConfirmedStopped() throws Exception {
+    @Test public void handsBackAfterPanStopsEvenWhileTiltMoves() throws Exception {
         reachTakeover();
         tick(20,100);
         assertTrue(commands.contains("J1"));
         long snapshot = id;
         tiltMoving = true;
-        for (int i=0;i<20;i++) tick(20,100);
+        tick(20,100);
         assertTrue(pr.ownsMount());
-        assertEquals(1, commands.stream().filter(c -> c.startsWith("S1")).count());
         assertFalse(events.containsKey("pr_handover"));
-        tiltMoving = false;
-        failNextTiltRead = true;
-        tick(20,100);
-        assertTrue(pr.ownsMount());
-        tick(20,100);
+        for (int i=0; i<20 && pr.ownsMount(); i++) tick(20,100);
         assertFalse(pr.ownsMount());
+        assertEquals(1, commands.stream().filter(c -> c.startsWith("S1")).count());
         var row = events.get("pr_handover").get(0);
         assertEquals(snapshot,row.get("snapshotPacket"));
         assertEquals(id,row.get("latestPacket"));
         assertEquals(true,row.get("panStopped"));
-        assertEquals(true,row.get("tiltStopped"));
-        assertEquals(0L,commands.stream().filter("J2"::equals).count());
+        assertFalse(row.containsKey("tiltStopped"));
+        assertTrue(commands.stream().noneMatch(c -> c.length() > 1 && c.charAt(1) == '2'));
         lt.track(new LiveTracking.Targets(id,1,GoTo.panTarget(70,reference,ReplayMount.CPR),null,1,100),false);
         assertEquals(2L,commands.stream().filter("J1"::equals).count());
         for(int i=0;i<10;i++) tick(70,100);
@@ -130,10 +122,7 @@ public class PositionRecoveryTest {
         tick(20, 100);
         long packet = id + 1, received = now;
         tiltMoving = true;
-        for (int i=0; i<20; i++) tick(20, 100);
-        trackPublication(packet, received, 3);
-        assertTrue(pr.ownsMount());
-        tiltMoving = false;
+        now += 10000; // The position move completes while the controller is between ticks.
         trackPublication(packet, received, 3);
         assertFalse(pr.ownsMount());
         assertEquals(2L, commands.stream().filter("J1"::equals).count());
@@ -145,8 +134,6 @@ public class PositionRecoveryTest {
         tiltMoving = true;
         tick(20,2);
         assertTrue(commands.contains("K1"));
-        assertTrue(pr.ownsMount());
-        tiltMoving = false;
         tick(20,2);
         assertFalse(pr.ownsMount());
         for(int i=0;i<80;i++) tick(20,2);
@@ -199,7 +186,7 @@ public class PositionRecoveryTest {
         tick(20,100);
         assertFalse(commands.contains("J1"));
         setTargetDelay = 0;
-        pr.tick(lt,speed);                   // Both axes stopped; return control.
+        pr.tick(lt,speed);                   // Pan stopped; return control.
         assertFalse(pr.ownsMount());
         tick(340,100);                       // Next fresh fix, no second countdown.
         assertTrue(pr.ownsMount());
@@ -218,8 +205,6 @@ public class PositionRecoveryTest {
         assertTrue(speed.lastRideDetectedAt() >= 0);
         assertEquals("Opposite ride direction",events.get("pr_cancel").get(0).get("reason"));
         assertTrue(commands.contains("K1"));
-        assertTrue(pr.ownsMount());
-        tiltMoving = false;
         tick(90,100);
         assertFalse(pr.ownsMount());
         for (int i=0;i<110;i++) tick(90,100);

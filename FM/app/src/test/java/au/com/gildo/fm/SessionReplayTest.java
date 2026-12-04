@@ -84,7 +84,7 @@ public class SessionReplayTest {
         String rows=header("r",1)+"\n"+fix("r",1,1000)+"\n"+fix("r",2,1200);
         var run=SessionArchive.load(List.of(entry("r.jsonl",rows),entry("FM-settings.json",geometry())),()->true,(n,f)->{}).get(0);
         var arrived=new java.util.concurrent.CountDownLatch(2);
-        var gp=new LiveGpsFilter(run.geometry.mount(),8,1500,2000,0,50,LiveGpsFilter.DEFAULT_STATIONARY_DEPARTURE_M,(n,f)->{});
+        var gp=new LiveGpsFilter(run.geometry.mount(),8,1500,0,50,LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M,(n,f)->{});
         List<Long> offsets=new ArrayList<>();
         long start=GoTo.now();
         GoTo.Trace capture=(n,f)->{

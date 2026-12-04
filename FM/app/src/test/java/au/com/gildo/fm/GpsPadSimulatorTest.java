@@ -58,19 +58,19 @@ public class GpsPadSimulatorTest {
         var mount = Geo.destination(LANDMARK, 180, 100);
         var simulator = newSimulator();
         var tracker = new LoRaTelemetry.Tracker();
-        var filter = new LiveGpsFilter(mount, 4, 2000, LiveGpsFilter.DEFAULT_STATIONARY_CONFIRMATION_MS, 0,
+        var filter = new LiveGpsFilter(mount, 4, 2000, 0, LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH,
+            LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M,
             (event, fields) -> {});
         var source = new LiveGpsSource(1000);
         source.advance(1000, 2);
 
-        for (long time = 1000; time <= 3500; time += 500)
+        for (long time = 1000; time <= 4500; time += 500)
             feed(simulator, tracker, source, filter, mount, time);
         assertNull(filter.latest());
-        assertEquals(2, filter.currentRule().rule());
+        assertEquals(0, filter.currentRule().rule());
 
-        // At 0.5 s between fixes, 6.5 m clears Rule 3 and stays below the jump cutoff.
         simulator.move(GpsPadSimulator.Move.UP_RIGHT, 6.5);
-        var moved = feed(simulator, tracker, source, filter, mount, 4000);
+        var moved = feed(simulator, tracker, source, filter, mount, 5000);
         var published = filter.latest();
         assertEquals(1, published.revision());
         assertEquals(LiveGpsSource.Direction.CLOCKWISE, published.direction());
@@ -82,10 +82,11 @@ public class GpsPadSimulatorTest {
         assertNull(filter.latest());
         simulator = newSimulator();
         tracker = new LoRaTelemetry.Tracker();
-        for (long time = 4500; time <= 7000; time += 500)
+        for (long time = 5500; time <= 8000; time += 500)
             feed(simulator, tracker, source, filter, mount, time);
+        assertNull(filter.latest());
         simulator.move(GpsPadSimulator.Move.UP_LEFT, 6.5);
-        feed(simulator, tracker, source, filter, mount, 7500);
+        feed(simulator, tracker, source, filter, mount, 8500);
         assertEquals(2, filter.latest().revision());
         assertEquals(LiveGpsSource.Direction.COUNTERCLOCKWISE, filter.latest().direction());
     }
@@ -192,36 +193,6 @@ public class GpsPadSimulatorTest {
         assertEquals(1250, SurferModes.continuousDurationMs("1,25"));
         for (String invalid : new String[] {"", "0", "-3", "0.0001", "1e99"})
             assertThrows(IllegalArgumentException.class, () -> SurferModes.continuousDurationMs(invalid));
-    }
-
-    @Test public void switchingFromSittingPublishesThroughTheExistingStationaryFilterState() {
-        var mount = Geo.destination(LANDMARK, 180, 100);
-        var simulator = newSimulator();
-        var tracker = new LoRaTelemetry.Tracker();
-        var filter = new LiveGpsFilter(mount, 4, 2000, LiveGpsFilter.DEFAULT_STATIONARY_CONFIRMATION_MS, 0,
-            (event, fields) -> {});
-        var source = new LiveGpsSource(1000);
-
-        simulator.selectMode(SurferModes.Mode.SITTING, 90, 900, 0);
-        for (long time = 1000; time <= 4000; time += 500)
-            feed(simulator, tracker, source, filter, mount, time);
-        assertNull(filter.latest());
-        assertEquals(2, filter.currentRule().rule());
-
-        simulator.selectMode(SurferModes.Mode.RIDING, 90, 4200, 3000);
-        feed(simulator, tracker, source, filter, mount, 4500);
-        // The first riding fix is still within 1 m of the saved sitting position.
-        assertNull(filter.latest());
-        assertEquals(3, filter.currentRule().rule());
-        feed(simulator, tracker, source, filter, mount, 5000);
-        assertNull(filter.latest());
-        assertEquals(3, filter.currentRule().rule());
-        feed(simulator, tracker, source, filter, mount, 5500);
-        assertNull(filter.latest());
-        var departure = feed(simulator, tracker, source, filter, mount, 6000);
-        assertEquals(departure.sequence, filter.latest().fix().packet().sequence);
-        assertEquals(LiveGpsSource.Direction.CLOCKWISE, filter.latest().direction());
-        assertTrue(filter.latest().rules().contains("GPS_DATA_FILTER_RULE_3"));
     }
 
     private static LoRaTelemetry feed(GpsPadSimulator simulator, LoRaTelemetry.Tracker tracker,

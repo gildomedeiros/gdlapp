@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
-    private static final int CHOOSE_REPLAY_CSV=1, LINK_SETTINGS_FOLDER=5, CHOOSE_SIM_KML=6, CHOOSE_SESSION_FOLDER=7;
+    private static final int CHOOSE_REPLAY_CSV=1, LINK_SETTINGS_FOLDER=5, CHOOSE_SIM_KML=6, CHOOSE_SESSION_FOLDER=7, CHOOSE_LTG2_FOLDER=83, CHOOSE_LTF_FOLDER=84;
     private static final String SETTINGS_OPEN="settingsExpanded", CALIBRATION_OPEN="calibrationExpanded", REPORT_OPEN="reportExpanded";
     private static final String REPLAY_NAME="replayCsvName";
     private static final String GPS_PAD_STEP="gpsPadStep";
@@ -67,13 +67,19 @@ public final class MainActivity extends Activity {
     private CheckBox disableTilt, manualCamera;
     private Button videoInputButton;
     private static final int VIDEO_PERMISSION=8, REPLAY_VIDEO_PERMISSION=9;
-    private boolean waitingForReplayVideoPermission;
+    private boolean waitingForReplayVideoPermission,pendingLtg2Live,pendingLtg2Replay,pendingLtfReplay;
+    private Button replayLtfButton;
+    private int pendingLtfSide;
     private long videoPermissionPress=-1;
     private Button elevationSetup,checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,aimSurfer,goToMe;
     private LinearLayout elevationPanel;
     private EditText elevationRange;
     private TextView sightComparison;
-    private Button cameraPreviewButton, liveStart, stopFm, discoverCanon, chooseCsv, linkFolder;
+    private Button replayLtg2Button;
+    private TextView replayLtg2Status;
+    private Button ltfDirection;
+    private CheckBox ltfLead;
+    private Button cameraPreviewButton, liveStart, ltg2Start, ltfStart, stopFm, discoverCanon, chooseCsv, linkFolder;
     private TextView landmarkRangeBanner;
     private LiveMapDialog liveMap;
     private boolean cameraPreviewPending;
@@ -112,6 +118,10 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         prefs=getSharedPreferences("fm",MODE_PRIVATE);
         lastHotspotName=HotspotSettings.cached(prefs).name();
+        pendingLtfSide=state==null?0:state.getInt("pendingLtfSide");
+        pendingLtg2Live=state!=null && state.getBoolean("pendingLtg2Live");
+        pendingLtfReplay=state!=null && state.getBoolean("pendingLtfReplay");
+        pendingLtg2Replay=state!=null && state.getBoolean("pendingLtg2Replay");
         waitingForReplayVideoPermission=state!=null && state.getBoolean("waitingForReplayVideoPermission");
         if(state!=null && state.getString("pendingSessionFolder")!=null) pendingSessionFolder=Uri.parse(state.getString("pendingSessionFolder"));
         if(state!=null && state.getString("pendingSimKml")!=null) pendingSimKml=Uri.parse(state.getString("pendingSimKml"));
@@ -299,12 +309,44 @@ public final class MainActivity extends Activity {
         addSetting(settingsPanel,values,FmService.LIVE_GPS_HOLD);
         addSetting(settingsPanel,values,FmService.LIVE_GPS_JUMP_KMH);
         addSetting(settingsPanel,values,FmService.WAVE_RIDE_THRESHOLD_KMH);
-        addSetting(settingsPanel,values,FmService.LIVE_GPS_STATIONARY_MS);
         addSetting(settingsPanel,values,FmService.LIVE_GPS_REVERSAL_TOLERANCE);
-        addSetting(settingsPanel,values,FmService.LIVE_GPS_DEPARTURE_RADIUS);
         addSetting(settingsPanel,values,FmService.LIVE_PAN_LEAD);
         addSetting(settingsPanel,values,FmService.SIMULATOR_SHOT_WIDTH);
 
+        for(int index=FmService.GPG2_FIRST;index<=FmService.GPG2_LAST;index++) addSetting(settingsPanel,values,index);
+        ltg2Start=button(root,"LTG2",()->{
+            if(service!=null && service.ltg2Running()) service.toggleLtg2(null,0);
+            else afterSettings(()->{
+                pendingLtg2Live=true;
+                requestLtg2VideoPermission();
+            });
+        });
+        for(int index=FmService.LTF_LEAD;index<=FmService.LTF_RESTART_MULT;index++) addSetting(settingsPanel,values,index);
+        ltfStart=button(root,"LTF",()->{
+            if(service!=null && service.ltfRunning()) service.toggleLtf(null,0,0);
+            else afterSettings(()->new AlertDialog.Builder(this).setTitle("LTF ride direction")
+                .setItems(new String[]{"CW","ACW"},(dialog,which)->{
+                    pendingLtfSide=which==0?1:-1;
+                    requestLtg2VideoPermission();
+                }).setNegativeButton("Cancel",null).show());
+        });
+        LinearLayout ltfControls=new LinearLayout(this);
+        ltfControls.setOrientation(LinearLayout.HORIZONTAL);
+        root.addView(ltfControls);
+        ltfDirection=button(ltfControls,"LTF direction · CW",()->{
+            if(service==null || !service.ltfRunning()) return;
+            var options=service.ltfOptions();
+            service.setLtfOptions(-options.side(),options.useLead());
+            render();
+        });
+        ltfLead=new CheckBox(this);
+        ltfLead.setText("Use lead");
+        ltfControls.addView(ltfLead);
+        ltfLead.setOnClickListener(view->{
+            if(service!=null && service.ltfRunning())
+                service.setLtfOptions(service.ltfOptions().side(),ltfLead.isChecked());
+            render();
+        });
         reportPanel=collapsibleSection(root,"Report",state!=null && state.getBoolean(REPORT_OPEN));
         button(reportPanel,"Replay viewpoints",()->afterSettings(this::replayViewpoints));
         replayFileStatus=text(reportPanel,"",14);
@@ -343,6 +385,10 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putLong("videoPermissionPress",videoPermissionPress);
+        state.putBoolean("pendingLtg2Live",pendingLtg2Live);
+        state.putInt("pendingLtfSide",pendingLtfSide);
+        state.putBoolean("pendingLtg2Replay",pendingLtg2Replay);
+        state.putBoolean("pendingLtfReplay",pendingLtfReplay);
         state.putBoolean("waitingForReplayVideoPermission",waitingForReplayVideoPermission);
         Bundle drafts=new Bundle();
         for(SettingsAutosave.Edit edit:autosave.drafts()) drafts.putString(Integer.toString(edit.index()),edit.value());
@@ -642,6 +688,24 @@ public final class MainActivity extends Activity {
         landmarkRangeBanner.setVisibility(block.isEmpty()?View.GONE:View.VISIBLE);
         boolean surferReady=ready && service.surferSetupReady();
         liveStart.setEnabled(surferReady && block.isEmpty());
+        boolean runningLtg2=service!=null && service.ltg2Running();
+        boolean runningLtf=service!=null && service.ltfRunning();
+        ltfStart.setText(runningLtf?"Stop LTF":"LTF");
+        ltfStart.setEnabled(runningLtf || (surferReady && block.isEmpty()));
+        ltfDirection.setVisibility(runningLtf?View.VISIBLE:View.GONE);
+        ltfLead.setVisibility(runningLtf?View.VISIBLE:View.GONE);
+        ltfDirection.setEnabled(runningLtf);
+        ltfLead.setEnabled(runningLtf);
+        if(runningLtf) {
+            var options=service.ltfOptions();
+            var active=service.ltfActiveOptions();
+            ltfDirection.setText("LTF direction · "+(options.side()>0?"CW":"ACW")
+                +(active!=null && active.side()!=options.side()?" pending for next move":""));
+            ltfLead.setText(active!=null && active.useLead()!=options.useLead()?"Use lead (pending for next move)":"Use lead");
+            ltfLead.setChecked(options.useLead());
+        }
+        ltg2Start.setText(runningLtg2?"Stop LTG2":"LTG2");
+        ltg2Start.setEnabled(runningLtg2 || (surferReady && block.isEmpty()));
         aimSurfer.setEnabled(surferReady);
         goToMe.setEnabled(surferReady);
         if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) renderElevationSetup(ready);
@@ -664,9 +728,34 @@ public final class MainActivity extends Activity {
         boolean replaying=service!=null && service.replayingSession();
         sessionReplay.setText(replaying?"Stop replay":"Replay session");
         sessionReplay.setEnabled(service!=null && (replaying || (service.canReplaySession() && !autosave.waitingForAction())));
-        if(pendingSessionFolder!=null && !waitingForReplayVideoPermission && service!=null && service.canReplaySession()) {
-            Uri folder=pendingSessionFolder; pendingSessionFolder=null;
-            service.replaySession(folder,getWindowManager().getDefaultDisplay().getRotation()*90);
+        boolean replayingLtf=service!=null && service.ltfReplayRunning();
+        replayLtfButton.setText(replayingLtf?"Stop replay LTF":"Replay session LTF");
+        replayLtfButton.setEnabled(service!=null && (replayingLtf || (service.canReplaySession() && !autosave.waitingForAction())));
+        boolean replayingLtg2=service!=null && service.ltg2ReplayRunning();
+        replayLtg2Button.setText(replayingLtg2?"Stop replay LTG2":"Replay session LTG2");
+        if(replayingLtg2 || (service!=null && service.resultText().startsWith("LTG2 · "))) {
+            replayLtg2Status.setText(service.resultText());
+            replayLtg2Status.setVisibility(View.VISIBLE);
+        }
+        if(!waitingForReplayVideoPermission && service!=null && service.canReplaySession() && !autosave.waitingForAction()) {
+            int rotation=getWindowManager().getDefaultDisplay().getRotation()*90;
+            if(pendingLtfSide!=0) {
+                int side=pendingLtfSide;
+                pendingLtfSide=0;
+                service.toggleLtf(SettingsFile.cached(prefs),side,rotation);
+            } else if(pendingLtg2Live) {
+                pendingLtg2Live=false;
+                service.toggleLtg2(SettingsFile.cached(prefs),rotation);
+            } else if(pendingSessionFolder!=null) {
+                Uri folder=pendingSessionFolder;
+                boolean ltg2=pendingLtg2Replay, ltf=pendingLtfReplay;
+                pendingLtfReplay=false;
+                pendingSessionFolder=null;
+                pendingLtg2Replay=false;
+                if(ltf) service.replayLtf(folder,rotation);
+                else if(ltg2) service.replayLtg2(folder,rotation);
+                else service.replaySession(folder,rotation);
+            }
         }
         gpsPadToggle.setEnabled(ready||tracking);
         gpsPadToggle.setText(simulating?"Use LoRa GPS":"GP Simulator");
@@ -977,6 +1066,13 @@ public final class MainActivity extends Activity {
             });
         });
 
+        replayLtg2Button=button(root,"Replay session LTG2",this::chooseLtg2ReplayFolder);
+        replayLtfButton=button(root,"Replay session LTF",this::chooseLtfReplayFolder);
+        // This control explains a blocked tap and remains available to stop its replay.
+        buttons.remove(replayLtg2Button);
+        replayLtg2Status=text(root,"",14);
+        replayLtg2Status.setVisibility(View.GONE);
+
         gpsPadControls=new LinearLayout(this);
         gpsPadControls.setOrientation(LinearLayout.VERTICAL);
         gpsPadControls.setVisibility(View.GONE);
@@ -1212,12 +1308,12 @@ public final class MainActivity extends Activity {
         input.setId(View.generateViewId());
         caption.setLabelFor(input.getId());
         if(isCoordinatePair(index)) input.setHint("e.g. "+MountCoordinates.EXAMPLE);
-        if(index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
+        if((index>=FmService.LTF_LEAD && index<=FmService.LTF_RESTART_MULT)||index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
             ||index==FmService.LIVE_PAN_LEAD||index==FmService.SIMULATOR_SHOT_WIDTH||index==FmService.LIVE_MIN_RANGE
             ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN
-            ||index==FmService.LIVE_GPS_REVERSAL_TOLERANCE||index==FmService.LIVE_GPS_DEPARTURE_RADIUS||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.PR_WAVE_WINDOW||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
+            ||index==FmService.LIVE_GPS_REVERSAL_TOLERANCE||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.PR_WAVE_WINDOW||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        if(index==FmService.LIVE_GPS_HOLD||index==FmService.LIVE_GPS_STATIONARY_MS||index==FmService.MANUAL_RECORDING_RESOLUTION)
+        if(index==FmService.LIVE_GPS_HOLD||index==FmService.MANUAL_RECORDING_RESOLUTION)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         input.setText(displayValue(values,index));
         root.addView(input);
@@ -1333,6 +1429,74 @@ public final class MainActivity extends Activity {
             (input==VideoInput.PHONE || (input==VideoInput.HDMI && HdmiCapture.attached(this)));
     }
 
+    private void chooseLtfReplayFolder() {
+        FmService connected=service;
+        if(connected==null) return;
+        if(connected.ltfReplayRunning()) {
+            connected.toggleLtf(null,0,0);
+            return;
+        }
+        afterSettings(()->{
+            if(service!=connected || !connected.canReplaySession()) return;
+            String block=connected.replaySetupBlock();
+            if(!block.isEmpty()) { Toast.makeText(this,block,Toast.LENGTH_LONG).show(); return; }
+            try {
+                Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivityForResult(picker,CHOOSE_LTF_FOLDER);
+            } catch(android.content.ActivityNotFoundException failure) {
+                Toast.makeText(this,"Android could not open the folder picker.",Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void chooseLtg2ReplayFolder() {
+        FmService connected=service;
+        if(connected!=null && connected.ltg2ReplayRunning()) {
+            connected.toggleLtg2(null,0);
+            return;
+        }
+        if(connected==null || !connected.settingsLoaded()) {
+            showLtg2ReplayStatus("Wait for FM to load its settings.",true);
+            return;
+        }
+        if(waitingForReplayVideoPermission || autosave.waitingForAction()) {
+            showLtg2ReplayStatus("Wait for the current settings or permission request to finish.",true);
+            return;
+        }
+        if(!connected.ready()) {
+            showLtg2ReplayStatus("FM is busy. Stop the current operation or wait for GTi discovery.",true);
+            return;
+        }
+        autosave.finishAll(()->{
+            if(service!=connected || !connected.ready()) {
+                showLtg2ReplayStatus("FM became busy before the folder picker opened.",true);
+                return;
+            }
+            String block=connected.replaySetupBlock();
+            if(!block.isEmpty()) { showLtg2ReplayStatus(block,true); return; }
+            try {
+                showLtg2ReplayStatus("Choose the folder with the original Live Tracking JSONL logs.",false);
+                Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivityForResult(picker,CHOOSE_LTG2_FOLDER);
+            } catch(android.content.ActivityNotFoundException failure) {
+                showLtg2ReplayStatus("Android could not open the folder picker.",true);
+            }
+        });
+    }
+
+    private void showLtg2ReplayStatus(String message,boolean toast) {
+        replayLtg2Status.setText(message);
+        replayLtg2Status.setVisibility(View.VISIBLE);
+        if(toast) Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+    }
+
+    private void requestLtg2VideoPermission() {
+        waitingForReplayVideoPermission=needsVideoPermission(SettingsFile.cached(prefs));
+        if(waitingForReplayVideoPermission)
+            requestPermissions(new String[]{Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO},REPLAY_VIDEO_PERMISSION);
+        else render();
+    }
+
     private void startLiveTracking() {
         FmService connected=service;
         if(connected==null || !connected.ready() || autosave.waitingForAction()) return;
@@ -1438,7 +1602,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request,int code,Intent data) {
         super.onActivityResult(request,code,data);
-        if(code!=RESULT_OK || data==null || data.getData()==null) return;
+        if(code!=RESULT_OK || data==null || data.getData()==null) {
+            if(request==CHOOSE_LTG2_FOLDER) showLtg2ReplayStatus("Folder selection cancelled.",false);
+            return;
+        }
         Uri uri=data.getData();
         if(request==CHOOSE_SESSION_FOLDER) {
             pendingSessionFolder=uri;
@@ -1446,6 +1613,15 @@ public final class MainActivity extends Activity {
             if(waitingForReplayVideoPermission)
                 requestPermissions(new String[]{Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO},REPLAY_VIDEO_PERMISSION);
             else render();
+        } else if(request==CHOOSE_LTF_FOLDER) {
+            pendingSessionFolder=uri;
+            pendingLtfReplay=true;
+            requestLtg2VideoPermission();
+        } else if(request==CHOOSE_LTG2_FOLDER) {
+            pendingSessionFolder=uri;
+            pendingLtg2Replay=true;
+            showLtg2ReplayStatus("Folder selected · preparing replay",false);
+            requestLtg2VideoPermission();
         } else if(request==CHOOSE_SIM_KML) {
             pendingSimKml=uri;
             render();

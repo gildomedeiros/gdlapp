@@ -10,6 +10,7 @@ import android.provider.MediaStore;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import android.media.MediaScannerConnection;
+import java.util.List;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -53,7 +54,7 @@ final class SettingsFile {
                     Object prior=previous.get(key), current=fields.opt(key);
                     if(current==null) {
                         // Split coordinates and the obsolete fixed pan speed have canonical replacements.
-                        if(!java.util.Arrays.asList(FmService.KEYS).contains(key) && !key.equals("Live HS pan speed (× sidereal)"))
+                        if(!java.util.Arrays.asList(FmService.KEYS).contains(key) && !RETIRED_SETTINGS.contains(key))
                             fields.put(key,prior);
                     } else if(!(current instanceof JSONArray || current instanceof JSONObject)
                             && prior.toString().equals(current.toString())) {
@@ -245,7 +246,8 @@ final class SettingsFile {
         String[] values=previous.clone();
         for(int i=0;i<values.length;i++) if(fields.has(FmService.KEYS[i])) {
             Object entry=fields.get(FmService.KEYS[i]);
-            if(!(entry instanceof String) && !(entry instanceof Number)
+            // LTF reports its own invalid fields at launch. Preserve them for editing without blocking LT.
+            if(!FmService.ltfSetting(i) && !(entry instanceof String) && !(entry instanceof Number)
                 && !((i==FmService.TILT_DISABLE || i==FmService.MANUAL_CAMERA) && entry instanceof Boolean)
                 && !(i==CameraSettings.BANDS && entry instanceof JSONObject)
                 && !((i==CameraSettings.MAPPING || i==CameraSettings.SCALES) && entry instanceof JSONArray))
@@ -285,10 +287,14 @@ final class SettingsFile {
         return value;
     }
 
+    private static final List<String> RETIRED_SETTINGS = List.of(
+        "Live HS pan speed (× sidereal)", "Live GPS stationary confirmation (ms)",
+        "Live GPS Rule 3 departure radius (m)");
+
     // Keep existing values and unrelated keys when upgrading an older public file.
     static boolean upgradeSettingsFields(JSONObject fields,String[] values) throws Exception {
-        // Live Tracking now starts at maximum and selects restart speed from range.
-        boolean changed=fields.remove("Live HS pan speed (× sidereal)")!=null;
+        boolean changed=false;
+        for(String key:RETIRED_SETTINGS) changed |= fields.remove(key)!=null;
         if(!fields.has(VERSION_KEY)) {
             fields.put(VERSION_KEY,"");
             changed=true;

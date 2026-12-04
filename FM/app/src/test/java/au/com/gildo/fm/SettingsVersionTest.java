@@ -23,14 +23,17 @@ public class SettingsVersionTest {
         var snapshot=new SettingsFile.Snapshot(defaults,"003",HotspotSettings.DEFAULT);
         byte[] bytes=SettingsFile.encode(snapshot.document());
         List<String> names=writtenFields(bytes);
-        assertEquals(List.of(KEY,"Live pan lead (m)","Live GPS Rule 3 departure radius (m)","Live pan speed multiplier",
-            "Live GPS Rule 1 reversal tolerance (m)","Live GPS small-step hold (fixes)","Live GPS stationary confirmation (ms)",
+        assertEquals(List.of(KEY,"Live pan lead (m)","Live pan speed multiplier",
+            "Live GPS Rule 1 reversal tolerance (m)","Live GPS small-step hold (fixes)",
             "Live GPS jump cutoff (km/h)","GPS max age (ms)","Minimum surfer-to-mount distance (m)","PR distance (m)",
             "PR delay (s)","Wave ride speed threshold (km/h)","PR wave ride window (s)","Pivot elevation (m)",
             "Target elevation (m)","Landmark elevation (m)",MountCoordinates.KEY,LandmarkCalibration.COORDINATES),
-            names.subList(0,19));
+            names.subList(0,17));
         assertEquals(List.of("Calibration basis","Canon zoom scales","Canon zoom bands (JSON)","Canon zoom mapping (JSON)"),
-            names.subList(names.size()-4,names.size()));
+            names.subList(names.size()-10,names.size()-6));
+        assertEquals(List.of("GPG2 pan radius (m)","GPG2 tilt tolerance (deg)","GPG2 wave lead (m)",
+            "GPG2 wave ride speed threshold (km/h)","GPG2 reversal cooldown (s)","GPG2 GPS jump cutoff (km/h)"),
+            names.subList(names.size()-6,names.size()));
         assertTrue(names.indexOf("HS gap warning (m)")<names.indexOf("GPS IP"));
         assertEquals("003",SettingsFile.parseDocument(bytes).getJSONObject("settings").get(KEY));
     }
@@ -38,6 +41,7 @@ public class SettingsVersionTest {
     @Test public void upgradeAndAutosavePreserveTypedValuesAndUnknownKeysInTheOrderedFile() throws Exception {
         var legacy=new JSONObject().put("schema",1).put("site","test").put("settings",new JSONObject()
             .put("Canon zoom scales","[1.3]").put("Live pan lead (m)",7.5)
+            .put("Live GPS stationary confirmation (ms)",2500).put("Live GPS Rule 3 departure radius (m)",5)
             .put("field note","line one\n\"two\"").put(KEY,"003"));
         var fields=legacy.getJSONObject("settings");
         assertTrue(SettingsFile.upgradeSettingsFields(fields,SettingsFile.decode(fields,defaults)));
@@ -49,6 +53,8 @@ public class SettingsVersionTest {
         byte[] saved=SettingsFile.encode(loaded.withValues(edited).document());
         var document=SettingsFile.parseDocument(saved);
         var actual=document.getJSONObject("settings");
+        assertFalse(actual.has("Live GPS stationary confirmation (ms)"));
+        assertFalse(actual.has("Live GPS Rule 3 departure radius (m)"));
         assertEquals("003",actual.get(KEY));
         assertEquals("35",actual.get("PR delay (s)"));
         assertEquals(7.5,actual.get("Live pan lead (m)"));

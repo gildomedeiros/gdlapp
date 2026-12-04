@@ -68,7 +68,7 @@ final class LiveTracking {
         return exchange(mount::readPan);
     }
 
-    void stopActiveTilt() throws IOException {
+    private void stopActiveTilt() throws IOException {
         if (tiltMayBeMoving) {
             exchange(() -> mount.stopAxis(2, sent -> {}));
             tiltMayBeMoving = false;
@@ -86,7 +86,6 @@ final class LiveTracking {
         panFeedback.encoder(sample, true);
         settling = false;
         panState = "Stopped";
-        tiltMayBeMoving = false;
     }
 
     void track(Targets fresh, boolean insideMinimum) {
