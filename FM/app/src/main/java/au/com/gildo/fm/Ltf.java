@@ -16,10 +16,15 @@ final class Ltf {
     private final GoTo.Reference reference;
     private final Gpf gps;
     private final BooleanSupplier active;
-    private final Supplier<Gpf.AimOptions> nextOptions;
+    interface Selection extends Supplier<Gpf.AimOptions> {
+        default boolean latch(Gpf.AimOptions options) { return options.equals(get()); }
+        default void release() {}
+    }
+    private final Selection nextOptions;
     private volatile Gpf.AimOptions moveOptions;
     private Gpf.AimOptions observedOptions;
     Gpf.AimOptions activeOptions() { return moveOptions; }
+    Long freshPacket(long at) { var f=gps.fresh(at); return f==null?null:f.packet(); }
     record Speeds(double first,double baseline,double multiplier) {
         double rate(boolean restart,double range) {
             if (!restart) return first;
@@ -34,9 +39,21 @@ final class Ltf {
     private GoTo.PanTiming timing;
     private long lastStartedHsWindow = -1;
     private Gpf.Fix idleLogged, activeTargetFix;
+    private Gpf.Fix gotoReference, lastDeferredFix;
+    private Gpf.AimOptions referenceOptions;
+    private long gpsGeneration;
+    private record ReferenceCheck(String side, Double distance, Double limit, String decision) {
+        boolean hold() { return "hold".equals(decision); }
+    }
     private final long windowMs;
     private final double toleranceM, awayToleranceM;
     private final Integer tiltPeriod;
+    private final double tiltToleranceDeg;
+    private LtfTiltAdjustment trim;
+    void enableTiltAdjustment(LtfTiltAdjustment adjust) { if(tiltPeriod!=null) trim=adjust; }
+    boolean canNudgeTilt() { return trim!=null && trim.available(); }
+    String tiltMessage() { return trim==null?"":trim.message(); }
+    void nudgeTilt(int sign,long now) { if(trim!=null) trim.request(sign,now,gps); }
     private Pan pan = Pan.IDLE;
     private int target, gotoSign;
     private long nextStop, nextTiltStop, lastPanMotion, nextTiming, nextGotoSample;
@@ -44,12 +61,13 @@ final class Ltf {
     private int encoderMisses, bestRemaining, noProgressSamples;
     private int lastPanCount;
     private long lastEncoderReadMs;
+    private long moveDecisionReceived;
     private Long failedPanFix, failedTiltFix;
     private boolean rangeHold, wave, wide, tiltActive, tiltStop, programmingPan;
     private String status, panIssue;
 
     Ltf(GoTo mount, GoTo.MountSetup setup, GoTo.Reference reference, Gpf gps,
-        BooleanSupplier active, Supplier<Gpf.AimOptions> nextOptions, GoTo.PanTiming timing, Speeds speeds, long windowMs, double toleranceM, double awayToleranceFactor, Integer tiltPeriod) {
+        BooleanSupplier active, Selection nextOptions, GoTo.PanTiming timing, Speeds speeds, long windowMs, double toleranceM, double awayToleranceFactor, Integer tiltPeriod, double tiltToleranceDeg) {
         this.mount = mount;
         this.setup = setup;
         this.reference = reference;
@@ -63,6 +81,7 @@ final class Ltf {
         this.toleranceM = toleranceM;
         this.awayToleranceM = toleranceM * awayToleranceFactor;
         this.tiltPeriod = tiltPeriod;
+        this.tiltToleranceDeg = tiltToleranceDeg;
     }
 
     static GoTo connection(GoTo.SocketFactory currentRoute, java.net.InetSocketAddress endpoint, GoTo.Trace log) {
@@ -101,6 +120,7 @@ final class Ltf {
                     }
                 }
             } finally {
+                if(trim!=null) trim.close(mount.trace,gps);
                 if (interrupted) Thread.currentThread().interrupt();
             }
         }
@@ -111,12 +131,18 @@ final class Ltf {
         Gpf.AimOptions requested = nextOptions.get();
         if (!requested.equals(observedOptions)) {
             mount.trace.event("ltf_options_observed", "side", requested.side(), "useLead", requested.useLead(),
-                "pending", moveOptions != null && !requested.equals(moveOptions));
+                "selectedLeadM",requested.leadM(),"selectionId",requested.revision(),
+                "pending", moveOptions != null && !requested.sameAim(moveOptions));
             observedOptions = requested;
         }
         boolean nextWave = gps.effectivePanWindow(mount.time(), windowMs);
+        if (gpsGeneration != gps.generation()) {
+            gpsGeneration = gps.generation();
+            clearReference("GPS source reset");
+        }
         if (nextWave != wave) {
             wave = nextWave;
+            clearReference("Wave window changed");
             mount.trace.event("ltf_window", "active", wave);
         }
         boolean nextWide = mount.time() < gps.oppositeZoomUntil(windowMs);
@@ -136,7 +162,10 @@ final class Ltf {
                 "packet", fix == null ? null : fix.packet());
             if (pan != Pan.IDLE) requirePanStop("GTi command or status failed");
         } finally { programmingPan = false; }
-        if (active.getAsBoolean() && (rangeHold || tiltStop || (encoderMisses == 0 && pan != Pan.STOPPING)))
+        boolean allowTilt=encoderMisses==0 && pan!=Pan.STOPPING;
+        boolean manual=trim!=null && trim.poll(mount,gps,reference,setup.tiltCpr(),tiltPeriod,
+            !rangeHold && !tiltStop && allowTilt,active,()->{tiltStop=true;tiltActive=true;});
+        if (active.getAsBoolean() && (rangeHold || tiltStop || (!manual && allowTilt)))
             tickTilt(gps.fresh(mount.time()));
         return fix;
     }
@@ -151,12 +180,24 @@ final class Ltf {
             return;
         }
         if (rangeHold) {
+            clearReference("Inside minimum range");
             if (pan != Pan.IDLE || mount.panMoving()) requirePanStop("Inside minimum range");
             else idleReason(fix,"Inside minimum range",null,null);
             return;
         }
         if (pan == Pan.GOTOF) {
             if (!mount.panMoving()) {
+                // A stopped motor may have fallen short. Do not suppress recovery with the new reference.
+                if (!wave && gotoReference != null) {
+                    int end = mount.readPan().count();
+                    double range = rawRange(activeTargetFix);
+                    double residual = Math.abs(step(target,end)) * (2*Math.PI/setup.panCpr()) * range;
+                    if (residual > toleranceM) {
+                        failedPanFix = moveDecisionReceived;
+                        mount.trace.event("gotof_short_stop","packet",activeTargetFix.packet(),"remainingM",residual,"encoderCount",end,"target",target);
+                        clearReference("GoTo stopped short");
+                    }
+                }
                 idle();
                 mount.trace.event("gotof_finished", "confirmed", true);
             } else if (wave && gotoSign != motorSign(moveOptions)) {
@@ -177,6 +218,10 @@ final class Ltf {
                         "noProgressMs", now - lastPanMotion, "samples", noProgressSamples);
                     requirePanStop("GoTo encoder stopped advancing");
                 }
+            }
+            if (!wave && pan == Pan.GOTOF && fix != null && fix != lastDeferredFix && fix != activeTargetFix) {
+                lastDeferredFix = fix;
+                logReference(fix, moveOptions, checkReference(fix,moveOptions), "defer until standstill", activeTargetFix);
             }
             return;
         }
@@ -215,17 +260,28 @@ final class Ltf {
         GoTo.PanSample baseline=mount.readPan();
         int count=baseline.count();
         int rideSign = motorSign(options);
-        GoTo.Point aim = gps.aim(fix, options);
+        ReferenceCheck check = wave ? null : checkReference(fix,options);
+        // A lead edit inside the radius changes the aim, not the raw GPS reference.
+        Gpf.Fix source = check!=null && "selection changed".equals(check.decision()) ? gotoReference : fix;
+        GoTo.Point aim = gps.aim(source, options);
         double bearing = bearing(aim);
         double heading = GoTo.panHeading(count, reference, setup.panCpr());
-        double range = Geo.distance(reference.pivot().lat(), reference.pivot().lon(), fix.raw().lat(), fix.raw().lon());
+        double range = rawRange(source);
         double gap = range * Math.toRadians(Geo.delta(bearing, heading));
         int goal = GoTo.panTarget(bearing, reference, setup.panCpr());
         int delta = step(goal, count);
         boolean towardRideSide = delta * rideSign > 0;
-        double gotoTolerance = towardRideSide ? toleranceM : awayToleranceM;
-        if (delta == 0 || (wave ? !towardRideSide : Math.abs(gap) <= gotoTolerance)) {
-            idleReason(fix,delta==0?"Already aimed":wave?"Target behind selected HS direction":"Inside GoTo tolerance",gap,wave?null:gotoTolerance);
+        Double gotoTolerance = check == null ? null : check.limit();
+        if (check != null && check.hold()) {
+            if (idleLogged != fix) logReference(fix,options,check,"hold",gotoReference);
+            double heldGap=rawRange(gotoReference)*Math.toRadians(Geo.delta(bearing(gps.aim(gotoReference,options)),heading));
+            idleReason(fix,"Inside GPS reference tolerance",heldGap,gotoTolerance);
+            return;
+        }
+        if (delta == 0 || (wave && !towardRideSide)) {
+            if (check != null && canStart(fix,false) && options.equals(nextOptions.get()))
+                acceptReference(fix,source,options,check,"already aimed");
+            idleReason(fix,delta==0?"Already aimed":"Target behind selected HS direction",gap,gotoTolerance);
             return;
         }
         if (!canStart(fix, wave)) { idleReason(fix,"Fix or wave window changed before Start",gap,null); return; }
@@ -254,10 +310,11 @@ final class Ltf {
             mount.setAbsoluteTarget(1, commandedTarget);
         }
         if (!canStart(fix, wave)) { idleReason(fix,"Fix or wave window changed before Start",gap,null); return; }
-        if (!options.equals(nextOptions.get())) { idleReason(fix,"Selection changed during preparation",gap,null); return; }
+        if (!nextOptions.latch(options)) { idleReason(fix,"Selection changed during preparation",gap,null); return; }
         moveOptions = options;
         gps.beginMove(options.side());
-        activeTargetFix=fix;
+        activeTargetFix=source;
+        moveDecisionReceived=fix.received();
         pan = wave ? Pan.HS : Pan.GOTOF; // Mark before Start, which may move the motor even when its reply is lost.
         target = wave ? goal : commandedTarget;
         lastPanCount = count;
@@ -268,14 +325,57 @@ final class Ltf {
         bestRemaining = Math.abs(delta);
         final Integer sentPeriod=period;
         long ack = mount.startAxis(1, sent -> mount.trace.event("ltf_pan_start_sent", "mode", pan.name(),
-            "packet", fix.packet(), "target", target, "signedGapM", gap, "sentMs", sent, "surferRangeM",range,"encoderCount",count,"encoderReadMs",baseline.timeMs(),"headingDeg",heading,
+            "packet",source.packet(),"aimSourcePacket",source.packet(),"decisionPacket",fix.packet(),"selectionId",options.revision(),
+            "target", target, "signedGapM", gap, "sentMs", sent, "surferRangeM",range,"encoderCount",count,"encoderReadMs",baseline.timeMs(),"headingDeg",heading,
             "waveWindowId",wave?windowId:null,"speedReason",!wave?null:restart?"range restart":"first HS in wave window",
             "hsSidereal",wave?rate:null,"period",sentPeriod,"baselineKmh",wave && restart?speeds.baseline():null,
             "appliedMultiplier",wave?(restart?speeds.multiplier():1.0):null,
             "rideSide", options.side(), "useLead", options.useLead(), "signedLeadM", gps.signedLead(options),
-            "aimLatitude", aim.lat(), "aimLongitude", aim.lon(), "gotoToleranceM", wave ? null : gotoTolerance));
+            "aimLatitude", aim.lat(), "aimLongitude", aim.lon(), "gotoToleranceM", gotoTolerance));
         if (wave) lastStartedHsWindow=windowId;
-        mount.trace.event("ltf_pan_start_ack", "mode", pan.name(), "packet", fix.packet(), "replyMs", ack);
+        mount.trace.event("ltf_pan_start_ack","mode",pan.name(),"packet",source.packet(),"decisionPacket",fix.packet(),
+            "aimSourcePacket",source.packet(),"selectionId",options.revision(),"signedLeadM",gps.signedLead(options),"replyMs",ack);
+        if (check != null) acceptReference(fix,source,options,check,"GoTo Start acknowledged");
+    }
+
+    private double rawRange(Gpf.Fix fix) {
+        return Geo.distance(reference.pivot().lat(),reference.pivot().lon(),fix.raw().lat(),fix.raw().lon());
+    }
+
+    private ReferenceCheck checkReference(Gpf.Fix fix, Gpf.AimOptions options) {
+        if (gotoReference == null) return new ReferenceCheck("initial",null,null,"acquire");
+        var a=gotoReference.raw(); var b=fix.raw();
+        double distance=Geo.distance(a.lat(),a.lon(),b.lat(),b.lon());
+        double turn=Geo.delta(bearing(b),bearing(a));
+        boolean radial=Math.abs(turn)<1e-7;
+        boolean away=!radial && turn*options.side()<0;
+        double limit=away?awayToleranceM:toleranceM;
+        // Coordinate round-off at an exact metre boundary is below a micrometre.
+        String decision=distance>limit+1e-6?"displaced":!options.sameAim(referenceOptions)?"selection changed":"hold";
+        return new ReferenceCheck(radial?"radial":away?"away":"ride",distance,limit,decision);
+    }
+
+    private void logReference(Gpf.Fix fix,Gpf.AimOptions options,ReferenceCheck check,String action,Gpf.Fix aimFix) {
+        GoTo.Point aim=gps.aim(aimFix,options);
+        mount.trace.event("gotof_reference","packet",fix.packet(),"referencePacket",gotoReference==null?null:gotoReference.packet(),
+            "displacementM",check.distance(),"displacementSide",check.side(),"gotoToleranceM",check.limit(),
+            "eligibility",check.decision(),"decision",action,"aimSourcePacket",aimFix.packet(),"rideSide",options.side(),
+            "selectionId",options.revision(),"signedLeadM",gps.signedLead(options),"aimLatitude",aim.lat(),"aimLongitude",aim.lon());
+    }
+
+    private void acceptReference(Gpf.Fix fix,Gpf.Fix source,Gpf.AimOptions options,ReferenceCheck check,String action) {
+        logReference(fix,options,check,action,source);
+        gotoReference=source;
+        referenceOptions=options;
+        lastDeferredFix=null;
+    }
+
+    private void clearReference(String reason) {
+        if (gotoReference != null)
+            mount.trace.event("gotof_reference_reset","referencePacket",gotoReference.packet(),"reason",reason);
+        gotoReference=null;
+        referenceOptions=null;
+        lastDeferredFix=null;
     }
 
     private int motorSign(Gpf.AimOptions options) {
@@ -316,6 +416,7 @@ final class Ltf {
         pan = Pan.IDLE;
         gps.finishMove();
         moveOptions = null;
+        nextOptions.release();
         activeTargetFix = null;
         encoderMisses = 0;
         encoderMissingSince = -1;
@@ -365,6 +466,7 @@ final class Ltf {
 
     private void requirePanStop(String reason,Integer crossingCount) {
         if (pan != Pan.STOPPING) {
+            if (pan == Pan.GOTOF) clearReference(reason);
             nextStop = 0;
             mount.trace.event("ltf_pan_stop_decision", "mode", pan.name(), "reason", reason, "target", target,
                 "packet",activeTargetFix==null?null:activeTargetFix.packet(),"encoderCount",crossingCount,"encoderReadMs",crossingCount==null?null:lastEncoderReadMs,
@@ -398,9 +500,9 @@ final class Ltf {
             var pivot = reference.pivot();
             double range = Geo.distance(pivot.lat(), pivot.lon(), raw.lat(), raw.lon());
             int count = mount.readEncoder(2).count();
-            int goal = GoTo.tiltTarget(Geo.elevation(range, pivot.elevation(), raw.elevation()), reference, setup.tiltCpr());
+            int goal = GoTo.tiltTarget(Geo.elevation(range, pivot.elevation(), gps.targetElevation()), reference, setup.tiltCpr());
             int delta = GoTo.delta(goal, count);
-            if (Math.abs(delta * 360.0 / setup.tiltCpr()) <= .5 || !canStart(fix, wave)) return;
+            if (Math.abs(delta * 360.0 / setup.tiltCpr()) <= tiltToleranceDeg || !canStart(fix, wave)) return;
             mount.setPositionMode(2, "2", delta);
             mount.setStepPeriod(2, tiltPeriod);
             mount.setAbsoluteTarget(2, goal);

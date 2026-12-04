@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 
 public class LtfSettingsTest {
     @Test public void badLtfFieldsDoNotBlockSharedSettingsLoadSaveOrLtReplay() throws Exception {
-        for (int i=FmService.LTF_LEAD;i<=FmService.LTF_RESTART_MULT;i++) {
+        for (int i=FmService.LTF_LEAD;i<=FmService.LTF_TILT_TOLERANCE;i++) {
             String key=FmService.KEYS[i];
             for (Object bad:new Object[]{"bad",JSONObject.NULL,new JSONObject(),false}) {
                 JSONObject file=new JSONObject().put(key,bad);
@@ -41,11 +41,66 @@ public class LtfSettingsTest {
         assertEquals("8",fields.getString("Wave ride speed threshold (km/h)"));
     }
 
+    @Test public void tiltToleranceIsIndependentAndSaved() throws Exception {
+        String[] defaults=FmService.DEFAULTS.clone();
+        int index=FmService.LTF_TILT_TOLERANCE;
+        String key=FmService.KEYS[index];
+        var file=new JSONObject();
+        SettingsFile.upgradeSettingsFields(file,defaults);
+        assertEquals("0.5",file.getString(key));
+        file.put(key,"1.25");
+        var s=SettingsFile.readSnapshot(file,defaults);
+        assertEquals("",FmService.ltfSettingsBlock(s.values()));
+        assertEquals("1.25",s.document().getJSONObject("settings").getString(key));
+        s.values()[index]="-0.1";
+        assertTrue(FmService.ltfSettingsBlock(s.values()).contains(key));
+        FmService.validateLiveSettings(s.values());
+    }
+
+    @Test public void leadSelectionsSurviveAFileRoundTripAndZeroDoesNotBlockLaunch() throws Exception {
+        var original=new JSONObject().put("LTF lead distance (m)","1").put("Target elevation (m)","3.2");
+        var disk=SettingsFile.readSnapshot(original,FmService.DEFAULTS);
+        var v=disk.values().clone();
+        var c=new LtfLeadControls(-1,1,0);
+        var records=new java.util.ArrayList<String>();
+        var saves=new LtfLeadSaves((action,o)->LtfLeadSaves.patch(v,action,o),msg->fail(msg));
+        for(var act:new String[]{"decrease","disable","switch side"}){c.edit(act,1,1L);saves.submit(act,c.get());}
+        saves.finish((event,fields)->records.add(event));
+        assertEquals(java.util.List.of("ltf_lead_saved","ltf_lead_saved"),records);
+        var doc=disk.withValues(v).document();
+        var reloaded=SettingsFile.fromDocument(doc,FmService.DEFAULTS).values();
+        assertEquals("3.2",reloaded[11]);assertEquals("",FmService.ltfSettingsBlock(reloaded));
+        var restarted=new LtfLeadControls(-1,Double.parseDouble(reloaded[FmService.LTF_LEAD]),Boolean.parseBoolean(reloaded[FmService.LTF_USE_LEAD]),0);
+        assertFalse(restarted.get().useLead());assertEquals(0,restarted.get().leadM(),0);
+        assertEquals("true",disk.values()[FmService.LTF_USE_LEAD]);
+        reloaded[FmService.LTF_USE_LEAD]="bad";
+        assertTrue(FmService.ltfSettingsBlock(reloaded).contains("LTF use lead"));FmService.validateLiveSettings(reloaded);
+    }
+
+    @Test public void savedSharedHeightCannotBypassLandmarkOrPrestartSightCheck() throws Exception {
+        String[] v=FmService.DEFAULTS.clone();
+        new LandmarkCalibration(90,0).saveReference(v,new GoTo.Encoders(8000,9000));
+        var s=new LandmarkCalibration.Session();s.captured(v);
+        assertTrue(s.surferSetupBlock(v).contains("confirm"));
+        s.verifiedElevation(v,new TargetElevationCheck.Confirmation(Double.parseDouble(v[11]),250));
+        assertEquals("",s.surferSetupBlock(v));
+        v[11]="2.437";s.checkTargetValue(v);
+        assertFalse(s.surferSetupBlock(v).isEmpty());
+        s.verifiedElevation(v,new TargetElevationCheck.Confirmation(2.437,250));
+        var doc=SettingsFile.readSnapshot(new JSONObject(),v).document();
+        String[] next=SettingsFile.fromDocument(doc,FmService.DEFAULTS).values();
+        assertEquals("2.437",next[11]);assertEquals("",s.surferSetupBlock(next));
+        var restarted=new LandmarkCalibration.Session();assertTrue(restarted.surferSetupBlock(next).contains("Calibrate"));
+        restarted.captured(next);assertTrue(restarted.surferSetupBlock(next).contains("confirm"));
+    }
+
     @Test public void validateLtfRelationshipsAtLaunchAndKeepLtValidation() {
         String[] s=FmService.DEFAULTS.clone();
         assertEquals("",FmService.ltfSettingsBlock(s));
         s[FmService.LTF_TOLERANCE]=s[FmService.LTF_LEAD];
-        assertTrue(FmService.ltfSettingsBlock(s).contains("smaller"));
+        assertEquals("",FmService.ltfSettingsBlock(s));
+        s[FmService.LTF_LEAD]="0";
+        assertEquals("",FmService.ltfSettingsBlock(s));
         s[FmService.LTF_TOLERANCE]="1.5"; s[FmService.LTF_AWAY_TOLERANCE]="1.7e308";
         assertTrue(FmService.ltfSettingsBlock(s).contains("finite"));
         s[FmService.LTF_AWAY_TOLERANCE]="1.5"; s[FmService.LTF_OPPOSITE_ZOOM]="1.1";

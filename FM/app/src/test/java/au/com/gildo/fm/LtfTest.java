@@ -31,6 +31,7 @@ public class LtfTest {
     private final GoTo mount = new GoTo(new GoTo.Model() {
         public long time() { return now; }
         public String reply(String command, long at) throws IOException {
+            if(command.equals("j2") && loseTiltRead) throw new IOException("No tilt encoder");
             if(routeOffline) throw new IOException("Wi-Fi route lost");
             commands.add(command);
             if(command.equals("f1") && reportsMoving) return "011";
@@ -51,12 +52,171 @@ public class LtfTest {
             return reply;
         }
     }, trace);
-    private final Gpf gps = new Gpf(pivot, 0, 2000, 5, 50, 12, 2, this::selectedSide, trace);
-    private Gpf.AimOptions options = new Gpf.AimOptions(-1, true);
+    private final Gpf gps = new Gpf(pivot, 0, 2000, 5, 50, 12, this::selectedSide, trace);
+    private Gpf.AimOptions options = new Gpf.AimOptions(-1, true,2,0);
     private final Ltf ltf = new Ltf(mount, new GoTo.MountSetup(ReplayMount.CPR, ReplayMount.CPR, "", ""),
-        new GoTo.Reference(pivot, 0, 0, MID, MID, 1, -1), gps, () -> true, () -> options, ReplayMount.PAN, new Ltf.Speeds(800,9,1.1), 60_000, 1.5, 1.5, null);
+        new GoTo.Reference(pivot, 0, 0, MID, MID, 1, -1), gps, () -> true, () -> options, ReplayMount.PAN, new Ltf.Speeds(800,9,1.1), 60_000, 1.5, 1.5, null, 0.5);
+
+    @Test public void tiltToleranceAppliesBeforeAndDuringRideWithoutBlockingPan() {
+        for (boolean ride : new boolean[]{false,true}) {
+            for (double tolerance : new double[]{0.25,0.5,1.0}) {
+                var sent = new ArrayList<String>();
+                var sim = new ReplayMount(() -> now,MID,MID);
+                var motor = new GoTo(new GoTo.Model() {
+                    public long time() { return now; }
+                    public String reply(String command,long at) throws IOException {
+                        sent.add(command); return sim.reply(command,at);
+                    }
+                },trace);
+                var source = new Gpf(pivot,0,2000,5,50,12,()->-1,trace);
+                // 720 encoder counts/revolution gives an exact 0.5 degree error on this fix.
+                var controller = new Ltf(motor,new GoTo.MountSetup(ReplayMount.CPR,720,"",""),
+                    new GoTo.Reference(pivot,0,0,MID,MID,1,-1),source,()->true,()->options,
+                    ReplayMount.PAN,new Ltf.Speeds(800,9,1.1),60_000,1.5,1.5,1000,tolerance);
+                for(double bearing : ride?new double[]{356.5,356}:new double[]{356}) {
+                    now+=500;
+                    var pos=Geo.destination(pivot,bearing,250);
+                    source.observe(LoRaTelemetry.parse(String.format(Locale.ROOT,
+                        "RX,GPS,%d,%d,%.12f,%.12f,8,1,-80,8,0",++sequence,now,pos.lat(),pos.lon())),now,null);
+                }
+                controller.tick();
+                assertEquals(ride?"HS":"GOTOF",last.get("ltf_pan_start_sent").get("mode"));
+                assertTrue(sent.contains("j2"));
+                assertEquals(tolerance<0.5,sent.contains("J2"));
+            }
+        }
+    }
+
+    private boolean loseTiltRead;
+    private Ltf trimController(LtfTiltAdjustment.Save save) {
+        var c=new Ltf(mount,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
+            new GoTo.Reference(pivot,0,0,MID,MID,1,-1),gps,()->true,()->options,ReplayMount.PAN,
+            new Ltf.Speeds(800,9,1.1),60000,1.5,1.5,1000,.5);
+        c.enableTiltAdjustment(new LtfTiltAdjustment(save,()->true));
+        return c;
+    }
+
+    @Test public void optionalManualNudgesUseFreshRangeAndMeasuredTiltWithoutStoppingPan() {
+        var heights=new ArrayList<Double>();
+        var c=trimController((old,result)->heights.add(result.height()));
+        fix(45,250);
+        // Automatic tilt is inside its tolerance. The manual tap still commands the axis.
+        c.tick();assertFalse(commands.contains("J2"));assertTrue(heights.isEmpty());
+        c.nudgeTilt(1,now); c.tick();assertFalse(c.canNudgeTilt());assertTrue(heights.isEmpty());
+        assertEquals(1,commands.stream().filter("J2"::equals).count());
+        now+=500;fix(45,250);c.tick();assertTrue(c.canNudgeTilt());
+        assertEquals(2+250*Math.tan(Math.toRadians(.1)),heights.get(0),.002);
+        assertEquals(heights.get(0),gps.targetElevation(),0);
+        assertEquals(1L,last.get("ltf_tilt_height_saved").get("tapPacket"));
+        assertEquals(2L,last.get("ltf_tilt_height_saved").get("packet"));
+        c.nudgeTilt(-1,now);c.tick();now+=500;fix(45,250);c.tick();
+        assertEquals(2,heights.get(1),.002);assertEquals(1,commands.stream().filter("J1"::equals).count());
+        assertFalse(commands.contains("K1"));
+    }
+    @Test public void staleGpsDuringTrimDoesNotChangeHeight() {
+        var c=trimController((v,r)->fail("Unexpected save"));fix(45,250);
+        c.nudgeTilt(1,now);c.tick();now+=2100;c.tick();
+        assertEquals(0,gps.targetElevation(),0);
+        assertTrue(c.tiltMessage().contains("not saved"));assertFalse(commands.contains("K1"));
+    }
+    @Test public void trimEncoderFailureDoesNotSaveOrStopPan() {
+        var c=trimController((v,r)->fail("Unexpected save"));fix(45,250);
+        c.nudgeTilt(1,now);c.tick();now+=550;loseTiltRead=true;c.tick();
+        assertTrue(c.tiltMessage().contains("not saved"));assertEquals(0,gps.targetElevation(),0);
+        assertFalse(commands.contains("K1"));
+    }
+    @Test public void trimStorageFailureKeepsHeightAndReleasesControls() {
+        var c=trimController((v,r)->{throw new IOException("Disk unavailable");});fix(45,250);
+        c.nudgeTilt(-1,now);c.tick();now+=600;c.tick();
+        assertEquals(0,gps.targetElevation(),0);assertTrue(c.tiltMessage().contains("Disk unavailable"));assertTrue(c.canNudgeTilt());
+    }
+    @Test public void panContinuesAndNoAutomaticTiltRevertsWhileSettingsWriteIsPending() {
+        var queue=new ArrayList<Runnable>();
+        var c=new Ltf(mount,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
+            new GoTo.Reference(pivot,0,0,MID,MID,1,-1),gps,()->true,()->options,ReplayMount.PAN,
+            new Ltf.Speeds(800,9,1.1),60000,1.5,1.5,1000,.5);
+        c.enableTiltAdjustment(new LtfTiltAdjustment((old,h)->{},()->true,()->{},queue::add));
+        fix(60,250); c.nudgeTilt(1,now);c.tick();now+=500;fix(60,250);c.tick();
+        assertEquals(1,queue.size());assertFalse(c.canNudgeTilt());assertEquals(0,gps.targetElevation(),0);
+        var samples=java.util.Collections.frequency(commands,"j1");
+        now+=650;fix(60,250);c.tick();
+        assertTrue(java.util.Collections.frequency(commands,"j1")>samples);
+        assertEquals(1,java.util.Collections.frequency(commands,"J2"));
+        queue.remove(0).run();c.tick();
+        assertTrue(c.canNudgeTilt());assertTrue(gps.targetElevation()>2);
+    }
+
+    @Test public void simulatedOrDisabledTiltCannotNudge() {
+        var c=new LtfTiltAdjustment((v,r)->fail("Unexpected save"),()->false);
+        c.request(1,now,gps);assertFalse(c.available());assertFalse(ltf.canNudgeTilt());
+        assertEquals("",c.message());
+    }
 
     private int selectedSide() { return options.side(); }
+
+    private Ltf liveControls(LtfLeadControls c) {
+        return new Ltf(mount,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
+            new GoTo.Reference(pivot,0,0,MID,MID,1,-1),gps,()->true,c,ReplayMount.PAN,
+            new Ltf.Speeds(800,9,1.1),60_000,1.5,1.5,null,0.5);
+    }
+
+    @Test public void rapidEditsDuringGotoAreAllLoggedAndLastIsAppliedFromOriginalReference() {
+        var c=new LtfLeadControls(-1,15,now);
+        var l=liveControls(c);
+        fix(0,100); l.tick();
+        assertEquals(-15.0,last.get("ltf_pan_start_sent").get("signedLeadM"));
+        for(int i=1;i<=3;i++) c.edit("decrease",now+i,l.freshPacket(now+i));
+        now+=500;fix(.2,100);l.tick();
+        assertEquals(15.0,l.activeOptions().appliedM(),0);
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        assertFalse(commands.contains("K1"));
+        var rows=new ArrayList<java.util.Map<String,Object>>();
+        c.drain((e,fields)->{trace.event(e,fields);rows.add(last.get(e));});
+        assertEquals(3,rows.size());
+        for(int i=0;i<3;i++){
+            var r=rows.get(i); assertEquals((long)i+1,r.get("changeElapsedMs"));
+            assertEquals((long)i+1,r.get("selectionId"));assertEquals(1L,r.get("packet"));
+            assertEquals(15.0-i,r.get("previousLeadM"));assertEquals(14.0-i,r.get("selectedLeadM"));
+            assertEquals(true,r.get("pending"));assertEquals(-15.0,r.get("activeSignedLeadM"));
+        }
+        now+=4_000;fix(.2,100);l.tick();l.tick();
+        assertEquals(2,commands.stream().filter("J1"::equals).count());
+        var ack=last.get("ltf_pan_start_ack");
+        assertEquals(1L,ack.get("aimSourcePacket"));assertEquals(3L,ack.get("decisionPacket"));
+        assertEquals(3L,ack.get("selectionId"));assertEquals(-12.0,ack.get("signedLeadM"));
+        assertEquals(1L,last.get("gotof_reference").get("aimSourcePacket"));
+        assertEquals(15,new LtfLeadControls(-1,15,now).get().leadM(),0);
+    }
+
+    @Test public void idleEditReaimsWithoutNewFixButExpiredFixCannotStart() {
+        var c=new LtfLeadControls(-1,2,now);var l=liveControls(c);
+        fix(0,100);l.tick();now+=1000;l.tick(); // Finished.
+        c.edit("increase",now,l.freshPacket(now));l.tick();
+        assertEquals(2,commands.stream().filter("J1"::equals).count());
+        assertEquals(-3.0,last.get("ltf_pan_start_ack").get("signedLeadM"));
+        now+=4000;l.tick();
+        c.edit("disable",now,l.freshPacket(now));l.tick();
+        assertNull(l.freshPacket(now));assertEquals(2,commands.stream().filter("J1"::equals).count());
+        fix(.3,100);l.tick();assertEquals(0.0,Math.abs((double)last.get("ltf_pan_start_ack").get("signedLeadM")),0.0);
+        assertEquals(1L,last.get("ltf_pan_start_ack").get("aimSourcePacket"));
+        now+=1200;l.tick();c.edit("increase",now,l.freshPacket(now));l.tick(); // Adjust remembered value while off.
+        assertEquals(3,commands.stream().filter("J1"::equals).count());
+        c.edit("enable",now,l.freshPacket(now));l.tick();
+        assertEquals(-4.0,last.get("ltf_pan_start_ack").get("signedLeadM"));
+    }
+
+    @Test public void hsUsesLatchedLeadOnEveryFixUntilNextStart() {
+        var c=new LtfLeadControls(-1,2,now);var l=liveControls(c);
+        fix(0,100);now+=500;fix(356.5,100);l.tick();
+        c.edit("increase",now,l.freshPacket(now));now+=100;fix(356.4,100);l.tick();
+        assertEquals(-2.0,last.get("ltf_pan_sample").get("signedLeadM"));
+        assertFalse(commands.contains("K1"));assertEquals(1,commands.stream().filter("J1"::equals).count());
+        encoderOverride=MID-ReplayMount.CPR/60;now+=100;l.tick();l.tick();
+        now+=500;fix(354,100);l.tick();
+        assertEquals(2,commands.stream().filter("J1"::equals).count());
+        assertEquals("HS",last.get("ltf_pan_start_ack").get("mode"));
+        assertEquals(-3.0,last.get("ltf_pan_start_ack").get("signedLeadM"));
+    }
 
     private void fix(double bearing, double range) {
         var p = Geo.destination(pivot, bearing, range);
@@ -142,7 +302,7 @@ public class LtfTest {
         fix(30, 100);
         ltf.tick();
         String originalTarget = commands.stream().filter(c -> c.startsWith("S1")).findFirst().orElseThrow();
-        options = new Gpf.AimOptions(1, false);
+        options = new Gpf.AimOptions(1, false,2,0);
         now += 500;
         fix(30, 100);
         ltf.tick();
@@ -165,7 +325,7 @@ public class LtfTest {
         fix(356, 100);
         ltf.tick();
         assertTrue(commands.contains("G131"));
-        options = new Gpf.AimOptions(1, false);
+        options = new Gpf.AimOptions(1, false,2,0);
 
         now += 1350; // At 800x the motor has swept about 4.51 degrees.
         fix(356, 100);
@@ -214,20 +374,101 @@ public class LtfTest {
         assertEquals(normal.target,restored.target);
     }
 
-    @Test public void gotoAllowsMoreErrorBeforeTurningAwayFromSelectedSide() {
-        fix(Math.toDegrees(4.0 / 100), 100); // Lead point is 2 m CW, away from ACW.
+    // Signed straight-line displacement from the original surfer fix, at a fixed mount range.
+    private void offset(double metres,long dt) {
+        now+=dt;
+        fix(Math.toDegrees(2*Math.asin(metres/200)),100);
         ltf.tick();
-        assertFalse(commands.contains("J1"));
-        now += 500;
-        fix(Math.toDegrees(4.5 / 100), 100); // Lead point is now 2.5 m CW.
-        ltf.tick();
-        assertTrue(commands.contains("J1"));
     }
 
-    @Test public void gotoTurnsTowardSelectedSideAtBaseTolerance() {
-        fix(Math.toDegrees(.25 / 100), 100); // Lead point is 1.75 m ACW.
-        ltf.tick();
-        assertTrue(commands.contains("J1"));
+    @Test public void gotoKeepsReferenceUntilAwayDisplacementExceedsMultipliedRadius() {
+        offset(0,0); // Acquire the first fix, including the 2 m ACW lead.
+        offset(0,1000); // Standstill.
+        offset(2.25,1000);
+        var hold=last.get("gotof_reference");
+        assertEquals("hold",hold.get("decision"));
+        assertEquals("away",hold.get("displacementSide"));
+        assertEquals(2.25,(Double)hold.get("gotoToleranceM"),0);
+        assertEquals(1L,hold.get("referencePacket"));
+        // The new target is only just beyond the threshold and the requested motor turn is CW.
+        offset(2.26,500);
+        assertEquals("GoTo Start acknowledged",last.get("gotof_reference").get("decision"));
+        assertEquals((long)sequence,lastStartPacket);
+        assertEquals(-2.0,last.get("gotof_reference").get("signedLeadM"));
+    }
+
+    @Test public void givenReferenceSequenceAdvancesOnFourthFixAndMeasuresFromNewRawPosition() {
+        offset(0,0); long initial=sequence;
+        now+=1000;ltf.tick(); // Acquire then finish the first GoTo.
+        for(double m : new double[]{-.6,-.5,-.8}) {
+            offset(m,500);
+            assertEquals(initial,last.get("gotof_reference").get("referencePacket"));
+            assertEquals("hold",last.get("gotof_reference").get("decision"));
+        }
+        offset(-1.6,500); long next=sequence;
+        var update=last.get("gotof_reference");
+        assertEquals("ride",update.get("displacementSide"));
+        assertEquals(initial,update.get("referencePacket"));
+        assertEquals(next,update.get("aimSourcePacket"));
+        assertEquals(1.6,(Double)update.get("displacementM"),.00001);
+        assertEquals(-2.0,update.get("signedLeadM"));
+        var endpoint=gps.aim(gps.fresh(now),options);
+        assertEquals(endpoint.lat(),(Double)update.get("aimLatitude"),1e-10);
+        assertEquals(endpoint.lon(),(Double)update.get("aimLongitude"),1e-10);
+        now+=1000;ltf.tick();offset(-2.0,500);
+        assertEquals(next,last.get("gotof_reference").get("referencePacket"));
+        assertEquals(.4,(Double)last.get("gotof_reference").get("displacementM"),.0001);
+        assertEquals(next,lastStartPacket);
+    }
+
+    @Test public void holdsAtRideSideEqualityAndWaveOpensBeforeReturningToReference() {
+        offset(0,0); now+=1000;ltf.tick();
+        offset(-1.5,1000);
+        assertEquals("hold",last.get("gotof_reference").get("decision"));
+        offset(2,2000); // Slow move toward peak, no wave and below the away-side radius.
+        assertEquals("hold",last.get("gotof_reference").get("decision"));
+        offset(.2,500); // Still CW of #1 but moved 1.8 m ACW in 0.5 s.
+        assertEquals(true,last.get("ltf_window").get("active"));
+        assertTrue(gps.inWaveWindow(now,60000));
+        assertTrue((Double)last.get("gotof_reference").get("displacementM") < 2.25);
+        assertEquals(1,events.stream().filter("gotof_reference_reset"::equals).count());
+    }
+
+    @Test public void missedGotoEndpointAllowsRecoveryEvenOnTheSameCoordinates() {
+        offset(0,0); encoderOverride=MID;
+        now+=1500;ltf.tick(); // Simulated status is stopped, but encoder is 2 m from the target.
+        assertTrue(events.contains("gotof_short_stop"));
+        ltf.tick();assertEquals(1,commands.stream().filter("J1"::equals).count());
+        offset(0,500);assertEquals(2,commands.stream().filter("J1"::equals).count());
+    }
+
+    @Test public void radialMoveUsesBaseRadiusAndCanAdvanceWithoutSendingAMotorCommand() {
+        options=new Gpf.AimOptions(1,false,2,0);
+        fix(0,100);ltf.tick(); // Already aligned. Save #1.
+        now+=1000;fix(0,101);ltf.tick();
+        assertEquals("hold",last.get("gotof_reference").get("decision"));
+        now+=1000;fix(0,101.7);ltf.tick();
+        var check=last.get("gotof_reference");
+        assertEquals("radial",check.get("displacementSide"));
+        assertEquals("already aimed",check.get("decision"));
+        assertEquals(1L,check.get("referencePacket"));
+        assertEquals(3L,check.get("aimSourcePacket"));
+        assertFalse(commands.contains("J1"));
+        gps.reset();now+=500;fix(0,101.7);ltf.tick();
+        assertNull(last.get("gotof_reference").get("referencePacket"));
+        assertEquals(4L,last.get("gotof_reference").get("aimSourcePacket"));
+    }
+
+    @Test public void latestFixAtStandstillReplacesIntermediateMoves() {
+        fix(30,100);ltf.tick();long original=lastStartPacket;
+        now+=1000;fix(31,100);ltf.tick();
+        now+=1000;fix(32,100);ltf.tick();
+        assertEquals("defer until standstill",last.get("gotof_reference").get("decision"));
+        assertEquals(original,last.get("gotof_reference").get("aimSourcePacket"));
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        now+=10000;fix(33,100);ltf.tick();ltf.tick();
+        assertEquals((long)sequence,lastStartPacket);
+        assertEquals(original,last.get("gotof_reference").get("referencePacket"));
     }
 
     @Test public void reconnectConfirmsStopBeforeResumingOnLatestFix() {
@@ -249,10 +490,10 @@ public class LtfTest {
 
     @Test public void sideChangeAndFastFixDoNotInterruptCorrectClockwiseGoto() {
         fix(20,100); ltf.tick(); // ACW selected, GoTo is moving CW.
-        options=new Gpf.AimOptions(1,false);
+        options=new Gpf.AimOptions(1,false,2,0);
         now+=500; fix(23,100); ltf.tick(); // Fast CW qualifies the next move.
         assertTrue(gps.inWaveWindow(now,60_000));
-        assertEquals(new Gpf.AimOptions(-1,true),ltf.activeOptions());
+        assertEquals(new Gpf.AimOptions(-1,true,2,0),ltf.activeOptions());
         assertFalse(commands.contains("K1"));
         now+=8_000; fix(30,100); ltf.tick(); // GoTo has finished.
         assertNull(ltf.activeOptions());
@@ -265,7 +506,7 @@ public class LtfTest {
     @Test public void pendingOppositeRideDoesNotInterruptOrExtendAnActiveHsRide() {
         fix(0,100); now+=500; fix(356.5,100); ltf.tick();
         assertTrue(commands.contains("G131"));
-        options=new Gpf.AimOptions(1,false);
+        options=new Gpf.AimOptions(1,false,2,0);
         reportsMoving=true;
         now+=59_500; fix(350,100); encoderOverride=MID-50; ltf.tick(); // Slow over the long interval.
         now+=500; fix(353.5,100); ltf.tick(); // New side qualifies exactly when old window expires.
@@ -276,7 +517,7 @@ public class LtfTest {
 
     @Test public void pendingSwitchDoesNotHideGenuineTakeoffOnActiveSide() {
         fix(20,100); ltf.tick(); // CW GoTo with ACW selected for this move.
-        options=new Gpf.AimOptions(1,false);
+        options=new Gpf.AimOptions(1,false,2,0);
         now+=500; fix(16.5,100); ltf.tick(); // Genuine ACW takeoff still interrupts the opposite GoTo.
         assertTrue(commands.contains("K1"));
     }
@@ -391,9 +632,11 @@ public class LtfTest {
     }
 
     @Test public void idleReasonRecordedOnceForAHeldFix() {
-        options=new Gpf.AimOptions(-1,false);fix(0.2,100); ltf.tick();ltf.tick();
-        assertEquals(1,events.stream().filter("ltf_pan_idle"::equals).count());
-        assertEquals("Inside GoTo tolerance",last.get("ltf_pan_idle").get("reason"));
+        options=new Gpf.AimOptions(-1,false,2,0);offset(0,0);offset(-.2,500);
+        long rows=events.stream().filter("ltf_pan_idle"::equals).count();
+        ltf.tick();
+        assertEquals(rows,events.stream().filter("ltf_pan_idle"::equals).count());
+        assertEquals("Inside GPS reference tolerance",last.get("ltf_pan_idle").get("reason"));
     }
 
     @Test public void rejectsJumpThenReacquiresAStableUsableFix() {

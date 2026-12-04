@@ -30,7 +30,7 @@ public class LtfReplayTest {
         assertEquals(-1,run.side().intValue());
         assertNull(run.geometry());
         var feed=new LtfReplay(run,10_000);
-        var gps=new Gpf(new GoTo.Point(-28,153,2),0,2000,5,50,12,2,()->1,(e,f)->{});
+        var gps=new Gpf(new GoTo.Point(-28,153,2),0,2000,5,50,12,()->1,(e,f)->{});
         feed.read(10_299,gps);
         assertNull(gps.fresh(10_299));
         feed.read(10_300,gps);
@@ -55,7 +55,7 @@ public class LtfReplayTest {
         var events=new ArrayList<String>();
         GoTo.Trace trace=(event,fields)->events.add(event);
         var feed=new LtfReplay(run,10_000);
-        var gps=new Gpf(new GoTo.Point(-28,153,2),0,2000,5,50,12,2,()->1,trace);
+        var gps=new Gpf(new GoTo.Point(-28,153,2),0,2000,5,50,12,()->1,trace);
         feed.read(10_801,gps);
         assertTrue(gps.fresh(10_801).riding());
         feed.read(11_500,gps);

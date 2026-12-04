@@ -5,35 +5,43 @@ import java.util.function.IntSupplier;
 /** GPS and fixed signed lead for one LTF session. */
 final class Gpf {
     record Fix(long packet, long received, GoTo.Point raw, boolean inRange, boolean riding) {}
-    record AimOptions(int side, boolean useLead) {}
+    record AimOptions(int side, boolean useLead, double leadM, long revision) {
+        double appliedM() { return useLead ? leadM : 0; }
+        boolean sameAim(AimOptions other) { return other!=null && side==other.side && appliedM()==other.appliedM(); }
+    }
 
     private final GoTo.Point pivot;
-    private final double elevation, maxAge, minimumRange, jumpKmh, rideKmh, leadDistance;
+    double targetElevation() { return elevation; }
+    void setTargetElevation(double metres) { elevation=metres; }
+    private double elevation;
+    private final double maxAge, minimumRange, jumpKmh, rideKmh;
     private final GoTo.Trace log;
     private final IntSupplier selectedSide;
     private LoRaTelemetry accepted, rejected;
-    private Fix latest;
+    private volatile Fix latest;
     private long lastSender = -1, lastRide = -1, lastOppositeRide = -1, rejectedSince;
     private int rejectedRepeats, moveSide;
     private long lastMoveRide = -1;
     private long windowDurationMs = 60_000, windowId;
+    private volatile long generation;
+    long generation() { return generation; }
     void configureWindow(long durationMs) { windowDurationMs = durationMs; }
     long windowId() { return windowId; }
 
     Gpf(GoTo.Point pivot, double elevation, double maxAge, double minimumRange, double jumpKmh,
-        double rideKmh, double leadDistance, IntSupplier selectedSide, GoTo.Trace log) {
+        double rideKmh, IntSupplier selectedSide, GoTo.Trace log) {
         this.pivot = pivot;
         this.elevation = elevation;
         this.maxAge = maxAge;
         this.minimumRange = Math.max(.1, minimumRange);
         this.jumpKmh = jumpKmh;
         this.rideKmh = rideKmh;
-        this.leadDistance = leadDistance;
         this.log = log;
         this.selectedSide = selectedSide;
     }
 
     void reset() {
+        generation++;
         accepted = rejected = null;
         latest = null;
         lastSender = lastRide = lastMoveRide = lastOppositeRide = -1;
@@ -106,11 +114,11 @@ final class Gpf {
     }
 
     double signedLead(AimOptions options) {
-        return options.useLead() ? options.side() * leadDistance : 0;
+        return options.side() * options.appliedM();
     }
 
     GoTo.Point aim(Fix fix, AimOptions options) {
-        return options.useLead() ? LiveGpsSource.rotateAroundMount(pivot, fix.raw(), signedLead(options)) : fix.raw();
+        return options.appliedM()!=0 ? LiveGpsSource.rotateAroundMount(pivot, fix.raw(), signedLead(options)) : fix.raw();
     }
 
     boolean insideMinimum() {
@@ -118,7 +126,8 @@ final class Gpf {
     }
 
     Fix fresh(long now) {
-        return latest != null && now >= latest.received && now - latest.received <= maxAge ? latest : null;
+        Fix fix=latest;
+        return fix != null && now >= fix.received && now - fix.received <= maxAge ? fix : null;
     }
 
     long oppositeZoomUntil(long durationMs) {

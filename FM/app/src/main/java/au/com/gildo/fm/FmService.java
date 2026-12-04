@@ -24,7 +24,7 @@ public final class FmService extends Service {
         WAVE_RIDE_THRESHOLD_KMH=42, CANON_RIDE_OFF_MIN=43, CANON_FHD_MIN=44, CANON_HEAT_MIN=45, MANUAL_RECORDING_RESOLUTION=46, PR_DISTANCE=47, PR_DELAY=48,
         PR_WAVE_WINDOW=49, LIVE_GPS_REVERSAL_TOLERANCE=50, GPG2_FIRST=51, GPG2_LAST=56;
     static final int LTF_LEAD=57, LTF_TOLERANCE=58, LTF_WINDOW=59, LTF_OPPOSITE_ZOOM=60, LTF_AWAY_TOLERANCE=61,
-        LTF_WAVE_KMH=62, LTF_GPS_AGE=63, LTF_FIRST_HS=64, LTF_RESTART_KMH=65, LTF_RESTART_MULT=66;
+        LTF_WAVE_KMH=62, LTF_GPS_AGE=63, LTF_FIRST_HS=64, LTF_RESTART_KMH=65, LTF_RESTART_MULT=66, LTF_TILT_TOLERANCE=67, LTF_USE_LEAD=68;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
@@ -41,7 +41,7 @@ public final class FmService extends Service {
         "GPG2 pan radius (m)","GPG2 tilt tolerance (deg)","GPG2 wave lead (m)",
         "GPG2 wave ride speed threshold (km/h)","GPG2 reversal cooldown (s)","GPG2 GPS jump cutoff (km/h)",
         "LTF lead distance (m)","LTF pan aim tolerance (m)","LTF wave window duration (s)","LTF opposite-ride zoom factor","LTF away-side tolerance factor",
-        "LTF wave ride speed threshold (km/h)","LTF GPS max age (ms)","LTF first HS pan speed (× sidereal)","LTF HS restart speed (km/h at the surfer)","LTF HS restart speed multiplier"};
+        "LTF wave ride speed threshold (km/h)","LTF GPS max age (ms)","LTF first HS pan speed (× sidereal)","LTF HS restart speed (km/h at the surfer)","LTF HS restart speed multiplier","LTF tilt tolerance (deg)","LTF use lead"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
@@ -49,7 +49,7 @@ public final class FmService extends Service {
         Integer.toString(LiveGpsFilter.DEFAULT_PAN_LEAD_M),Integer.toString(LiveFraming.DEFAULT_SHOT_WIDTH_M),
         "20","bands","40","1.648",CameraSettings.DEFAULT_BANDS,ZoomMapping.DEFAULT,"[1.0]","10","5","false","1.1","2",VideoInput.CANON.label,
         Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","6","30",
-        "60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M),"7","0.5","5","12","3","30","15","1.5","60","0.7","1.5","12","2000","800","9","1.1"};
+        "60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M),"7","0.5","5","12","3","30","15","1.5","60","0.7","1.5","12","2000","800","9","1.1","0.5","true"};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -1947,13 +1947,11 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("tilt-disable must be true or false");
     }
 
-    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_RESTART_MULT; }
+    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_USE_LEAD; }
 
     static String ltfSettingsBlock(String[] values) {
         try {
-            for(int i=LTF_LEAD;i<=LTF_RESTART_MULT;i++) validateLtfField(values,i);
-            if(number(values,LTF_TOLERANCE)>=number(values,LTF_LEAD))
-                return "LTF aim tolerance must be smaller than LTF lead.";
+            for(int i=LTF_LEAD;i<=LTF_USE_LEAD;i++) validateLtfField(values,i);
             if(!Double.isFinite(number(values,LTF_AWAY_TOLERANCE)*number(values,LTF_TOLERANCE)))
                 return KEYS[LTF_AWAY_TOLERANCE]+" must yield a finite tolerance";
             return "";
@@ -1961,10 +1959,16 @@ public final class FmService extends Service {
     }
 
     private static void validateLtfField(String[] values,int index) {
+        if(index==LTF_USE_LEAD) {
+            if(!"true".equalsIgnoreCase(values[index]) && !"false".equalsIgnoreCase(values[index]))
+                throw new IllegalArgumentException(KEYS[index]+" must be true or false");
+            return;
+        }
         double n=number(values,index);
         switch(index) {
-            case LTF_LEAD,LTF_TOLERANCE,LTF_WINDOW -> recoverySetting(values,index);
-            case LTF_WAVE_KMH -> {
+            case LTF_LEAD -> { if(n<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative"); }
+            case LTF_TOLERANCE,LTF_WINDOW -> recoverySetting(values,index);
+            case LTF_WAVE_KMH,LTF_TILT_TOLERANCE -> {
                 if(n<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative");
             }
             case LTF_FIRST_HS -> {
@@ -2107,7 +2111,14 @@ public final class FmService extends Service {
 
     private volatile boolean ltfRunning, ltfStop, ltfReplayRunning;
 
-    private volatile Gpf.AimOptions ltfOptions = new Gpf.AimOptions(1,true);
+    private volatile LtfLeadControls ltfControls;
+    private LtfLeadSaves ltfLeadSaves;
+    boolean ltfCanNudgeTilt() { var c=ltfController; return !ltfStop && c!=null && c.canNudgeTilt(); }
+    String ltfTiltMessage() { var c=ltfController; return c==null?"":c.tiltMessage(); }
+    synchronized void nudgeLtfTilt(int sign) {
+        var c=ltfController;
+        if(ltfRunning && !ltfReplayRunning && !ltfStop && c!=null) c.nudgeTilt(sign,GoTo.now());
+    }
 
     private volatile Ltf ltfController;
     Gpf.AimOptions ltfActiveOptions() {
@@ -2116,10 +2127,13 @@ public final class FmService extends Service {
     }
     boolean ltfRunning() { return ltfRunning; }
     boolean ltfReplayRunning() { return ltfReplayRunning; }
-    Gpf.AimOptions ltfOptions() { return ltfOptions; }
+    Gpf.AimOptions ltfOptions() { var c=ltfControls; return c==null || ltfStop?null:c.get(); }
 
-    void setLtfOptions(int side, boolean useLead) {
-        if(ltfRunning && Math.abs(side)==1) ltfOptions=new Gpf.AimOptions(side,useLead);
+    synchronized void editLtfLead(String action) {
+        if(!ltfRunning || ltfStop || ltfController==null || ltfControls==null) return;
+        long at=GoTo.now();
+        ltfControls.edit(action,at,ltfController.freshPacket(at));
+        if(ltfLeadSaves!=null) ltfLeadSaves.submit(action,ltfControls.get());
     }
 
     synchronized void toggleLtf(String[] values,int side,int rotation) {
@@ -2135,7 +2149,6 @@ public final class FmService extends Service {
         if(block.isEmpty()) block=ltfSettingsBlock(values);
         if(!block.isEmpty()) { updateResult(block); return; }
         ltfStop=false;
-        ltfOptions=new Gpf.AimOptions(side,true);
         ltfRunning=true;
         begin("LTF · Preparing");
         worker.execute(()->runLtf(values,side,rotation,null));
@@ -2148,7 +2161,6 @@ public final class FmService extends Service {
         if(!block.isEmpty()) { updateResult(block); return; }
         String[] values=settings.clone();
         ltfStop=false;
-        ltfOptions=new Gpf.AimOptions(1,true);
         ltfRunning=ltfReplayRunning=true;
         begin("Replay session LTF · Reading folder");
         worker.execute(()->runLtf(values,1,rotation,folder));
@@ -2188,19 +2200,18 @@ public final class FmService extends Service {
                     log.event("ltf_tilt_setup_failed","reason",failure.toString());
                 }
                 if(folder==null) {
-                    runLtfSource(values,rotation,log,setup,ref,mount,timing,tiltPeriod,null);
+                    runLtfSource(values,rotation,log,setup,ref,mount,timing,tiltPeriod,null,side);
                 } else {
                     var files=ReplayFolder.files(getContentResolver(),folder,this::ltfActive,log);
                     var runs=LtfReplay.load(files,this::ltfActive,log);
                     int completed=0;
                     for(var run:runs) {
                         if(!ltfActive()) break;
-                        if(run.side()!=null) ltfOptions=new Gpf.AimOptions(run.side(),true);
                         var pointing=run.geometry()==null?ref:run.geometry().pointing(ref);
                         log.event("ltf_replay_source","sourceRun",run.id(),"file",run.path(),"inputs",run.count(),
                             "geometry",run.geometry()==null?"current calibration":"recorded geometry");
                         updateResult("Replay session LTF · "+run.path());
-                        runLtfSource(values,rotation,log,setup,pointing,mount,timing,tiltPeriod,run);
+                        runLtfSource(values,rotation,log,setup,pointing,mount,timing,tiltPeriod,run,run.side()==null?side:run.side());
                         if(ltfActive()) completed++;
                     }
                     outcome=runs.isEmpty()?"No usable LTF logs. Choose the LTF log folder.":
@@ -2234,29 +2245,44 @@ public final class FmService extends Service {
         }
     }
 
-    private void runLtfSource(String[] values,int rotation,Trace log,GoTo.MountSetup setup,GoTo.Reference ref,
-                              GoTo mount,GoTo.PanTiming timing,Integer tiltPeriod,LtfReplay.Run run)
+    private void runLtfSource(String[] setupValues,int rotation,Trace log,GoTo.MountSetup setup,GoTo.Reference ref,
+                              GoTo mount,GoTo.PanTiming timing,Integer tiltPeriod,LtfReplay.Run run,int side)
             throws InterruptedException {
+        String[] values=setupValues.clone();
+        var savedLead=SettingsFile.cached(prefs);
+        values[LTF_LEAD]=savedLead[LTF_LEAD];
+        values[LTF_USE_LEAD]=savedLead[LTF_USE_LEAD];
         double lead=number(values,LTF_LEAD), tolerance=number(values,LTF_TOLERANCE), age=number(values,LTF_GPS_AGE);
         var speeds=new Ltf.Speeds(number(values,LTF_FIRST_HS),number(values,LTF_RESTART_KMH),number(values,LTF_RESTART_MULT));
-        double awayFactor=number(values,LTF_AWAY_TOLERANCE);
+        double awayFactor=number(values,LTF_AWAY_TOLERANCE), tiltToleranceDeg=number(values,LTF_TILT_TOLERANCE);
         long window=Math.max(1,Math.round(number(values,LTF_WINDOW)*1000));
-        var gps=new Gpf(ref.pivot(),tiltDisabled(values)?ref.pivot().elevation():number(values,11),
-            age,number(values,LIVE_MIN_RANGE),liveJumpCutoff(values),number(values,LTF_WAVE_KMH),lead,
-            ()->ltfOptions.side(),log);
-        double wideFactor=number(values,LTF_OPPOSITE_ZOOM);
         long session=GoTo.now();
+        // A replay folder can contain several runs. Reload the most recently persisted lead choices.
+        boolean useLead=Boolean.parseBoolean(savedLead[LTF_USE_LEAD]);
+        var controls=new LtfLeadControls(side,lead,useLead,session);
+        var gps=new Gpf(ref.pivot(),tiltDisabled(values)?ref.pivot().elevation():number(values,11),
+            age,number(values,LIVE_MIN_RANGE),liveJumpCutoff(values),number(values,LTF_WAVE_KMH),
+            ()->controls.get().side(),log);
+        double wideFactor=number(values,LTF_OPPOSITE_ZOOM);
         var feed=run==null?null:new LtfReplay(run,session);
         var released=new CountDownLatch(1);
         GoTo.Point landmark=run!=null && run.geometry()!=null?run.geometry().landmark():reportPosition(values,18,19,20);
         log.event(run==null?"ltf_start":"ltf_replay_start","build",BuildConfig.VERSION_NAME,
             "wallTimeMs",System.currentTimeMillis(),"settings",new JSONArray(Arrays.asList(values)),
-            "leadDistanceM",lead,"initialSide",ltfOptions.side(),"toleranceM",tolerance,"awayToleranceFactor",awayFactor,"windowMs",window,
+            "leadDistanceM",lead,"useLead",useLead,"initialSide",side,"toleranceM",tolerance,"awayToleranceFactor",awayFactor,"windowMs",window,
             "waveThresholdKmh",number(values,LTF_WAVE_KMH),"oppositeZoomFactor",wideFactor,"gpsMaxAgeMs",age,
-            "firstHsSidereal",speeds.first(),"restartGroundKmh",speeds.baseline(),"restartMultiplier",speeds.multiplier(),
+            "gotoTrigger","reference_displacement","tiltToleranceDeg",tiltToleranceDeg,"firstHsSidereal",speeds.first(),"restartGroundKmh",speeds.baseline(),"restartMultiplier",speeds.multiplier(),
             "mountLatitude",ref.pivot().lat(),"mountLongitude",ref.pivot().lon(),
             "landmarkLatitude",landmark==null?null:landmark.lat(),"landmarkLongitude",landmark==null?null:landmark.lon(),
             "panCpr",setup.panCpr(),"referenceBearingDeg",ref.bearing());
+        var saves=new LtfLeadSaves((action,choice)->{
+            synchronized(settingsIo) {
+                var disk=readCurrentSettings();
+                var next=disk.values().clone();
+                LtfLeadSaves.patch(next,action,choice);
+                storeSettings(disk.withValues(next),false);
+            }
+        },this::setSettingsFileStatus);
         try {
             try {
                 synchronized(this) {
@@ -2268,9 +2294,30 @@ public final class FmService extends Service {
                 released.countDown();
             }
             Ltf controller=new Ltf(mount,setup,ref,gps,()->ltfActive() && (feed==null || !feed.finished(GoTo.now())),
-                this::ltfOptions,timing,speeds,window,tolerance,awayFactor,tiltPeriod);
-            ltfController=controller;
+                controls,timing,speeds,window,tolerance,awayFactor,tiltPeriod,tiltToleranceDeg);
+            if(run==null && tiltPeriod!=null) controller.enableTiltAdjustment(new LtfTiltAdjustment((previous,result)->{
+                synchronized(settingsIo) {
+                    var disk=readCurrentSettings();
+                    var next=disk.values().clone();
+                    var liveFix=gps.fresh(GoTo.now());
+                    if(!ltfActive() || gpsPad!=null || liveFix==null || !liveFix.inRange()
+                        || tiltDisabled(next) || !targetSetupBlock(next).isEmpty()
+                        || Double.compare(number(next,TargetElevationCheck.TARGET),previous)!=0)
+                        throw new IOException("Live GPS or confirmed setup changed");
+                    next[TargetElevationCheck.TARGET]=LiveGpsSource.formatMetres(result.height());
+                    storeSettings(disk.withValues(next),false);
+                    calibrationSession.verifiedElevation(next,result);
+                    // Keep the live mount setup stable. Only the measured height changes here.
+                    var current=settings.clone();
+                    current[TargetElevationCheck.TARGET]=next[TargetElevationCheck.TARGET];
+                    settings=current;
+                    main.post(this::publish);
+                }
+            },()->gpsPad==null && ltfActive(),()->main.post(this::publish),saves.executor()));
+            synchronized(this) { ltfController=controller; ltfControls=controls; ltfLeadSaves=saves; }
             controller.run(()->!destroyed,()->{
+                    controls.drain(log);
+                    saves.drain(log);
                     if(feed==null) {
                         GpsPadSimulator selected=gpsPad;
                         if(selectGpsSource(selected)) {
@@ -2302,7 +2349,9 @@ public final class FmService extends Service {
                 },this::updateResult);
             if(!destroyed) lastMovingMount=null;
         } finally {
-            ltfController=null;
+            synchronized(this) { ltfControls=null; ltfController=null; ltfLeadSaves=null; }
+            saves.finish(log);
+            controls.drain(log);
             try {
                 synchronized(this) {
                     if(cameraSession==session) endCameraSession();

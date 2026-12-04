@@ -78,7 +78,12 @@ public final class MainActivity extends Activity {
     private Button replayLtg2Button;
     private TextView replayLtg2Status;
     private Button ltfDirection;
-    private CheckBox ltfLead;
+    private CheckBox ltfLead,ltfDefaultLead;
+    private LinearLayout ltfLeadRow;
+    private Button ltfLess,ltfMore;
+    private TextView ltfMetres,ltfPending,ltfTiltStatus;
+    private LinearLayout ltfTiltRow;
+    private Button ltfUp,ltfDown;
     private Button cameraPreviewButton, liveStart, ltg2Start, ltfStart, stopFm, discoverCanon, chooseCsv, linkFolder;
     private TextView landmarkRangeBanner;
     private LiveMapDialog liveMap;
@@ -321,7 +326,20 @@ public final class MainActivity extends Activity {
                 requestLtg2VideoPermission();
             });
         });
-        for(int index=FmService.LTF_LEAD;index<=FmService.LTF_RESTART_MULT;index++) addSetting(settingsPanel,values,index);
+        for(int index=FmService.LTF_LEAD;index<=FmService.LTF_TILT_TOLERANCE;index++) {
+            addSetting(settingsPanel,values,index);
+            if(index==FmService.LTF_LEAD) {
+                ltfDefaultLead=new CheckBox(this);
+                ltfDefaultLead.setText(FmService.KEYS[FmService.LTF_USE_LEAD]);
+                ltfDefaultLead.setChecked(Boolean.parseBoolean(values[FmService.LTF_USE_LEAD]));
+                settingsPanel.addView(ltfDefaultLead);
+                ltfDefaultLead.setOnClickListener(v->{
+                    if(formService==null)return;
+                    autosave.edit(FmService.LTF_USE_LEAD,Boolean.toString(ltfDefaultLead.isChecked()));
+                    autosave.finishField(FmService.LTF_USE_LEAD);
+                });
+            }
+        }
         ltfStart=button(root,"LTF",()->{
             if(service!=null && service.ltfRunning()) service.toggleLtf(null,0,0);
             else afterSettings(()->new AlertDialog.Builder(this).setTitle("LTF ride direction")
@@ -335,18 +353,36 @@ public final class MainActivity extends Activity {
         root.addView(ltfControls);
         ltfDirection=button(ltfControls,"LTF direction · CW",()->{
             if(service==null || !service.ltfRunning()) return;
-            var options=service.ltfOptions();
-            service.setLtfOptions(-options.side(),options.useLead());
+            service.editLtfLead("switch side");
             render();
         });
         ltfLead=new CheckBox(this);
         ltfLead.setText("Use lead");
-        ltfControls.addView(ltfLead);
+        ltfLeadRow=new LinearLayout(this);
+        ltfLeadRow.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(ltfLeadRow);
+        ltfLeadRow.addView(ltfLead);
         ltfLead.setOnClickListener(view->{
             if(service!=null && service.ltfRunning())
-                service.setLtfOptions(service.ltfOptions().side(),ltfLead.isChecked());
+                service.editLtfLead(ltfLead.isChecked()?"enable":"disable");
             render();
         });
+        ltfLess=button(ltfLeadRow,"−",()->{if(service!=null) service.editLtfLead("decrease");render();});
+        ltfMetres=text(ltfLeadRow,"",16);
+        ltfMetres.setGravity(Gravity.CENTER);
+        ltfMetres.setMinWidth(dp(60));
+        ltfMore=button(ltfLeadRow,"+",()->{if(service!=null) service.editLtfLead("increase");render();});
+        for(Button b:new Button[]{ltfLess,ltfMore}) b.setLayoutParams(new LinearLayout.LayoutParams(dp(50),dp(48)));
+        ltfLess.setContentDescription("Decrease LTF lead by one metre");
+        ltfMore.setContentDescription("Increase LTF lead by one metre");
+        ltfPending=text(root,"",15);
+        ltfTiltRow=new LinearLayout(this);
+        root.addView(ltfTiltRow);
+        ltfUp=button(ltfTiltRow,"Tilt ↑",()->{if(service!=null)service.nudgeLtfTilt(1);render();});
+        ltfDown=button(ltfTiltRow,"Tilt ↓",()->{if(service!=null)service.nudgeLtfTilt(-1);render();});
+        ltfUp.setContentDescription("Raise LTF tilt and save target elevation");
+        ltfDown.setContentDescription("Lower LTF tilt and save target elevation");
+        ltfTiltStatus=text(root,"",15);
         reportPanel=collapsibleSection(root,"Report",state!=null && state.getBoolean(REPORT_OPEN));
         button(reportPanel,"Replay viewpoints",()->afterSettings(this::replayViewpoints));
         replayFileStatus=text(reportPanel,"",14);
@@ -372,6 +408,7 @@ public final class MainActivity extends Activity {
                 int index=Integer.parseInt(key);
                 String value=drafts.getString(key);
                 if(inputs[index]!=null) inputs[index].setText(value);
+                else if(index==FmService.LTF_USE_LEAD) ltfDefaultLead.setChecked(Boolean.parseBoolean(value));
                 else if(index==FmService.TILT_DISABLE) disableTilt.setChecked(Boolean.parseBoolean(value));
                 else if(index==FmService.MANUAL_CAMERA) manualCamera.setChecked(Boolean.parseBoolean(value));
                 else if(index==FmService.VIDEO_INPUT) showVideoInput(value);
@@ -651,6 +688,7 @@ public final class MainActivity extends Activity {
             for(int i=0;i<inputs.length;i++) if(inputs[i]!=null && !autosave.hasDraft(i)
                 && !TextUtils.equals(inputs[i].getText(),displayValue(saved,i))) inputs[i].setText(displayValue(saved,i));
             if(!autosave.hasDraft(FmService.MANUAL_CAMERA)) manualCamera.setChecked(Boolean.parseBoolean(saved[FmService.MANUAL_CAMERA]));
+            if(!autosave.hasDraft(FmService.LTF_USE_LEAD)) ltfDefaultLead.setChecked(Boolean.parseBoolean(saved[FmService.LTF_USE_LEAD]));
             displayedSettingsRevision=revision;
             if(!autosave.hasDraft(FmService.TILT_DISABLE)) disableTilt.setChecked(FmService.tiltDisabled(saved));
             restoringSettings=false;
@@ -694,15 +732,30 @@ public final class MainActivity extends Activity {
         ltfStart.setEnabled(runningLtf || (surferReady && block.isEmpty()));
         ltfDirection.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         ltfLead.setVisibility(runningLtf?View.VISIBLE:View.GONE);
-        ltfDirection.setEnabled(runningLtf);
-        ltfLead.setEnabled(runningLtf);
-        if(runningLtf) {
-            var options=service.ltfOptions();
+        var options=runningLtf?service.ltfOptions():null;
+        ltfLeadRow.setVisibility(options!=null?View.VISIBLE:View.GONE);
+        ltfDirection.setEnabled(options!=null);
+        ltfLead.setEnabled(options!=null);
+        ltfLess.setEnabled(options!=null && options.leadM()>0);
+        ltfMore.setEnabled(options!=null);
+        boolean liveTilt=options!=null && !service.ltfReplayRunning();
+        ltfTiltRow.setVisibility(liveTilt?View.VISIBLE:View.GONE);
+        ltfUp.setEnabled(liveTilt && service.ltfCanNudgeTilt());
+        ltfDown.setEnabled(liveTilt && service.ltfCanNudgeTilt());
+        String trimStatus=liveTilt?service.ltfTiltMessage():"";
+        ltfTiltStatus.setText(trimStatus);
+        ltfTiltStatus.setVisibility(trimStatus.isEmpty()?View.GONE:View.VISIBLE);
+        ltfPending.setVisibility(View.GONE);
+        if(options!=null) {
             var active=service.ltfActiveOptions();
             ltfDirection.setText("LTF direction · "+(options.side()>0?"CW":"ACW")
                 +(active!=null && active.side()!=options.side()?" pending for next move":""));
-            ltfLead.setText(active!=null && active.useLead()!=options.useLead()?"Use lead (pending for next move)":"Use lead");
             ltfLead.setChecked(options.useLead());
+            ltfMetres.setText(leadMetres(options.leadM()));
+            if(active!=null && active.appliedM()!=options.appliedM()){
+                ltfPending.setText("Using "+leadMetres(active.appliedM())+" · Next move "+leadMetres(options.appliedM()));
+                ltfPending.setVisibility(View.VISIBLE);
+            }
         }
         ltg2Start.setText(runningLtg2?"Stop LTG2":"LTG2");
         ltg2Start.setEnabled(runningLtg2 || (surferReady && block.isEmpty()));
@@ -717,6 +770,7 @@ public final class MainActivity extends Activity {
         });
         for(EditText input:inputs) if(input!=null) input.setEnabled(editSettings);
         disableTilt.setEnabled(editSettings);
+        ltfDefaultLead.setEnabled(editSettings);
         hsCancel.setVisibility(service!=null&&service.canCancelHs()?View.VISIBLE:View.GONE);
         boolean tracking=service!=null&&service.canStopLiveTracking();
         cameraPreviewButton.setEnabled((ready||tracking||(service!=null && service.replayingSession()))&&!cameraPreviewPending&&!service.manualCamera());
@@ -996,6 +1050,9 @@ public final class MainActivity extends Activity {
     }
 
     private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
+    private static String leadMetres(double value) {
+        return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()+" m";
+    }
 
     private void renderCalibrationStatus() {
         String[] values=SettingsFile.cached(prefs);
@@ -1308,7 +1365,7 @@ public final class MainActivity extends Activity {
         input.setId(View.generateViewId());
         caption.setLabelFor(input.getId());
         if(isCoordinatePair(index)) input.setHint("e.g. "+MountCoordinates.EXAMPLE);
-        if((index>=FmService.LTF_LEAD && index<=FmService.LTF_RESTART_MULT)||index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
+        if(FmService.ltfSetting(index)||index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
             ||index==FmService.LIVE_PAN_LEAD||index==FmService.SIMULATOR_SHOT_WIDTH||index==FmService.LIVE_MIN_RANGE
             ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN
             ||index==FmService.LIVE_GPS_REVERSAL_TOLERANCE||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.PR_WAVE_WINDOW||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)

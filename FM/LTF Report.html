@@ -1,19 +1,22 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LTF Report</title>
 <style>
-:root{color-scheme:light dark;--paper:#f4f7f8;--surface:#fff;--ink:#162b38;--muted:#506372;--border:#ccdadd;--grid:#dae4e7;--gps:#006a50;--camera:#215cbe;--target:#994600;--danger:#a33038;--button:#133e53;--button-text:#fff;--active:#e3f1f6}
-@media(prefers-color-scheme:dark){:root{--paper:#121923;--surface:#1a2430;--ink:#dce8ec;--muted:#afc1cb;--border:#42505d;--grid:#33414e;--gps:#66d8ae;--camera:#84aeff;--target:#ffaf70;--danger:#ff8e96;--button:#9cd1e8;--button-text:#102631;--active:#233b48}}
+:root{color-scheme:light dark;--paper:#f4f7f8;--surface:#fff;--ink:#162b38;--muted:#506372;--border:#ccdadd;--grid:#dae4e7;--gps:#006a50;--camera:#215cbe;--target:#61717b;--ref:#713eaa;--lead:#cf5800;--danger:#a33038;--button:#133e53;--button-text:#fff;--active:#e3f1f6}
+@media(prefers-color-scheme:dark){:root{--paper:#121923;--surface:#1a2430;--ink:#dce8ec;--muted:#afc1cb;--border:#42505d;--grid:#33414e;--gps:#66d8ae;--camera:#84aeff;--target:#a8b6c0;--ref:#cfacff;--lead:#ff9d46;--danger:#ff8e96;--button:#9cd1e8;--button-text:#102631;--active:#233b48}}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.45 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:22px clamp(12px,3.5vw,42px) 40px;display:grid;gap:16px}header p,p,h1,h2{margin:0}h1{font-size:2rem;letter-spacing:-.035em}h2{font-size:1.13rem}.subtle,small,.file{color:var(--muted)}.file{overflow-wrap:anywhere}.row,.tabs,.legend{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.stack{display:grid;gap:9px;min-width:0}.panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px}.primary,button[aria-pressed=true]{background:var(--button);color:var(--button-text);border-color:var(--button)}button,select,input:not([type=range]){font:inherit;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--ink);padding:6px 10px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid var(--camera);outline-offset:2px}
-#slider{width:100%;accent-color:var(--camera)}#map{display:block;width:100%;height:clamp(240px,40vh,410px);background:var(--surface);border:1px solid var(--border);border-radius:8px}#map text{fill:var(--ink);font:12px system-ui;paint-order:stroke;stroke:var(--surface);stroke-width:3}.legend,.note,.file,#pageInfo{font-size:.87rem}.legend i{display:inline-block;width:20px;border-top:3px solid var(--gps);vertical-align:middle}.legend .aim{border-top:2px dashed var(--target)}.metrics{display:flex;gap:8px;flex-wrap:wrap}.metrics span{border:1px solid var(--border);border-radius:5px;padding:3px 8px;background:var(--surface);font-size:.88rem;font-weight:600}.wrap{overflow:auto;max-height:58vh}.wrap table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font:normal .87rem/1.35 system-ui;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid var(--border);padding:6px 7px;vertical-align:top}thead th{position:sticky;top:0;background:var(--surface);z-index:1}tbody tr[data-key]{cursor:pointer}tbody tr[data-key]:hover,tbody tr.selected{background:var(--active)}td small{display:block}.mono{font-variant-numeric:tabular-nums}.error{color:var(--danger)}input[type=number]{width:8em}summary{cursor:pointer;font-weight:600}.legend .cameraKey{border-top-color:var(--camera)} #cursor{font-weight:600}tr[aria-current=true]{background:var(--active);font-weight:650}.wrap tbody td{font-variant-numeric:tabular-nums}#detail{overflow-wrap:anywhere;white-space:pre-wrap;margin:0;font:normal .86rem/1.5 system-ui}#when{margin-left:auto}#view[hidden],section[hidden],button[hidden],input[hidden]{display:none}.tabs{gap:5px}@media(max-width:700px){.panel{padding:9px}#when{margin:0}th,td{padding:5px}.wrap{max-height:55vh}}
+#slider{width:100%;accent-color:var(--camera)}#map{display:block;width:100%;height:clamp(240px,40vh,410px);background:var(--surface);border:1px solid var(--border);border-radius:8px}#map text{fill:var(--ink);font:12px system-ui;paint-order:stroke;stroke:var(--surface);stroke-width:3}.legend,.note,.file,#pageInfo{font-size:.87rem}.legend i{display:inline-block;width:20px;border-top:3px solid var(--gps);vertical-align:middle}.legend .leadKey{border-color:var(--lead);border-width:4px}.legend .actualKey{border-color:var(--camera);opacity:.5;border-width:2px}.legend .aim{border-top:2px dashed var(--target)}.metrics{display:flex;gap:8px;flex-wrap:wrap}.metrics span{border:1px solid var(--border);border-radius:5px;padding:3px 8px;background:var(--surface);font-size:.88rem;font-weight:600}.wrap{overflow:auto;max-height:58vh}.wrap table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font:normal .87rem/1.35 system-ui;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid var(--border);padding:6px 7px;vertical-align:top}thead th{position:sticky;top:0;background:var(--surface);z-index:1}tbody tr[data-key]{cursor:pointer}tbody tr[data-key]:hover,tbody tr.selected{background:var(--active)}td small{display:block}.mono{font-variant-numeric:tabular-nums}.error{color:var(--danger)}input[type=number]{width:8em}summary{cursor:pointer;font-weight:600}.legend .cameraKey{border-top-color:var(--camera)} #cursor{font-weight:600}tr[aria-current=true]{background:var(--active);font-weight:650}.wrap tbody td{font-variant-numeric:tabular-nums}#detail{overflow-wrap:anywhere;white-space:pre-wrap;margin:0;font:normal .86rem/1.5 system-ui}#when{margin-left:auto}#view[hidden],section[hidden],button[hidden],input[hidden]{display:none}.tabs{gap:5px}@media(max-width:700px){.panel{padding:9px}#when{margin:0}th,td{padding:5px}.wrap{max-height:55vh}}
 .stack,main{grid-template-columns:minmax(0,1fr)}.wrap,details,.row,.row label{min-width:0}.row label{max-width:100%}</style></head><body><main><header><h1>LTF Report</h1><p class="subtle">Recorded GPS fixes, pan targets and GTi responses</p></header>
-<section class="stack"><div class="row"><button id="open" class="primary">Open LTF logs folder</button><input id="files" type="file" webkitdirectory multiple hidden><span id="notice" role="status" class="file">Choose a folder containing LTF logs.</span></div>
+<section class="stack"><div class="row"><button id="open" class="primary">Open LTF logs folder</button><button type="button" id="recentToggle" aria-expanded="false" aria-controls="recentPanel">Recent folders</button><input id="files" type="file" webkitdirectory multiple hidden><span id="notice" role="status" class="file">Choose a folder containing LTF logs.</span></div>
+<section id="recentPanel" class="panel" aria-label="Recent LTF log folders" hidden><div id="recentList" class="row">Loading recent folders…</div></section>
 <details id="overview"><summary>Runs in this folder</summary><div class="wrap"><table><thead><tr><th>Session start · Brisbane</th><th>Log</th><th>GPS accepted</th><th>GoTo starts acknowledged</th><th>HS starts acknowledged</th><th>Final stop</th></tr></thead><tbody id="runs"></tbody></table></div></details></section>
 <section id="view" class="stack" hidden>
 <div class="row"><label>Session <select id="session"></select></label><span id="file" class="file"></span></div>
 <b>Whole session totals</b><div class="metrics" id="metrics"></div>
 <section class="panel stack"><div class="row"><button id="play">Play</button><label>Speed <select id="speed"><option>1×</option><option>2×</option><option>4×</option><option>8×</option></select></label><button id="nextMove">Next pan Start</button><label>Fix <input type="number" id="fixId" min="0" placeholder="GPS ID"></label><button id="jump">Go to fix</button><output id="when" class="mono"></output></div>
 <input id="slider" type="range" step="1" min="0" value="0" aria-label="Session timeline"><div id="cursor" class="row mono"></div>
-<div class="row"><label><input id="includeLandmark" type="checkbox"> Include saved landmark in map bounds</label></div><svg id="map" viewBox="0 0 900 300" role="img" aria-label="Recorded GPS track and pan Start target"></svg><div class="legend"><span><i></i> Recorded track · dark green through the current fix</span><span><i class="aim"></i> Aim coordinates sent at pan Start</span><span class="subtle"><i class="cameraKey"></i> Blue line · latest recorded camera heading (pan encoder). North up.</span></div></section>
+<div class="metrics" aria-label="Current fix measurements"><span>Surfer-to-mount distance · <b id="nowRange">—</b></span><span title="Sideways pan distance at the raw surfer fix, from the latest real encoder reading at or before that fix (up to 1 second old).">Real surfer aim gap · <b id="nowGap">—</b></span><span title="HS command rate for an acknowledged HS Start. GoTo has its own motor mode.">Mount HS speed · <b id="nowHs">—</b></span><span>Lead selection · <b id="nowSelection">—</b></span><span>Pan command · <b id="nowLead">—</b></span></div><p id="panWhy" class="note subtle"></p>
+<div class="row"><label><input id="showRef" type="checkbox" checked> Show GOTOF reference radius</label><span id="refInfo" class="note subtle"></span></div>
+<div class="row"><label><input id="includeLandmark" type="checkbox"> Include saved landmark in map bounds</label></div><svg id="map" viewBox="0 0 900 300" role="img" aria-label="Surfer GPS, camera heading, recorded lead and pan targets"></svg><div class="legend"><span><i></i> Recorded track · dark green through the current fix</span><span id="leadLegend" hidden><i class="leadKey"></i> Lead · surfer fix to intended aim</span><span id="actualLegend" hidden><i class="actualKey"></i> Surfer to actual camera aim · <b id="cameraOffset">—</b></span><span><i class="aim"></i> Target sent at pan Start</span><span class="subtle"><i class="cameraKey"></i> Blue line · latest recorded camera heading (pan encoder). North up.</span></div></section>
 <section class="panel stack"><h2 id="tableTitle">Recent GPS fixes</h2><div class="tabs" id="tabs"><label><input id="follow" type="checkbox" checked> Follow playback</label><button data-tab="moves" aria-pressed="false">Pan moves</button><button data-tab="events" aria-pressed="false">Event trace</button><button data-tab="fixes" aria-pressed="false">GPS fixes</button><label id="filterLabel">Mode <select id="filter"><option value="">All modes</option><option value="HS">HS</option><option value="GOTOF">GoTo</option></select></label></div>
 <p id="caption" class="subtle note"></p><div class="wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
 <div class="row"><button id="prev">Previous page</button><span id="pageInfo"></span><button id="next">Next page</button></div>
@@ -26,7 +29,7 @@
 const num=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
 const point=(a,b)=>num(a)!==null&&num(b)!==null&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null;
 function geometry(s,i){if(!Array.isArray(s)||[s[i],s[i+1]].some(v=>v==null||String(v).trim()===''))return null;return point(Number(s[i]),Number(s[i+1]));}
-const safeFields=('packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal speedReason waveWindowId encoderCount encoderReadMs headingDeg surferRangeM appliedMultiplier').split(' ');
+const safeFields=('packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal speedReason waveWindowId encoderCount encoderReadMs headingDeg aimBearingDeg surferRangeM appliedMultiplier referencePacket displacementM displacementSide eligibility decision aimSourcePacket remainingM action selectionId decisionPacket tapMs changeElapsedMs previousLeadM selectedLeadM previousUseLead previousSide previousSignedLeadM panUnderway activeSignedLeadM heightM previousM tapPacket rangeM readMs targetCount fromCount').split(' ');
 const pick=(o,ks)=>Object.fromEntries(ks.filter(k=>o[k]!=null && ['number','boolean','string'].includes(typeof o[k])).map(k=>[k,o[k]]));
 // FM derives counts/second from pan CPR, HS rate and the sidereal day.
 function encoderCpr(rate,hs){if(!(rate>0&&hs>0))return null;const v=rate*86164.09065/hs,n=Math.round(v);return Math.abs(v-n)<0.001&&n>0?n:null}
@@ -42,9 +45,11 @@ function parseLog(text,name){
   }
   if(k==='ltf_replay_source'){source=typeof x.sourceRun==='string'?x.sourceRun:null;continue}
   if(k==='ltf_start'||k==='ltf_replay_start'){
-   const header=pick(x,['run','build','wallTimeMs','initialSide','leadDistanceM','toleranceM','awayToleranceFactor','windowMs','waveThresholdKmh','oppositeZoomFactor','hsRate','panCpr','firstHsSidereal','restartGroundKmh','restartMultiplier','gpsMaxAgeMs']);
+   const header=pick(x,['run','build','wallTimeMs','initialSide','leadDistanceM','toleranceM','awayToleranceFactor','windowMs','waveThresholdKmh','oppositeZoomFactor','hsRate','panCpr','firstHsSidereal','restartGroundKmh','restartMultiplier','gpsMaxAgeMs','gotoTrigger','tiltToleranceDeg']);
    current={file:name,source:k==='ltf_replay_start'?source:null,replay:k==='ltf_replay_start',...header,origin:num(x.elapsedMs),headerLine:l,mount:point(x.mountLatitude,x.mountLongitude)??geometry(x.settings,8),landmark:point(x.landmarkLatitude,x.landmarkLongitude)??geometry(x.settings,18),fixes:[],events:[],raw:0,rejected:0,noPosition:0,malformed:0};
    const stored=i=>{const v=x.settings?.[i];return v==null||String(v).trim()===''?null:num(Number(v))};
+   current.gpsMaxAgeMs??=stored(3);
+   current.minimumRangeM=stored(36); // FmService.LIVE_MIN_RANGE
    current.cal={bearing:num(x.referenceBearingDeg)??stored(12),count:stored(14),sign:stored(16),cpr:num(x.panCpr)??encoderCpr(rates.get(x.run),header.hsRate)};
    current.encoder=[];pendingEncoder=new Map();sessions.push(current);prior=new Map();continue;
   }
@@ -70,7 +75,7 @@ function parseLog(text,name){
     if(k==='gpf_accepted')continue;
   }
   if(typeof k==='string' && (/^(ltf_|gotof_|gpf_)/.test(k)||/^live_(final_stop|full_stop)/.test(k)||k==='gti_exchange_failed'||(k==='start_acknowledged'&&x.axis===2))){
-    current.events.push({k,t:(k==='ltf_pan_sample'?num(x.encoderReadMs):null)??num(x.sentMs)??num(x.replyMs)??num(x.receivedAtMs)??t,l,...pick(x,safeFields)});
+    current.events.push({k,...(k==='ltf_pan_sample'?{loggedAt:t}:{}),t:(k==='ltf_pan_sample'?num(x.encoderReadMs):null)??num(x.tapMs)??num(x.sentMs)??num(x.replyMs)??num(x.receivedAtMs)??t,l,...pick(x,safeFields)});
   }
  }
  for(const s of sessions)s.malformed=bad;
@@ -116,9 +121,10 @@ const analyses=new WeakMap(),stats=s=>{if(!analyses.has(s))analyses.set(s,analys
 let sessions=[],s,a,tab='moves',page=0,rows=[],sel=null,clock=0,anim=0,prevFrame=0,project=null,reading=0,known=null,trailPoints=[],lastTrail=-2,tableKey=null,selectedTime=null;
 const at=e=>num(e?.t)==null?dash:stamp(e.t-a.origin), first=m=>m.send??m.ack, nAccepted=s=>s.fixes.filter(f=>f.decision==='Accepted').length, pageSize=35;
 function latest(arr,t,field='t'){let i=0,j=arr.length;while(i<j){let mid=(i+j)>>1;if(arr[mid][field]<=t)i=mid+1;else j=mid}return i?arr[i-1]:null}
-const eventNames={ltf_pan_idle:'Pan idle',ltf_pan_sample:'Measured pan heading',ltf_pan_start_sent:'Pan Start sent',ltf_pan_start_ack:'Pan Start acknowledged',ltf_pan_stop_decision:'Pan Stop decision',ltf_pan_stop_sent:'Pan Stop sent',ltf_pan_stopped:'Pan confirmed stopped',gotof_finished:'GoTo confirmed stopped',gotof_stalled:'GoTo stalled',ltf_hs_stopped_early:'HS stopped early',ltf_window:'HS ride window',ltf_zoom_window:'Opposite-direction zoom window',gpf_fast_direction:'Fast GPS movement',ltf_tilt_start_sent:'Tilt Start sent',start_acknowledged:'Tilt Start acknowledged',ltf_stop:'Session stop',ltf_options_observed:'Direction and lead options observed',ltf_input_end:'Input ended',live_final_stop_sent:'Final Stop sent',live_full_stop_status:'Final motor status',ltf_pan_failure:'Pan failure',ltf_hs_timing_ready:'HS timing ready',ltf_pan_stop_failed:'Pan Stop failed'};
+const eventNames={ltf_tilt_tap:'Live tilt tap',ltf_tilt_nudge_start:'Live tilt correction started',ltf_tilt_height_saved:'Target elevation saved',ltf_tilt_height_not_saved:'Target elevation not saved',ltf_lead_saved:'Lead setting saved',ltf_lead_not_saved:'Lead setting not saved',ltf_lead_change:'Live lead selection',ltf_pan_idle:'Pan idle',ltf_pan_sample:'Measured pan heading',ltf_pan_start_sent:'Pan Start sent',ltf_pan_start_ack:'Pan Start acknowledged',ltf_pan_stop_decision:'Pan Stop decision',ltf_pan_stop_sent:'Pan Stop sent',ltf_pan_stopped:'Pan confirmed stopped',gotof_finished:'GoTo confirmed stopped',gotof_stalled:'GoTo stalled',ltf_hs_stopped_early:'HS stopped early',ltf_window:'HS ride window',ltf_zoom_window:'Opposite-direction zoom window',gpf_fast_direction:'Fast GPS movement',ltf_tilt_start_sent:'Tilt Start sent',start_acknowledged:'Tilt Start acknowledged',ltf_stop:'Session stop',ltf_options_observed:'Direction and lead options observed',ltf_input_end:'Input ended',live_final_stop_sent:'Final Stop sent',live_full_stop_status:'Final motor status',ltf_pan_failure:'Pan failure',ltf_hs_timing_ready:'HS timing ready',ltf_pan_stop_failed:'Pan Stop failed'};
 function eventLabel(e){return eventNames[e.k]??e.k.replace(/_/g,' ')}
-function eventInfo(e){const v=[];if(e.active!=null)v.push(e.active?'ON':'OFF');if(e.axis!=null)v.push(e.axis===1?'Pan':e.axis===2?'Tilt':'Axis '+e.axis);if(e.stopped!=null)v.push(e.stopped?'Stopped':'Moving');if(e.confirmed!=null)v.push(e.confirmed?'Confirmed':'Unconfirmed');if(e.side!=null)v.push(side(e.side));if(e.useLead!=null)v.push('Lead '+(e.useLead?'on':'off'));if(e.pending===true)v.push('Pending');if(e.direction)v.push(e.direction);if(e.selectedSide)v.push('Selected '+e.selectedSide);if(num(e.groundKmh)!=null)v.push(e.groundKmh.toFixed(2)+' km/h');if(e.timer)v.push(e.timer+' timer');if(e.target!=null)v.push('Target '+e.target);if(e.hsSidereal!=null)v.push(e.hsSidereal.toFixed(1)+'× sidereal · '+e.speedReason);if(e.encoderCount!=null)v.push('Encoder '+e.encoderCount);if(e.headingDeg!=null)v.push(e.headingDeg.toFixed(2)+'°');if(e.reason)v.push(e.reason);return v.join(' · ')||dash}
+function referenceText(e){return 'GPS '+fix(e.packet)+' · '+e.decision+(e.referencePacket==null?'':' · from '+fix(e.referencePacket)+' · '+metre(e.displacementM)+' ('+e.displacementSide+') · threshold '+metre(e.gotoToleranceM))+' · aim from '+fix(e.aimSourcePacket)}
+function eventInfo(e){const v=[];if(e.k==='ltf_tilt_height_saved')v.push('Target elevation '+metre(e.previousM)+' → '+metre(e.heightM)+' · range '+metre(e.rangeM)+' · tap '+fix(e.tapPacket));if(e.k==='ltf_lead_saved')v.push(metre(e.selectedLeadM));if(e.k==='ltf_lead_change')v.push(e.action+' · '+metre(e.previousLeadM)+' → '+metre(e.selectedLeadM));if(e.active!=null)v.push(e.active?'ON':'OFF');if(e.axis!=null)v.push(e.axis===1?'Pan':e.axis===2?'Tilt':'Axis '+e.axis);if(e.stopped!=null)v.push(e.stopped?'Stopped':'Moving');if(e.confirmed!=null)v.push(e.confirmed?'Confirmed':'Unconfirmed');if(e.side!=null)v.push(side(e.side));if(e.useLead!=null)v.push('Lead '+(e.useLead?'on':'off'));if(e.pending===true)v.push('Pending');if(e.direction)v.push(e.direction);if(e.selectedSide)v.push('Selected '+e.selectedSide);if(num(e.groundKmh)!=null)v.push(e.groundKmh.toFixed(2)+' km/h');if(e.timer)v.push(e.timer+' timer');if(e.target!=null)v.push('Target '+e.target);if(e.hsSidereal!=null)v.push(e.hsSidereal.toFixed(1)+'× sidereal · '+e.speedReason);if(e.encoderCount!=null)v.push('Encoder '+e.encoderCount);if(e.headingDeg!=null)v.push(e.headingDeg.toFixed(2)+'°');if(e.reason)v.push(e.reason);return v.join(' · ')||dash}
 function stopLabel(m){if(m.stop?.reason)return m.stop.reason;if(m.stop)return eventLabel(m.stop);if(m.end?.k==='gotof_finished')return 'GoTo finished';return m.end?eventLabel(m.end):dash}
 function showSessions(list,msg){
  if(!list.length){put('notice',msg||'No LTF session headers found.');return}
@@ -127,53 +133,228 @@ function showSessions(list,msg){
  $('runs').innerHTML=sessions.map((z,i)=>{const v=stats(z);return '<tr><td>'+esc(wall(z.wallTimeMs))+'</td><td><button data-run="'+i+'">'+esc(z.file)+'</button></td><td>'+nAccepted(z)+'</td><td>'+v.goto+'</td><td>'+v.hs+'</td><td>'+(v.confirmed?'Confirmed':'No confirmation')+'</td></tr>'}).join('');
  $('overview').open=true;$('view').hidden=false;choose(sessions.length-1)
 }
-function choose(i){pause();s=sessions[i];a=stats(s);indexMoves();$('session').value=i;put('file',s.file+' · FM '+(s.build??dash));$('slider').max=Math.max(0,a.end-a.origin);$('filter').value='';tab='fixes';page=0;sel=null;tableKey=null;known=null;selectedTime=null;$('follow').checked=true;put('detail','Select a row to see the recorded fields and source lines.');const badges=[nAccepted(s)+' accepted GPS fixes', a.goto+' GoTo Starts acknowledged',a.hs+' HS Starts acknowledged',s.events.filter(e=>e.k==='ltf_window'&&e.active===true).length+' ride windows opened',s.events.filter(e=>e.k==='ltf_zoom_window'&&e.active===true).length+' opposite zoom windows opened',a.confirmed?'Final stop confirmed':'No final stop confirmation'];
+function choose(i){pause();s=sessions[i];a=stats(s);indexMoves();$('session').value=i;put('file',s.file+' · FM '+(s.build??dash));$('slider').max=Math.max(0,a.end-a.origin);$('filter').value='';tab='fixes';page=0;sel=null;tableKey=null;known=null;selectedTime=null;$('follow').checked=true;put('detail','Select a row to see the recorded fields and source lines.');const badges=[minimumName+' · '+(num(s.minimumRangeM)==null?dash:s.minimumRangeM+' m'),...(num(s.hsRate)!=null?['Configured HS speed · '+rateText(s.hsRate)]:num(s.firstHsSidereal)!=null?['Configured first HS speed · '+rateText(s.firstHsSidereal)]:[]),nAccepted(s)+' accepted GPS fixes', a.goto+' GoTo Starts acknowledged',a.hs+' HS Starts acknowledged',s.events.filter(e=>e.k==='ltf_window'&&e.active===true).length+' ride windows opened',s.events.filter(e=>e.k==='ltf_zoom_window'&&e.active===true).length+' opposite zoom windows opened',a.confirmed?'Final stop confirmed':'No final stop confirmation'];
  $('metrics').innerHTML=badges.map(v=>'<span>'+esc(v)+'</span>').join('');drawMap();setClock(a.origin);drawTable()
 }
-function drawMap(){const pts=a.pos.map(f=>f.xy),aims=a.moves.map(m=>point(m.send?.aimLatitude,m.send?.aimLongitude)).filter(Boolean);pts.push(...aims);if(s.mount)pts.push(s.mount);if(s.landmark&&$('includeLandmark').checked)pts.push(s.landmark);if(!pts.length){project=null;$('map').innerHTML='<text x="20" y="30">No recorded coordinates</text>';return}
+// A lead-only re-aim can retain the same reference on acceptance.
+function buildRefTimeline(perId){
+ a.radiusStates=[];a.radiusBounds=new Map();let centre=null,ride=num(s.toleranceM),away=ride!=null&&num(s.awayToleranceFactor)!=null?ride*s.awayToleranceFactor:null;
+ for(const e of a.events){
+  if(e.k==='gotof_reference_reset'||e.k==='ltf_window'||e.k==='ltf_stop'){
+   centre=null;a.radiusStates.push({t:e.t,reason:e.reason??(e.k==='ltf_stop'?'Session ended':'Ride window changed')});continue;
+  }
+  if(e.k!=='gotof_reference')continue;
+  if(num(e.gotoToleranceM)!=null&&e.gotoToleranceM>=0){
+   if(e.displacementSide==='ride'||e.displacementSide==='radial')ride=e.gotoToleranceM;
+   else if(e.displacementSide==='away')away=e.gotoToleranceM;
+  }
+  const accepted=e.decision==='GoTo Start acknowledged'||e.decision==='already aimed';
+  const id=accepted?(e.aimSourcePacket??e.packet):e.referencePacket;
+  if(id==null)centre=null;
+  else if(accepted||centre?.id!==id)centre=perId.get(id)?.findLast(f=>f.line<e.l&&f.t<=e.t)??null;
+  a.radiusStates.push({t:e.t,id,centre,side:e.rideSide,ride,away});
+  if(centre?.xy)a.radiusBounds.set(centre,Math.max(a.radiusBounds.get(centre)??0,ride??0,away??0));
+ }
+}
+let pixelsPerMetre=0,refRenderKey=null;
+function renderReference(t){
+ const state=latest(a.radiusStates,t),enabled=$('showRef').checked,group=$('refLayer');
+ if(!group)return;
+ if(refRenderKey?.state===state&&refRenderKey.enabled===enabled)return;
+ refRenderKey={state,enabled};group.replaceChildren();
+ const tell=v=>put('refInfo',v);
+ if(!enabled){tell('');return}
+ if(!state?.centre?.xy){
+  tell(state?.id!=null?'Reference '+fix(state.id)+' · GPS coordinates unavailable.':
+    s.gotoTrigger!=='reference_displacement'&&!a.references.length?'No GOTOF reference fix recorded in this log.':
+    state?.reason?'No active reference · '+state.reason:'Waiting for a recorded reference fix.');return
+ }
+ const [cx,cy]=project(state.centre.xy),dir=state.side,rr=state.ride,ar=state.away;
+ const mount=s.mount?project(s.mount):null,oriented=mount&&Math.hypot(cx-mount[0],cy-mount[1])>1e-8&&Math.abs(dir)===1;
+ const parts=[],label='Ref '+fix(state.id);
+ // SVG y increases downwards. From the mount-to-reference ray, clockwise is a positive SVG sweep.
+ if(oriented){
+  const dx=cx-mount[0],dy=cy-mount[1],len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;
+  for(const [kind,metres,turn] of [['ride',rr,dir],['away',ar,-dir]]){
+   if(!(metres>0))continue;
+   const r=metres*pixelsPerMetre,sweep=turn>0?1:0;
+   const arc='M '+(cx+ux*r)+' '+(cy+uy*r)+' A '+r+' '+r+' 0 0 '+sweep+' '+(cx-ux*r)+' '+(cy-uy*r);
+   parts.push('<path data-side="'+kind+'" data-radius-m="'+metres+'" d="'+arc+' Z" fill="var(--ref)" fill-opacity=".08"/><path d="'+arc+'" fill="none" stroke="var(--ref)" stroke-width="2" '+(kind==='away'?'stroke-dasharray="4 3"':'')+'><title>'+side(turn)+' · '+metre(metres)+'</title></path>');
+  }
+ }else if(rr>0&&rr===ar){
+  parts.push('<circle cx="'+cx+'" cy="'+cy+'" r="'+(rr*pixelsPerMetre)+'" stroke="var(--ref)" stroke-width="2" fill="var(--ref)" fill-opacity=".08"/>');
+ }
+ parts.push('<g id="referencePin" data-packet="'+esc(state.id)+'" transform="translate('+cx+' '+cy+')"><title>GOTOF reference GPS '+esc(fix(state.id))+'</title><circle r="7.5" fill="none" stroke="var(--ref)" stroke-width="2.5"/><path d="M-11 0h5m12 0h5M0 -11v5m0 12v5" fill="none" stroke="var(--ref)" stroke-width="1.8"/><text x="-12" y="-12" text-anchor="end">'+esc(label)+'</text></g>');
+ group.innerHTML=parts.join('');
+ tell(label+' · ride side '+side(dir)+' '+metre(rr)+' (solid) · opposite side '+side(-dir)+' '+metre(ar)+' (dashed)'+(!oriented&&rr!==ar?' · boundary orientation unavailable':''));
+}
+function drawMap(){refRenderKey=null;const pts=a.pos.map(f=>f.xy),aims=a.moves.map(m=>point(m.send?.aimLatitude,m.send?.aimLongitude)).filter(Boolean);for(const p of aims)pts.push(p);for(const p of a.leadPoints)pts.push(p);if(s.mount)pts.push(s.mount);if(s.landmark&&$('includeLandmark').checked)pts.push(s.landmark);if(!pts.length){project=null;put('refInfo','No recorded GPS coordinates.');$('map').innerHTML='<text x="20" y="30">No recorded coordinates</text>';return}
  const base=s.mount??pts[0],cos=Math.cos(base[0]*Math.PI/180),off=p=>[(p[1]-base[1])*cos*111195,(p[0]-base[0])*111195];
  let lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];for(const p of pts){const q=off(p);for(let j=0;j<2;j++){lo[j]=Math.min(lo[j],q[j]);hi[j]=Math.max(hi[j],q[j])}}
- const scale=Math.min(780/Math.max(1,hi[0]-lo[0]),225/Math.max(1,hi[1]-lo[1]));project=p=>{const [x,y]=off(p);return [450+(x-(lo[0]+hi[0])/2)*scale,150+(y-(lo[1]+hi[1])/2)*scale]};
+ for(const [f,r] of a.radiusBounds){const q=off(f.xy);for(let j=0;j<2;j++){lo[j]=Math.min(lo[j],q[j]-r);hi[j]=Math.max(hi[j],q[j]+r)}}
+ const scale=Math.min(780/Math.max(1,hi[0]-lo[0]),225/Math.max(1,hi[1]-lo[1]));pixelsPerMetre=scale;project=p=>{const [x,y]=off(p);return [450+(x-(lo[0]+hi[0])/2)*scale,150-(y-(lo[1]+hi[1])/2)*scale]};
  function mark(p,label){if(!p)return '';let [x,y]=project(p);return '<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--ink)"/><text x="'+(x+7)+'" y="'+(y-6)+'">'+label+'</text>'}
  trailPoints=a.pos.map(f=>project(f.xy).map(v=>v.toFixed(2)).join(','));lastTrail=-2;const path=trailPoints.join(' ');
- $('map').innerHTML='<text x="14" y="21">N ↑</text><polyline fill="none" stroke="var(--gps)" opacity=".19" stroke-width="2" points="'+path+'"/><polyline id="trail" fill="none" stroke="var(--gps)" stroke-width="2.5"/>'+mark(s.mount,'Mount')+($('includeLandmark').checked?mark(s.landmark,'Saved landmark'):'')+'<g id="liveMarks"></g>'
+ $('map').innerHTML='<text x="14" y="21">N ↑</text><polyline fill="none" stroke="var(--gps)" opacity=".19" stroke-width="2" points="'+path+'"/><polyline id="trail" fill="none" stroke="var(--gps)" stroke-width="2.5"/>'+mark(s.mount,'Mount')+($('includeLandmark').checked?mark(s.landmark,'Saved landmark'):'')+'<g id="refLayer" pointer-events="none"></g><g id="liveMarks"></g>'
 }
 const reached=(e,t)=>num(e?.t)!=null&&e.t<=t;
 function panInfo(t){
  const m=latest(a.moveTimes,t)?.m??null;
  const end=reached(m?.end,t),stop=reached(m?.stop,t),ack=reached(m?.ack,t);
  const text=!m?'No pan Start yet':mode(first(m).mode)+' · '+(end?'stopped':stop?'Stop requested':ack?'Start acknowledged':'Start sent');
- return {m,end,stop,ack,text}
+ const target=!m||end?null:latest(a.targetFixes.get(m)??[],t);
+ return {m,end,stop,ack,text,target}
+}
+const minimumName='Minimum surfer-to-mount distance (m)';
+const gapAgeMs=1000, rad=Math.PI/180;
+function encoderHeading(sample,cal){
+ if(!sample)return null;
+ if(num(sample.headingDeg)!=null)return sample.headingDeg;
+ if(num(cal?.count)==null||num(cal?.bearing)==null||Math.abs(cal.sign)!==1||!(cal.cpr>0)||num(sample.count)==null)return null;
+ const delta=((sample.count-cal.count+0x800000)&0xffffff)-0x800000;
+ return ((cal.bearing+delta*cal.sign*360/cal.cpr)%360+360)%360;
+}
+function measuredFix(f){
+ if(!f?.xy||!s.mount)return {};
+ const [a0,b0]=s.mount,[a1,b1]=f.xy,lat0=a0*rad,lat1=a1*rad,dl=(b1-b0)*rad;
+ const h=Math.sin((lat1-lat0)/2)**2+Math.cos(lat0)*Math.cos(lat1)*Math.sin(dl/2)**2;
+ const range=2*6371000*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
+ const sample=latest(a.enc,f.t),age=sample?f.t-sample.t:null;
+ const heading=age!=null&&age>=0&&age<=gapAgeMs?encoderHeading(sample,s.cal):null;
+ if(range<.1)return {range,age,sample};
+ const bearing=Math.atan2(Math.sin(dl)*Math.cos(lat1),Math.cos(lat0)*Math.sin(lat1)-Math.sin(lat0)*Math.cos(lat1)*Math.cos(dl))/rad;
+ if(heading==null)return {range,bearing,age,sample};
+ const turn=((bearing-heading+180)%360+360)%360-180;
+ return {range,bearing,gap:range*Math.abs(turn)*rad,heading,age,sample};
+}
+const rateText=v=>num(v)==null?dash:Number(v.toFixed(2))+'× sidereal';
+function hsStatus(pi){
+ if(!pi.m||first(pi.m).mode!=='HS'||pi.end)return 'HS inactive';
+ if(!pi.ack)return 'Start unconfirmed';
+ if(pi.stop)return 'Stop requested';
+ const rate=pi.m.send?.hsSidereal;
+ if(num(rate)!=null)return rateText(rate);
+ // Older logs record a fixed session rate but omit a per-move rate.
+ return num(s.hsRate)!=null?'HS active · '+rateText(s.hsRate)+' (run setting)':'HS active · rate unlogged';
+}
+// A sample can name its actual aim coordinates or log the target bearing and range.
+function sampleAim(e){
+ const direct=point(e.aimLatitude,e.aimLongitude);
+ if(direct)return direct;
+ if(!s.mount||num(e.aimBearingDeg)==null||!(e.surferRangeM>0))return null;
+ const [lat,lon]=s.mount.map(v=>v*rad),b=e.aimBearingDeg*rad,d=e.surferRangeM/6371000;
+ const y=Math.asin(Math.max(-1,Math.min(1,Math.sin(lat)*Math.cos(d)+Math.cos(lat)*Math.sin(d)*Math.cos(b))));
+ const x=lon+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(lat),Math.cos(d)-Math.sin(lat)*Math.sin(y));
+ return [y/rad,((x/rad+540)%360)-180];
+}
+function recordLead(m,e,source,aim,time){
+ if(num(time)==null)return;
+ const metres=e.useLead===false?0:num(e.signedLeadM);
+ const list=a.leadByMove.get(m)??[];if(!list.length)a.leadByMove.set(m,list);
+ list.push({t:time,source,aim,metres,line:e.l,id:e.packet});
+ if(aim)a.leadPoints.push(aim)
+}
+function selectedMetres(opt){
+ if(opt?.useLead===false)return 0;
+ const metres=num(opt?.selectedLeadM)??num(s.leadDistanceM);
+ if(opt?.useLead!==true||Math.abs(opt.side)!==1||metres==null)return null;
+ return opt.side*metres;
+}
+function selectionLabel(opt){
+ if(opt?.useLead===false)return 'Off';
+ if(opt?.useLead!==true)return 'Not logged yet';
+ const metres=selectedMetres(opt);return (metres==null?'On':signed(metres)+' enabled');
+}
+function idleAssessment(f,t,opt){
+ if(!f||t<f.t)return {};
+ const idle=latest(a.idleFor.get(f.line)??[],t);
+ const decisionKnown=f.decisionAt!=null&&f.decisionAt<=t;
+ if(num(s.gpsMaxAgeMs)!=null&&t-f.t>s.gpsMaxAgeMs)return {why:'GPS fix has expired.'};
+ if(f.rejection||(decisionKnown&&f.decision!=='Accepted'))return {why:'GPS fix rejected.'};
+ if(decisionKnown&&f.inside===true)return {why:'Inside '+minimumName+'.'};
+ const wave=latest(a.windows,t)?.active===true;
+ const logCurrent=idle&&(!opt||opt.t<=idle.t);
+ let why=logCurrent?'Logged · '+eventInfo(idle):'';
+ if(s.gotoTrigger==='reference_displacement'){
+  const ref=latest(a.references,t);
+  if(!wave && ref?.k==='gotof_reference'){
+   const source=a.referenceSources.get(ref.l);
+   return {why:ref.packet===f.id?'Logged · '+referenceText(ref):why,lead:{source,id:ref.aimSourcePacket,metres:ref.signedLeadM,aim:point(ref.aimLatitude,ref.aimLongitude),line:ref.l}};
+  }
+  return {why};
+ }
+ if(logCurrent&&num(idle.gotoToleranceM)!=null&&num(idle.signedGapM)!=null)why+=' · '+signed(idle.signedGapM)+' correction · '+metre(idle.gotoToleranceM)+' tolerance';
+ const g=a.measured.get(f),metres=selectedMetres(opt);
+ if(!g||num(g.bearing)==null||metres==null)return {why};
+ const aimBearing=g.bearing+metres/g.range/rad;
+ const aim=metres===0?f.xy:sampleAim({aimBearingDeg:aimBearing,surferRangeM:g.range});
+ const lead={source:f,id:f.id,metres,aim,line:opt.l,preview:true};
+ if(!logCurrent&&!wave&&num(g.heading)!=null&&num(s.toleranceM)!=null){
+  const turn=((aimBearing-g.heading+180)%360+360)%360-180,gap=g.range*turn*rad;
+  const tol=Math.sign(turn)===opt.side?s.toleranceM:(num(s.awayToleranceFactor)==null?null:s.toleranceM*s.awayToleranceFactor);
+  if(tol!=null)why='Calculated · '+signed(gap)+' correction to '+(metres===0?'surfer':'lead target')+' · '+(Math.abs(gap)<=tol?'within':'outside')+' '+metre(tol)+' GoTo tolerance';
+ }
+ return {lead,why};
 }
 function setClock(t){
  clock=Math.max(a.origin,Math.min(a.end,t));$('slider').value=Math.round(clock-a.origin);
+ renderReference(clock);
  const f=latest(a.fixes,clock),pos=latest(a.pos,clock),event=latest(a.events,clock),encoder=latest(a.enc,clock);
- const {m,end,stop,ack,text}=panInfo(clock);
- const cal=s.cal,delta=encoder&&num(cal?.count)!=null?((encoder.count-cal.count+0x800000)&0xffffff)-0x800000:null;
- const heading=delta!=null&&num(cal?.bearing)!=null&&Math.abs(cal.sign)===1&&cal.cpr>0?((cal.bearing+delta*cal.sign*360/cal.cpr)%360+360)%360:null;
+ const pan=panInfo(clock),{m,end,stop,ack,text}=pan;
+ const heading=encoderHeading(encoder,s.cal);
  put('when',stamp(clock-a.origin)+' / '+stamp(a.end-a.origin)+(num(s.wallTimeMs)!=null?' · '+wall(s.wallTimeMs+clock-a.origin):''));
- const lastTarget=m?' · '+(end?'Last':'Start')+' target '+(m.send?.target??dash)+' from '+fix(first(m).packet):'';
- const msg='Current GPS '+fix(f?.id)+' · '+text+lastTarget+(heading==null?'':' · Camera '+heading.toFixed(1)+'° at '+at(encoder));
+ const measurement=a.measured.get(f)??{};
+ const opt=latest(a.options,clock),active=!!m&&!end;
+ const idle=active?null:idleAssessment(f,clock,opt);
+ const lead=active?latest(a.leadByMove.get(m)??[],clock):idle?.lead;
+ const freshCamera=!!(heading!=null&&s.mount&&pos&&clock-encoder.t<=gapAgeMs&&Math.abs(encoder.t-pos.t)<=gapAgeMs);
+ $('actualLegend').hidden=!project||!freshCamera;
+ const gpos=a.measured.get(pos),cameraOffset=freshCamera&&num(gpos?.bearing)!=null?signed(gpos.range*rad*(((heading-gpos.bearing+180)%360+360)%360-180)):dash;
+ if($('cameraOffset').textContent!==cameraOffset)put('cameraOffset',cameraOffset);
+ const changed=active&&opt?.pending&&m.send&&(opt.useLead!==m.send.useLead||opt.side!==m.send.rideSide||selectedMetres(opt)!==m.send.signedLeadM);
+ const selectText=selectionLabel(opt)+(changed?' · next move':'');
+ if($('nowSelection').textContent!==selectText)put('nowSelection',selectText);
+ const why=active&&num(m.send?.signedGapM)!=null?'Logged at Start · '+signed(m.send.signedGapM)+' correction'+(num(m.send.gotoToleranceM)!=null?' · '+metre(m.send.gotoToleranceM)+(s.gotoTrigger==='reference_displacement'?' GPS displacement threshold':' GoTo tolerance'):''):idle?.why||'';
+ if($('panWhy').textContent!==why)put('panWhy',why);
+ const showLead=!!(project&&lead?.source?.xy&&lead.aim&&num(lead.metres)!=null&&lead.metres!==0);
+ $('leadLegend').hidden=!showLead;
+ const leadText=!active&&s.gotoTrigger==='reference_displacement'&&lead?'Reference '+fix(lead.id)+' · '+signed(lead.metres)+' lead':!m?'No pan Start sent':end?'No active move':mode(first(m).mode)+' Start sent · '+(lead?.metres==null?'lead unlogged':signed(lead.metres)+' lead')+' · GPS '+fix(lead?.id??first(m).packet);
+ if($('nowLead').textContent!==leadText)put('nowLead',leadText);
+ const values=[['nowRange',metre(measurement.range)],['nowGap',metre(measurement.gap)],['nowHs',hsStatus(pan)]];
+ for(const [id,value] of values)if($(id).textContent!==value)put(id,value);
+ const currentTarget=pan.target?' · Camera target fix '+fix(pan.target.id):'';
+ const lastTarget=m?' · '+(end?'Last Start':'Start')+' encoder target '+(m.send?.target??dash)+' from '+fix(first(m).packet):'';
+ const msg='Current GPS '+fix(f?.id)+currentTarget+' · '+text+lastTarget+(heading==null?'':' · Camera '+heading.toFixed(1)+'° at '+at(encoder));
  if($('cursor').textContent!==msg)put('cursor',msg);
  $('slider').setAttribute('aria-valuetext',stamp(clock-a.origin)+' · GPS '+fix(f?.id));$('nextMove').disabled=!a.moveTimes.some(x=>x.t>clock);
- if(project&&(!known||known.pos!==pos||known.m!==m||known.encoder!==encoder||lastTrail===-2)){
+ if(project&&(!known||known.pos!==pos||known.m!==m||known.encoder!==encoder||known.leadLine!==lead?.line||known.showLead!==showLead||known.active!==active||known.freshCamera!==freshCamera||lastTrail===-2)){
   const n=pos?a.posIndex.get(pos):-1;if(lastTrail!==n){$('trail').setAttribute('points',trailPoints.slice(0,n+1).join(' '));lastTrail=n}
   let out='';const line=(u,v,color,extra='')=>'<line x1="'+u[0]+'" y1="'+u[1]+'" x2="'+v[0]+'" y2="'+v[1]+'" stroke="'+color+'" stroke-width="2" '+extra+'/>';
-  if(heading!=null&&s.mount&&pos){const base=project(s.mount),gps=project(pos.xy),r=Math.hypot(gps[0]-base[0],gps[1]-base[1]),angle=heading*Math.PI/180,tip=[base[0]+r*Math.sin(angle),base[1]-r*Math.cos(angle)];out+=line(base,tip,'var(--camera)')+'<circle cx="'+tip[0]+'" cy="'+tip[1]+'" r="3" fill="var(--camera)"><title>Pan encoder reply on line '+encoder.line+'</title></circle>'}
+  if(heading!=null&&s.mount&&pos){const base=project(s.mount),gps=project(pos.xy),r=Math.hypot(gps[0]-base[0],gps[1]-base[1]),angle=heading*Math.PI/180,tip=[base[0]+r*Math.sin(angle),base[1]-r*Math.cos(angle)];if(freshCamera)out+='<g><title>Surfer to measured camera aim · '+esc(cameraOffset)+'</title>'+line(gps,tip,'var(--camera)','id="surferToCamera" opacity=".5"')+'</g>';out+=line(base,tip,'var(--camera)')+'<circle cx="'+tip[0]+'" cy="'+tip[1]+'" r="3" fill="var(--camera)"><title>Pan encoder reply on line '+encoder.line+'</title></circle>'}
   if(m?.send){const p=point(m.send.aimLatitude,m.send.aimLongitude);if(p){const q=project(p);if(s.mount)out+=line(project(s.mount),q,'var(--target)','stroke-dasharray="6 4"');out+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="6" fill="none" stroke="var(--target)" stroke-width="2"><title>Last recorded pan Start target '+esc(fix(m.send.packet))+'</title></circle>'}}
+  if(showLead){
+   const u=project(lead.source.xy),v=project(lead.aim),label=(lead.preview?'Calculated lead target ':'Commanded lead ')+signed(lead.metres)+' · GPS '+fix(lead.id);
+   out+='<g id="leadMark"><title>'+esc(label)+' · log line '+lead.line+'</title><line id="leadLink" x1="'+u[0]+'" y1="'+u[1]+'" x2="'+v[0]+'" y2="'+v[1]+'" stroke="var(--lead)" stroke-width="4" stroke-linecap="round"/><circle cx="'+u[0]+'" cy="'+u[1]+'" r="3.5" fill="var(--surface)" stroke="var(--lead)" stroke-width="2"/><circle cx="'+v[0]+'" cy="'+v[1]+'" r="3.5" fill="var(--lead)"/><text x="'+((u[0]+v[0])/2)+'" y="'+((u[1]+v[1])/2-10)+'" text-anchor="middle">'+esc((lead.preview?'Intended ':'Lead ')+signed(lead.metres))+'</text></g>'
+  }
   if(pos){const [x,y]=project(pos.xy);out+='<circle id="currentDot" cx="'+x+'" cy="'+y+'" r="5" fill="var(--gps)" stroke="var(--surface)" stroke-width="1.5"/><text id="mapFix" x="'+(x+8)+'" y="'+(y+15)+'">'+esc(fix(pos.id))+'</text>'}
   $('liveMarks').innerHTML=out
  }
- known={f,pos,m,end,stop,ack,event,encoder};
+ known={f,pos,m,end,stop,ack,event,encoder,leadLine:lead?.line,showLead,active,freshCamera};
  // Rebuild once per relevant logged change, without resetting scroll at video frame rate.
- const key=[tab,$('filter').value,f?.line,event?.l,m&&first(m).l,end,stop,ack,f?.decisionAt!=null&&f.decisionAt<=clock,selectedTime===clock].join('|');
+ const key=[tab,$('filter').value,f?.line,event?.l,m&&first(m).l,end,stop,ack,pan.target?.id,f?.decisionAt!=null&&f.decisionAt<=clock,selectedTime===clock].join('|');
  if($('follow').checked&&key!==tableKey){tableKey=key;drawTable()}
 }
 function describe(e){if(!e)return '';const fields=Object.entries(e).filter(([k])=>!['l','t','k'].includes(k)).map(([k,v])=>k+' = '+v).join(' · ');return 'Line '+e.l+' · '+at(e)+' · '+e.k+(fields?'\n'+fields:'')}
+function fixRowTime(f,limit){const next=a.fixes[a.fixIndex.get(f)+1];return Math.min(limit,next?Math.max(f.t,next.t-.01):a.end)}
 function detailFor(r,t){
  if(!r)return '';
  if(tab==='events')return describe(r);
  if(tab==='fixes'){const v=['Line '+r.line+' · GPS '+fix(r.id)+' · '+xy(r.xy)];if(r.decisionLine&&r.decisionAt<=t)v.push('Line '+r.decisionLine+' · '+r.decision);if(r.rejection)v.push(r.rejection);
+ const target=panInfo(fixRowTime(r,t)).target;if(target)v.push('Camera target fix '+fix(target.id)+' · '+target.event.k+' · line '+target.event.l);
+ for(const e of a.referenceForFix.get(r.line)??[])if(e.t<=t)v.push(referenceText(e));
+ const g=a.measured.get(r)??{};if(num(g.range)!=null)v.push('Surfer-to-mount distance '+metre(g.range)+' · recorded mount and raw GPS coordinates.');
+ if(num(g.gap)!=null)v.push('Real surfer aim gap '+metre(g.gap)+' · encoder line '+g.sample.line+' at '+at(g.sample)+' · '+g.heading.toFixed(2)+'° · '+g.age+' ms before the fix.');
+ else v.push('Real surfer aim gap unavailable. It requires mount and GPS coordinates with a defined bearing and a calibrated pan reading from the preceding second.');
  for(const m of a.fixMoves.get(r.line)??[])if(reached(first(m),t))v.push(describe(first(m)));return v.join('\n')}
  const f=a.moveFix.get(r),v=f?['Line '+f.line+' · Start fix '+fix(f.id)+' · '+xy(f.xy)]:[];for(const e of [r.send,r.ack,r.stop,r.end])if(reached(e,t))v.push(describe(e));return v.join('\n\n')
 }
@@ -182,23 +363,27 @@ function drawTable(){
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));$('filterLabel').hidden=tab!=='moves';
  let heads,cols,base,current=null,caption;
  if(tab==='moves'){
-  heads=['Pan mode','Start fix','Start sent','Start acknowledged','Encoder target at Start','Aim latitude, longitude','Applied lead','Signed aim gap at Start','Stop decision / GoTo finish','Stop confirmed'];
+  heads=['Pan mode','Start fix','Start sent','Start acknowledged','Encoder target at Start','Aim latitude, longitude','Applied lead','Signed gap to commanded target at Start','Mount HS speed at Start','Stop decision / GoTo finish','Stop confirmed'];
   base=a.moves.filter(m=>!$('filter').value||first(m).mode===$('filter').value);
   if(follow)base=base.filter(m=>reached(first(m),clock));
   current=known?.m;
-  cols=m=>[mode(first(m).mode),fix(first(m).packet),at(m.send),reached(m.ack,limit)?at(m.ack):dash,m.send?.target,xy(point(m.send?.aimLatitude,m.send?.aimLongitude)),signed(m.send?.signedLeadM),signed(m.send?.signedGapM),reached(m.stop,limit)?at(m.stop)+' · '+(m.stop.reason??eventLabel(m.stop)):reached(m.end,limit)?stopLabel(m):dash,reached(m.end,limit)?at(m.end):dash];
+  cols=m=>[mode(first(m).mode),fix(first(m).packet),at(m.send),reached(m.ack,limit)?at(m.ack):dash,m.send?.target,xy(point(m.send?.aimLatitude,m.send?.aimLongitude)),signed(m.send?.signedLeadM),signed(m.send?.signedGapM),hsStatus({m,ack:reached(m.ack,limit)}),reached(m.stop,limit)?at(m.stop)+' · '+(m.stop.reason??eventLabel(m.stop)):reached(m.end,limit)?stopLabel(m):dash,reached(m.end,limit)?at(m.end):dash];
   caption=follow?'Shows Starts and stop confirmations up to playback time.':'All recorded moves, including moves later than playback time.';
  }else if(tab==='events'){
   heads=['Time','Recorded event','GPS fix','Pan mode','Recorded details','Source line'];base=a.events;current=known?.event;
   cols=e=>[at(e),eventLabel(e),fix(e.packet),mode(e.mode??(a.byEvent.has(e.l)?first(a.byEvent.get(e.l)).mode:null)),eventInfo(e),e.l];
   caption=follow?'Latest logged events through playback time, newest first.':'All recorded events in time order.';
  }else{
-  heads=['Fix time','GPS fix','Latitude, longitude','GPF decision','Ground speed','Speed flag on fix','Inside minimum range','Pan during this fix','Pan Start from this fix','Last Start target (count)','Source line'];base=a.fixes;current=known?.f;
-  cols=f=>{const i=a.fixIndex.get(f),next=a.fixes[i+1],until=Math.min(limit,next?Math.max(f.t,next.t-.01):a.end);
+  heads=['Fix time','GPS fix','Camera target fix','Surfer-to-mount distance (m)','Real surfer aim gap (m)','Mount HS speed','Latitude, longitude','GPF decision','Ground speed','Speed flag on fix',minimumName+' · below?','Pan during this fix','Pan Start from this fix','Last Start target (count)','Source line'];base=a.fixes;current=known?.f;
+  cols=f=>{const until=fixRowTime(f,limit);
    const pi=panInfo(until),decision=f.decisionAt!=null&&f.decisionAt<=until,starts=(a.fixMoves.get(f.line)??[]).filter(m=>reached(first(m),limit));
-   return [at(f),fix(f.id),xy(f.xy),decision?f.decision:f.rejection??dash,decision&&num(f.speed)!=null?f.speed.toFixed(2)+' km/h':dash,decision&&f.fast!=null?(f.fast?'ON':'OFF'):dash,decision&&f.inside!=null?(f.inside?'Yes':'No'):dash,pi.text,starts.map(m=>mode(first(m).mode)+' at '+at(first(m))).join(', ')||dash,pi.m?.send?.target??dash,f.line]};
+   const g=a.measured.get(f)??{},op=latest(a.options,until),idle=!pi.m||pi.end;
+   const assessment=idle?idleAssessment(f,until,op):null;
+   const panSummary=[pi.text,selectionLabel(op),assessment?.why].filter(Boolean).join(' · ');
+   return [at(f),fix(f.id),fix(pi.target?.id),num(g.range)==null?dash:g.range.toFixed(2),num(g.gap)==null?dash:g.gap.toFixed(2),hsStatus(pi),xy(f.xy),decision?f.decision:f.rejection??dash,decision&&num(f.speed)!=null?f.speed.toFixed(2)+' km/h':dash,decision&&f.fast!=null?(f.fast?'ON':'OFF'):dash,decision&&f.inside!=null?(f.inside?'Yes':'No'):dash,panSummary,starts.map(m=>mode(first(m).mode)+' at '+at(first(m))).join(', ')||dash,pi.m?.send?.target??dash,f.line]};
   caption=follow?'Current GPS fix first, followed by up to ten preceding fixes. Pan updates as Start, acknowledgement and stop events arrive.':'All GPS fixes in time order. Pan status uses the events logged before the next fix.';
  }
+ if(tab==='fixes')caption+=' Camera target fix is the GPS fix used for the pan move, including any lead. GoTo keeps its Start fix. HS updates when LTF logs a new target fix. A dash means no active target was recorded. Below means the logged range check was strictly less than '+(num(s.minimumRangeM)!=null?s.minimumRangeM+' m':'the setting')+'. The real aim gap uses the raw surfer position. The GoTo check includes the selected lead. Calculated checks use the preceding encoder reading (up to 1 s old).';
  put('tableTitle',follow?({fixes:'Recent GPS fixes',events:'Recent events',moves:'Pan moves'})[tab]+(known?.f?' · GPS '+fix(known.f.id):''):'Whole session table');
  if(follow&&tab!=='moves'){const ix=current?base.indexOf(current):-1;rows=ix<0?[]:base.slice(Math.max(0,ix-10),ix+1).reverse()}
  else rows=follow?base.slice().reverse():base;
@@ -222,26 +407,131 @@ function tick(ts){if(!anim)return;if(prevFrame)setClock(clock+(ts-prevFrame)*(pa
 $('play').onclick=()=>{if(anim){pause();return}if(clock>=a.end)setClock(a.origin);anim=requestAnimationFrame(tick);put('play','Pause')};
 $('slider').oninput=e=>{pause();setClock(a.origin+Number(e.target.value))};
 $('nextMove').onclick=()=>{const m=a.moves.find(x=>first(x).t>clock);if(!m)return;tab='moves';$('filter').value='';selectRow(m)};
+$('showRef').onchange=()=>{if(a)renderReference(clock)};
 $('includeLandmark').onchange=()=>{drawMap();setClock(clock)};
 $('jump').onclick=goFix;$('fixId').onkeydown=e=>{if(e.key==='Enter')goFix()};
 $('runs').onclick=e=>{const b=e.target.closest('[data-run]');if(b)choose(Number(b.dataset.run))};$('session').onchange=e=>choose(Number(e.target.value));
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;page=0;sel=null;selectedTime=null;drawTable()}};$('filter').onchange=()=>{page=0;sel=null;selectedTime=null;drawTable()};
 $('prev').onclick=()=>{page--;drawTable()};$('next').onclick=()=>{page++;drawTable()};$('tbody').onclick=e=>{const r=e.target.closest('[data-key]');if(r)selectRow(rows[Number(r.dataset.key)])};$('tbody').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.target.closest('[data-key]')?.click()}};
 function indexMoves(){
- a.moveTimes=a.moves.filter(m=>num(first(m).t)!=null).map(m=>({t:first(m).t,m})).sort((u,v)=>u.t-v.t);a.enc=(s.encoder??[]).slice().sort((u,v)=>u.t-v.t);a.fixIndex=new Map(a.fixes.map((f,i)=>[f,i]));a.posIndex=new Map(a.pos.map((f,i)=>[f,i]));a.moveFix=new Map();a.fixMoves=new Map();const perId=new Map();
+ a.options=a.events.filter(e=>e.k==='ltf_lead_change'||(e.k==='ltf_options_observed'&&(e.selectionId==null||e.selectionId===0)));a.windows=a.events.filter(e=>e.k==='ltf_window');a.idleFor=new Map();
+ a.moveTimes=a.moves.filter(m=>num(first(m).t)!=null).map(m=>({t:first(m).t,m})).sort((u,v)=>u.t-v.t);a.enc=(s.encoder??[]).slice();
+ // GoTo latches its Start fix. HS can replace it on progress or on the crossing that requests Stop.
+ // A pan sample's encoder timestamp can precede the decision. Use the event time for its target.
+ a.targetFixes=new Map(a.moves.map(m=>[m,[]]));
+ for(const e of a.events){
+  const m=a.byEvent.get(e.l);if(!m||num(e.packet)==null)continue;
+  if(e!==m.send&&e!==m.ack&&!(first(m).mode==='HS'&&(e.k==='ltf_pan_sample'||e.k==='ltf_pan_stop_decision')))continue;
+  a.targetFixes.get(m).push({t:e.loggedAt??e.t,id:e.packet,event:e});
+ }
+ for(const list of a.targetFixes.values())list.sort((u,v)=>u.t-v.t||u.event.l-v.event.l);
+ for(const e of a.events)if((e.k==='ltf_pan_sample'||e.k==='ltf_pan_start_sent')&&num(e.encoderReadMs)!=null&&num(e.headingDeg)!=null&&num(e.encoderCount)!=null)a.enc.push({t:e.encoderReadMs,count:e.encoderCount,headingDeg:e.headingDeg,line:e.l});
+ a.enc.sort((u,v)=>u.t-v.t);a.measured=new Map(a.fixes.map(f=>[f,measuredFix(f)]));a.fixIndex=new Map(a.fixes.map((f,i)=>[f,i]));a.posIndex=new Map(a.pos.map((f,i)=>[f,i]));a.moveFix=new Map();a.fixMoves=new Map();a.leadByMove=new Map();a.leadPoints=[];const perId=new Map();
  for(const f of a.fixes){if(f.id==null)continue;if(!perId.has(f.id))perId.set(f.id,[]);perId.get(f.id).push(f)}
+ buildRefTimeline(perId);
+ a.references=a.events.filter(e=>e.k==='gotof_reference'||e.k==='gotof_reference_reset');a.referenceSources=new Map();a.referenceForFix=new Map();
+ for(const e of a.references){if(e.k==='gotof_reference_reset')continue;const src=perId.get(e.aimSourcePacket)?.findLast(f=>f.line<e.l);if(src)a.referenceSources.set(e.l,src);
+  const f=perId.get(e.packet)?.findLast(f=>f.line<e.l);if(f){if(!a.referenceForFix.has(f.line))a.referenceForFix.set(f.line,[]);a.referenceForFix.get(f.line).push(e)}}
+ for(const e of a.events){if(e.k!=='ltf_pan_idle')continue;const f=perId.get(e.packet)?.findLast(f=>f.line<e.l);if(!f)continue;
+  if(!a.idleFor.has(f.line))a.idleFor.set(f.line,[]);a.idleFor.get(f.line).push(e)}
  for(const m of a.moves){const e=first(m);const bucket=perId.get(e.packet);if(!bucket)continue;const f=bucket.findLast(x=>x.line<e.l);if(!f)continue;a.moveFix.set(m,f);if(!a.fixMoves.has(f.line))a.fixMoves.set(f.line,[]);a.fixMoves.get(f.line).push(m)}
+ for(const m of a.moves){const e=m.send;if(e)recordLead(m,e,a.moveFix.get(m),point(e.aimLatitude,e.aimLongitude),e.t)}
+ for(const e of a.events){if(e.k!=='ltf_pan_sample')continue;const m=a.byEvent.get(e.l);
+  if(!m||m.send?.mode!=='HS')continue;
+  const f=perId.get(e.packet)?.findLast(x=>x.line<e.l);
+  recordLead(m,e,f,sampleAim(e),e.loggedAt??e.t);
+ }
+ for(const f of a.pos){const g=a.measured.get(f),opt=latest(a.options,f.t),metres=selectedMetres(opt);
+  if(num(g?.bearing)!=null&&metres){const p=sampleAim({aimBearingDeg:g.bearing+metres/g.range/rad,surferRangeM:g.range});if(p)a.leadPoints.push(p)}}
+ for(const list of a.leadByMove.values())list.sort((u,v)=>u.t-v.t||u.line-v.line)
 }
 async function loadFiles(files,label,id){
  const list=[],seen=new Set();let bad=0,errors=0,dupes=0;for(const [name,file] of files){
  if(id!==reading)return;if(!/\.jsonl$/i.test(name))continue;
  try{const v=parseLog(await file.text(),name);bad+=v.bad;for(const z of v.sessions){const k=JSON.stringify([z.run??z.file,z.wallTimeMs,z.replay,z.origin]);if(seen.has(k)){dupes++;continue}seen.add(k);list.push(z)}}catch{errors++}
  }
- if(id!==reading)return;showSessions(list,(list.length?list.length+' LTF session'+(list.length===1?'':'s')+' in ':'No LTF session headers in ')+label+(bad?' · '+bad+' malformed lines':'')+(errors?' · '+errors+' unreadable files':'')+(dupes?' · '+dupes+' duplicate sessions skipped':''))
+ if(id!==reading)return;showSessions(list,(list.length?list.length+' LTF session'+(list.length===1?'':'s')+' in ':'No LTF session headers in ')+label+(bad?' · '+bad+' malformed lines':'')+(errors?' · '+errors+' unreadable files':'')+(dupes?' · '+dupes+' duplicate sessions skipped':''));return list.length>0
 }
 async function *walk(dir,path=''){for await(const [name,h] of dir.entries()){const p=path+name;if(h.kind==='directory')yield*walk(h,p+'/');else if(/\.jsonl$/i.test(name))yield[p,await h.getFile()]}}
-$('open').onclick=async()=>{if(!window.showDirectoryPicker){$('files').click();return}try{const dir=await window.showDirectoryPicker({mode:'read'});const id=++reading;put('notice','Reading '+dir.name+'…');let files=[];for await(const f of walk(dir))files.push(f);await loadFiles(files,dir.name,id)}catch(e){if(e.name==='AbortError')return;if(e.name==='SecurityError'||e.name==='NotAllowedError'){$('files').click();return}put('notice','Could not read the folder. '+e.message)}};
-$('files').onchange=async e=>{const files=Array.from(e.target.files);if(!files.length)return;const label=files[0].webkitRelativePath?.split('/')[0]||'selected folder',id=++reading;put('notice','Reading '+label+'…');e.target.value='';await loadFiles(files.map(f=>[f.webkitRelativePath||f.name,f]),label,id)};
+const recentLimit=8, namesKey='ltf-report-recent-folders-v1';
+let recentFolders=[];
+const recentDB=new Promise(resolve=>{
+ try{
+  const request=indexedDB.open('fm-ltf-report-recent',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('history');
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=request.onblocked=()=>resolve(null);
+ }catch{resolve(null)}
+});
+async function recentStore(entries){
+ const db=await recentDB;if(!db)throw Error('Storage unavailable');
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('history',entries?'readwrite':'readonly'),store=tx.objectStore('history');
+  const op=entries?store.put(entries,'folders'):store.get('folders');
+  tx.oncomplete=()=>resolve(op.result);
+  tx.onabort=tx.onerror=()=>reject(tx.error);
+ });
+}
+function renderRecent(){
+ const list=$('recentList');list.replaceChildren();
+ if(!recentFolders.length){list.textContent='No recent LTF folders yet. Open a logs folder to add it here.';return}
+ for(const entry of recentFolders){
+  const b=document.createElement('button');b.type='button';
+  b.textContent=entry.handle?entry.name:entry.name+' · Choose again';
+  b.title=entry.handle?'Read the latest logs in '+entry.name:'Select '+entry.name+' in the folder picker';
+  b.onclick=()=>reopenRecent(entry);list.append(b);
+ }
+}
+const recentReady=(async()=>{
+ let entries;try{entries=await recentStore()}catch{}
+ if(!Array.isArray(entries))try{entries=JSON.parse(localStorage.getItem(namesKey)||'[]').map(name=>({name}))}catch{}
+ recentFolders=Array.isArray(entries)?entries.filter(x=>typeof x?.name==='string'&&x.name).slice(0,recentLimit):[];
+ renderRecent();
+})();
+async function rememberFolder(name,handle,id){
+ await recentReady;if(id!==reading)return;
+ const same=await Promise.all(recentFolders.map(async e=>{
+  if(handle&&e.handle){try{return await handle.isSameEntry(e.handle)}catch{return false}}
+  return e.name===name&&!e.handle;
+ }));
+ if(id!==reading)return;
+ recentFolders=[{name,handle},...recentFolders.filter((_,i)=>!same[i])].slice(0,recentLimit);
+ renderRecent();
+ try{localStorage.setItem(namesKey,JSON.stringify(recentFolders.map(e=>e.name)))}catch{}
+ try{await recentStore(recentFolders)}catch{}
+}
+$('recentToggle').onclick=()=>{
+ const panel=$('recentPanel');panel.hidden=!panel.hidden;
+ $('recentToggle').setAttribute('aria-expanded',String(!panel.hidden));
+};
+async function readFolder(dir){
+ const id=++reading;put('notice','Reading '+dir.name+'…');
+ const files=[];for await(const f of walk(dir)){if(id!==reading)return;files.push(f)}
+ if(await loadFiles(files,dir.name,id))await rememberFolder(dir.name,dir,id);
+}
+async function reopenRecent(entry){
+ if(!entry.handle){chooseFolder();return}
+ try{
+  if(await entry.handle.requestPermission({mode:'read'})!=='granted'){
+   put('notice','Read access to '+entry.name+' was declined. Use Open LTF logs folder to choose it again.');return
+  }
+  await readFolder(entry.handle);
+ }catch(e){put('notice','Could not reopen '+entry.name+'. Use Open LTF logs folder to choose it again.')}
+}
+async function chooseFolder(){
+ if(!window.showDirectoryPicker){$('files').click();return}
+ let dir;
+ try{dir=await window.showDirectoryPicker({id:'ltf-report-logs',mode:'read'})}
+ catch(e){if(e.name==='AbortError')return;if(e.name==='SecurityError'||e.name==='NotAllowedError'){$('files').click();return}put('notice','Could not open the folder picker. '+e.message);return}
+ try{await readFolder(dir)}catch(e){put('notice','Could not read '+dir.name+'. '+e.message)}
+}
+$('open').onclick=chooseFolder;
+$('files').onchange=async e=>{
+ const files=Array.from(e.target.files);if(!files.length)return;
+ const label=files[0].webkitRelativePath?.split('/')[0]||'selected folder',id=++reading;
+ put('notice','Reading '+label+'…');e.target.value='';
+ if(await loadFiles(files.map(f=>[f.webkitRelativePath||f.name,f]),label,id))await rememberFolder(label,null,id);
+};
 const embedded=JSON.parse($('embedded').textContent);if(embedded.length)showSessions(embedded,embedded.length+' recorded sessions included. Open a log folder to review another run.');
 
 
