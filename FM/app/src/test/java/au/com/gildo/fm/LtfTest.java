@@ -218,6 +218,148 @@ public class LtfTest {
         assertEquals(-3.0,last.get("ltf_pan_start_ack").get("signedLeadM"));
     }
 
+    private Ltf shortWindow(LtfLeadControls c) {
+        return new Ltf(mount,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
+            new GoTo.Reference(pivot,0,0,MID,MID,1,-1),gps,()->true,c,ReplayMount.PAN,
+            new Ltf.Speeds(800,9,1.1),2000,1.5,1.5,null,0.5);
+    }
+
+    @Test public void noWaveLeadUsesRawFixForStartAndCrossingThenRestoresLatestSelection() {
+        var c=new LtfLeadControls(-1,15,true,false,now); var l=shortWindow(c);
+        fix(0,100); now+=500; fix(356.5,100); l.tick();
+        var start=last.get("ltf_pan_start_sent");
+        assertEquals("HS",start.get("mode")); assertEquals(false,start.get("useLead"));
+        assertEquals(true,start.get("selectedUseLead")); assertEquals(0.0,(double)start.get("signedLeadM"),0);
+        assertEquals(gps.fresh(now).raw().lat(),(double)start.get("aimLatitude"),0);
+        assertEquals(gps.fresh(now).raw().lon(),(double)start.get("aimLongitude"),0);
+        c.edit("increase",now,2L);c.drain(trace);
+        assertEquals(0.0,(double)last.get("ltf_lead_change").get("activeSignedLeadM"),0);
+        now+=100; fix(356.4,100); l.tick();
+        assertFalse(commands.contains("K1"));
+        var sample=last.get("ltf_pan_sample");
+        assertEquals(sample.get("surferBearingDeg"),sample.get("aimBearingDeg"));
+        encoderOverride=MID-ReplayMount.CPR/90; now+=100; l.tick();
+        assertEquals("HS target crossed",last.get("ltf_pan_stop_decision").get("reason"));
+        assertEquals(1,commands.stream().filter("K1"::equals).count());
+        l.tick(); now+=2100;fix(356.4,100);l.tick();
+        var post=last.get("ltf_pan_start_sent");
+        assertEquals("GOTOF",post.get("mode")); assertEquals(-16.0,post.get("signedLeadM"));
+        assertEquals(16,c.get().leadM(),0); assertTrue(c.get().useLead());
+    }
+
+    @Test public void disablingRideLeadDuringHsWaitsForNextStart() { switchDuringHs(true); }
+    @Test public void enablingRideLeadDuringHsWaitsForNextStart() { switchDuringHs(false); }
+    private void switchDuringHs(boolean initial) {
+        var c=new LtfLeadControls(-1,2,true,initial,now);
+        var l=shortWindow(c);
+        fix(0,100); now+=500;fix(356.5,100);l.tick();
+        double original=initial?-2.0:0.0, next=initial?0.0:-2.0;
+        assertEquals(original,(double)last.get("ltf_pan_start_sent").get("signedLeadM"),0);
+        c.edit(initial?"disable after takeoff":"enable after takeoff",now,l.freshPacket(now));c.drain(trace);
+        assertEquals(true,last.get("ltf_lead_change").get("pending"));
+        assertEquals(2L,last.get("ltf_lead_change").get("packet"));
+        now+=100;fix(356.4,100);l.tick();
+        assertFalse(commands.contains("K1"));assertEquals(1,commands.stream().filter("J1"::equals).count());
+        assertEquals(original,gps.signedLead(l.activeOptions()),0);
+        encoderOverride=MID-ReplayMount.CPR/60; now+=100;l.tick(); // naturally crosses the original target
+        assertEquals("HS target crossed",last.get("ltf_pan_stop_decision").get("reason"));
+        l.tick(); now+=800;fix(352,100);l.tick();
+        assertEquals(2,commands.stream().filter("J1"::equals).count());
+        assertEquals(next,(double)last.get("ltf_pan_start_sent").get("signedLeadM"),0);
+    }
+
+    @Test public void liveRideLeadEditOutsideRideDoesNotMoveGotoOrResnapshotReference() {
+        var c=new LtfLeadControls(-1,2,now);
+        var l=shortWindow(c);
+        fix(10,100);l.tick();var first=l.activeOptions();assertNotNull(first);
+        c.edit("disable after takeoff",now,l.freshPacket(now));
+        now+=100;fix(10,100);l.tick();
+        assertSame(first,l.activeOptions());assertFalse(commands.contains("K1"));
+        now+=4000;fix(10,100);l.tick();l.tick();
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        c.edit("enable after takeoff",now,l.freshPacket(now));l.tick();
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        now+=500;fix(12,100);l.tick();
+        assertEquals("GOTOF",last.get("ltf_pan_start_sent").get("mode"));
+        assertEquals(-2.0,(double)last.get("ltf_pan_start_sent").get("signedLeadM"),0);
+    }
+
+    @Test public void noWaveLeadDoesNotInterruptMatchingGotoOrReverseWhenAhead() {
+        var c=new LtfLeadControls(-1,15,true,false,now); var l=shortWindow(c);
+        fix(4,100);l.tick(); // GOTOF snapshots about 4.6 degrees ACW of the initial heading.
+        assertEquals(-15.0,last.get("ltf_pan_start_sent").get("signedLeadM"));
+        now+=500;fix(0.5,100);l.tick();
+        assertFalse(commands.contains("K1")); assertEquals(1,commands.stream().filter("J1"::equals).count());
+        now+=1300;l.tick();l.tick(); // GOTOF has completed its 4.6 degree move at 3 degrees/s.
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        assertEquals("Target behind selected HS direction",last.get("ltf_pan_idle").get("reason"));
+    }
+
+    @Test public void masterUseLeadOffKeepsBothPhasesAtZero() {
+        var c=new LtfLeadControls(-1,15,false,now);var l=shortWindow(c);
+        fix(358,100);l.tick();assertEquals(0.0,l.activeOptions().appliedM(),0);
+        now+=500;fix(354.5,100);l.tick();
+        for(int i=0;i<8;i++){now+=150;fix(354.5,100);l.tick();}
+        assertEquals("HS",last.get("ltf_pan_start_sent").get("mode"));
+        assertEquals(0.0,(double)last.get("ltf_pan_start_sent").get("signedLeadM"),0);
+    }
+
+    private Ltf cooldownController() {
+        options=new Gpf.AimOptions(-1,false,10,0);
+        return new Ltf(mount,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
+            new GoTo.Reference(pivot,0,0,MID,MID,1,-1),gps,()->true,()->options,ReplayMount.PAN,
+            new Ltf.Speeds(800,9,1.1),60000,1.5,1.5,null,.5,2000);
+    }
+
+    private void firstGotoAndStandstill(Ltf c) {
+        fix(3,100);c.tick();
+        assertEquals(1,lastStartPacket);
+        now+=1200;fix(3,100);c.tick();
+        assertTrue(events.contains("gotof_finished"));
+        assertEquals(now,last.get("gotof_cooldown_start").get("confirmedAtMs"));
+    }
+
+    @Test public void cooldownUsesLatestFreshFixAtDeadlineAndDoesNotSaveHeldTargets() {
+        Ltf c=cooldownController();firstGotoAndStandstill(c);
+        now+=800;fix(5,100);c.tick();c.tick();
+        assertEquals(1,events.stream().filter("ltf_pan_idle"::equals).count());
+        assertEquals(1200L,last.get("ltf_pan_idle").get("cooldownRemainingMs"));
+        now+=1199;fix(7,100);c.tick();assertEquals(1,lastStartPacket);
+        now++;c.tick(); // Existing fresh fix can be used on expiry.
+        assertEquals(4,lastStartPacket);
+        assertEquals(4L,last.get("ltf_pan_start_sent").get("aimSourcePacket"));
+        assertEquals(2000L,last.get("gotof_cooldown_expired").get("elapsedSinceStopMs"));
+    }
+
+    @Test public void returnInsideReferenceDuringCooldownProducesNoQueuedStart() {
+        Ltf c=cooldownController();firstGotoAndStandstill(c);
+        now+=600;fix(5,100);c.tick();
+        now+=1300;fix(3.1,100);c.tick();
+        now+=100;c.tick();assertEquals(1,lastStartPacket);
+        assertEquals("Inside GPS reference tolerance",last.get("ltf_pan_idle").get("reason"));
+        assertEquals(1L,last.get("gotof_reference").get("referencePacket"));
+    }
+
+    @Test public void waveDuringCooldownStartsHsOnDetectingFixAndHsStopDoesNotArmTimer() {
+        Ltf c=cooldownController();firstGotoAndStandstill(c);
+        now+=500;fix(0,100);c.tick(); // Fast ACW with the target ahead of the stopped pan.
+        now+=500;fix(357,100);c.tick();
+        assertEquals("HS",last.get("ltf_pan_start_sent").get("mode"));
+        assertEquals(3L,last.get("ltf_pan_start_sent").get("packet"));
+        now+=2500;c.tick();c.tick();
+        assertEquals(1,events.stream().filter("gotof_cooldown_start"::equals).count());
+    }
+
+    @Test public void cooldownDoesNotUseExpiredGpsAndInterruptedGotoArmsOnlyAtStandstill() {
+        Ltf c=cooldownController();fix(6,100);c.tick();
+        now+=160;routeOffline=true;c.tick();
+        assertFalse(events.contains("gotof_cooldown_start"));
+        routeOffline=false;now+=600;c.tick(); // Stop retry, or motor may already be stopped.
+        now+=600;c.tick();assertTrue(events.contains("gotof_cooldown_start"));
+        now+=2500;c.tick();assertEquals(1,lastStartPacket);
+        fix(7,100);c.tick();assertEquals(2,lastStartPacket);
+    }
+
     private void fix(double bearing, double range) {
         var p = Geo.destination(pivot, bearing, range);
         gps.observe(LoRaTelemetry.parse(String.format(Locale.ROOT,

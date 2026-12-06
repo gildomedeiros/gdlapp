@@ -14,6 +14,7 @@ final class LtfLeadSaves {
     LtfLeadSaves(Store store,Consumer<String> show) { this.store=store; this.show=show; }
     static void patch(String[] v,String action,Gpf.AimOptions o) {
         if(action.equals("enable") || action.equals("disable")) v[FmService.LTF_USE_LEAD]=Boolean.toString(o.useLead());
+        else if(action.equals("enable after takeoff") || action.equals("disable after takeoff")) v[FmService.LTF_WAVE_LEAD]=o.leadAfterTakeoff()?"1":"0";
         else if(action.equals("increase") || action.equals("decrease")) v[FmService.LTF_LEAD]=LiveGpsSource.formatMetres(o.leadM());
         else throw new IllegalArgumentException(action);
     }
@@ -31,7 +32,7 @@ final class LtfLeadSaves {
         Result r;
         while((r=results.poll())!=null) log.event(r.error==null?"ltf_lead_saved":"ltf_lead_not_saved",
             "action",r.action,"selectionId",r.selection.revision(),"selectedLeadM",r.selection.leadM(),
-            "useLead",r.selection.useLead(),"reason",r.error);
+            "useLead",r.selection.useLead(),"enableLeadAfterTakeoff",r.selection.leadAfterTakeoff(),"reason",r.error);
     }
     void finish(GoTo.Trace log) throws InterruptedException {
         writer.shutdown();

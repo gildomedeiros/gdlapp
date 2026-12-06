@@ -17,6 +17,7 @@ final class CameraZoomReader {
     private final CameraPollLoop loop;
     private final Supplier<CameraSettings> settings;
     private final Supplier<VideoInput> source;
+    private final java.util.function.LongSupplier photoSession;
     private final Supplier<Network> network;
     private final CameraLog log;
     private final Supplier<ZoomPlan.Input> input;
@@ -62,9 +63,10 @@ final class CameraZoomReader {
     private long clockAttempt;
     private boolean clockDone;
 
-    CameraZoomReader(Supplier<CameraSettings> settings,Supplier<VideoInput> source,Supplier<Network> network,Supplier<ZoomPlan.Input> input,Supplier<CanonRideFeed> rideFeed,CameraLog log,Runnable changed){
+    CameraZoomReader(Supplier<CameraSettings> settings,Supplier<VideoInput> source,Supplier<Network> network,Supplier<ZoomPlan.Input> input,Supplier<CanonRideFeed> rideFeed,java.util.function.LongSupplier photoSession,CameraLog log,Runnable changed){
         this.changed=changed;
         this.source=source;
+        this.photoSession=photoSession;
         this.rideFeed=rideFeed;
         this.settings=settings;this.network=network;this.input=input;this.log=log;
         loop=new CameraPollLoop(()->{
@@ -79,7 +81,12 @@ final class CameraZoomReader {
     }
 
     private boolean sxDisabled() { return settings.get().manual || !source.get().usesCanonControls(); }
-    private long canonRecordingSession() { return source.get().canonRecordingSession(input.get().aimingSession); }
+    private long canonRecordingSession() {
+        return recordingSession(source.get(),input.get().aimingSession,photoSession.getAsLong());
+    }
+    static long recordingSession(VideoInput source,long trackingId,long photoId) {
+        return trackingId==photoId ? -1 : source.canonRecordingSession(trackingId);
+    }
 
     // With a long polling interval, service recording retries and clip limits on their original cadence.
     private void maintainRecording() {
@@ -548,11 +555,12 @@ final class CameraZoomReader {
         if(!closing) loop.execute(work);
     }
 
-    synchronized void startRecording(long session) {
+    synchronized void startTracking(long session) {
         cancelOneShotZoom();
         if(settings.get().manual)return;
         if(closing) return;
-        flags.recording=settings.get().cameraHost.isEmpty()?ConnectionFlag.failed("Camera disabled"):ConnectionFlag.pending("Start requested");
+        if(session!=photoSession.getAsLong())
+            flags.recording=settings.get().cameraHost.isEmpty()?ConnectionFlag.failed("Camera disabled"):ConnectionFlag.pending("Start requested");
         changed.run();
         loop.execute(()->{
             if(settings.get().manual || settings.get().cameraHost.isEmpty()) return;

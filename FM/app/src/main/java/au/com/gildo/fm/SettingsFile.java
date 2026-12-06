@@ -244,6 +244,12 @@ final class SettingsFile {
 
     static String[] decode(JSONObject fields,String[] previous) throws Exception {
         String[] values=previous.clone();
+        for(int i : new int[]{FmService.LTF_BURST_SPEED,FmService.LTF_BURST_HOLD})
+            if(!fields.has(FmService.KEYS[i])) values[i]=FmService.DEFAULTS[i];
+        if(!fields.has(FmService.KEYS[FmService.LTF_GOTOF_COOLDOWN]))
+            values[FmService.LTF_GOTOF_COOLDOWN]=FmService.DEFAULTS[FmService.LTF_GOTOF_COOLDOWN];
+        if(!fields.has(FmService.KEYS[FmService.LTF_WAVE_LEAD]))
+            values[FmService.LTF_WAVE_LEAD]=FmService.DEFAULTS[FmService.LTF_WAVE_LEAD];
         for(int i=0;i<values.length;i++) if(fields.has(FmService.KEYS[i])) {
             Object entry=fields.get(FmService.KEYS[i]);
             // LTF reports its own invalid fields at launch. Preserve them for editing without blocking LT.

@@ -5,7 +5,11 @@ import java.util.function.IntSupplier;
 /** GPS and fixed signed lead for one LTF session. */
 final class Gpf {
     record Fix(long packet, long received, GoTo.Point raw, boolean inRange, boolean riding) {}
-    record AimOptions(int side, boolean useLead, double leadM, long revision) {
+    record AimOptions(int side, boolean useLead, double leadM, long revision, boolean leadAfterTakeoff) {
+        AimOptions(int side,boolean useLead,double leadM,long revision) { this(side,useLead,leadM,revision,true); }
+        AimOptions forMove(boolean wave) {
+            return wave && useLead && !leadAfterTakeoff ? new AimOptions(side,false,leadM,revision,false) : this;
+        }
         double appliedM() { return useLead ? leadM : 0; }
         boolean sameAim(AimOptions other) { return other!=null && side==other.side && appliedM()==other.appliedM(); }
     }
@@ -18,6 +22,9 @@ final class Gpf {
     private final GoTo.Trace log;
     private final IntSupplier selectedSide;
     private LoRaTelemetry accepted, rejected;
+    interface PhotoFix { void accepted(Fix fix,double groundKmh); }
+    private PhotoFix photos;
+    void observePhotos(PhotoFix observer) { photos=observer; }
     private volatile Fix latest;
     private long lastSender = -1, lastRide = -1, lastOppositeRide = -1, rejectedSince;
     private int rejectedRepeats, moveSide;
@@ -111,6 +118,7 @@ final class Gpf {
         latest = new Fix(fix.sequence, received, raw, inRange, riding);
         log.event("gpf_accepted", "packet", fix.sequence, "groundKmh", kmh,
             "waveRide", riding, "insideMinimum", !latest.inRange());
+        if(photos!=null) photos.accepted(latest,kmh);
     }
 
     double signedLead(AimOptions options) {

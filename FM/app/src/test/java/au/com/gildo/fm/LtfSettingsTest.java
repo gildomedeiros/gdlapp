@@ -19,6 +19,39 @@ public class LtfSettingsTest {
         }
     }
 
+    @Test public void waveLeadDefaultsToOneAndOnlyBlocksLtfForInvalidValues() throws Exception {
+        int i=FmService.LTF_WAVE_LEAD;
+        String key=FmService.KEYS[i];
+        String[] prior=FmService.DEFAULTS.clone();
+        assertEquals("1",prior[i]);
+        prior[i]="0";
+        var old=SettingsFile.readSnapshot(new JSONObject(),prior);
+        assertEquals("1",old.values()[i]);
+        assertEquals("1",old.document().getJSONObject("settings").getString(key));
+        for(Object value:new Object[]{0,"0",1,"1","2","bad",true,JSONObject.NULL}){
+            var loaded=SettingsFile.readSnapshot(new JSONObject().put(key,value),prior);
+            assertEquals(value.toString(),loaded.values()[i]);
+            assertEquals(value.toString(),loaded.document().getJSONObject("settings").getString(key));
+            boolean valid=java.util.List.of("0","1").contains(value.toString());
+            assertEquals(valid,FmService.ltfSettingsBlock(loaded.values()).isEmpty());
+            FmService.validateLiveSettings(loaded.values());
+        }
+    }
+
+    @Test public void gotoCooldownDefaultsToTwoAndZeroRestoresLegacyBehaviour() throws Exception {
+        int i=FmService.LTF_GOTOF_COOLDOWN;String key=FmService.KEYS[i];
+        String[] old=FmService.DEFAULTS.clone();old[i]="0";
+        assertEquals(2000,FmService.gotoCooldownMs(SettingsFile.readSnapshot(new JSONObject(),old).values()));
+        for(String value:new String[]{"0","0.5","1","2","-1","NaN","1e300","bad"}){
+            var loaded=SettingsFile.readSnapshot(new JSONObject().put(key,value),old);
+            assertEquals(value,loaded.document().getJSONObject("settings").getString(key));
+            FmService.validateLiveSettings(loaded.values());
+            boolean valid=java.util.List.of("0","0.5","1","2").contains(value);
+            assertEquals(valid,FmService.ltfSettingsBlock(loaded.values()).isEmpty());
+            if(valid) assertEquals(Math.round(Double.parseDouble(value)*1000),FmService.gotoCooldownMs(loaded.values()));
+        }
+    }
+
     @Test public void badLtfDraftDoesNotPreventLtActionAndCanBeCorrected() {
         String[] s=FmService.DEFAULTS.clone();
         new SettingsAutosave.Edit(FmService.LTF_AWAY_TOLERANCE,"0.8").apply(s);
@@ -75,6 +108,21 @@ public class LtfSettingsTest {
         assertEquals("true",disk.values()[FmService.LTF_USE_LEAD]);
         reloaded[FmService.LTF_USE_LEAD]="bad";
         assertTrue(FmService.ltfSettingsBlock(reloaded).contains("LTF use lead"));FmService.validateLiveSettings(reloaded);
+    }
+
+    @Test public void waveLeadCheckboxRoundTripsWithoutChangingAnyOtherSetting() throws Exception {
+        var disk=SettingsFile.readSnapshot(new JSONObject(),FmService.DEFAULTS);
+        var c=new LtfLeadControls(1,7,true,true,0);
+        String[] values=disk.values().clone();
+        for(boolean enabled:new boolean[]{false,true}){
+            var action=enabled?"enable after takeoff":"disable after takeoff";
+            c.edit(action,123,7L);LtfLeadSaves.patch(values,action,c.get());
+            var loaded=SettingsFile.fromDocument(disk.withValues(values).document(),FmService.DEFAULTS).values();
+            assertEquals(enabled?"1":"0",loaded[FmService.LTF_WAVE_LEAD]);
+            for(int i=0;i<values.length;i++) if(i!=FmService.LTF_WAVE_LEAD) assertEquals(disk.values()[i],values[i]);
+            assertEquals(7,c.get().forMove(false).appliedM(),0);
+            assertEquals(enabled?7:0,c.get().forMove(true).appliedM(),0);
+        }
     }
 
     @Test public void savedSharedHeightCannotBypassLandmarkOrPrestartSightCheck() throws Exception {
