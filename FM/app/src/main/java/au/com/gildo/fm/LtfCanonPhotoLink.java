@@ -15,10 +15,14 @@ final class LtfCanonPhotoLink implements LtfBurstCamera.Exchange {
         base="http://"+host+":"+port+"/ccapi/ver100";
         this.route=route;
     }
-    public JSONObject call(String method,String path,JSONObject body,BooleanSupplier allowed) throws Exception {
+    public JSONObject call(String method,String path,JSONObject body,BooleanSupplier allowed,Runnable beforeBodyWrite) throws Exception {
         Network n=route.get();
         if(n==null) throw new IOException("Waiting for Canon Wi-Fi");
-        HttpURLConnection c=(HttpURLConnection)n.openConnection(new URL(base+path));
+        return exchange((HttpURLConnection)n.openConnection(new URL(base+path)),method,path,body,allowed,beforeBodyWrite);
+    }
+
+    static JSONObject exchange(HttpURLConnection c,String method,String path,JSONObject body,
+                               BooleanSupplier allowed,Runnable beforeBodyWrite) throws Exception {
         try {
             c.setConnectTimeout(1200); c.setReadTimeout(1500);
             c.setUseCaches(false); c.setInstanceFollowRedirects(false); c.setRequestMethod(method);
@@ -27,8 +31,10 @@ final class LtfCanonPhotoLink implements LtfBurstCamera.Exchange {
                 byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
                 c.setDoOutput(true); c.setFixedLengthStreamingMode(bytes.length);
                 c.setRequestProperty("Content-Type","application/json");
+                c.connect();
                 try(OutputStream out=c.getOutputStream()) {
                     if(!allowed.getAsBoolean()) throw new IOException("Burst request expired");
+                    beforeBodyWrite.run();
                     out.write(bytes);
                 }
             }
@@ -42,7 +48,17 @@ final class LtfCanonPhotoLink implements LtfBurstCamera.Exchange {
                 }
             }
             String result=bytes.toString("UTF-8");
-            if(code!=200) throw new IOException(method+" "+path+" · HTTP "+code+" "+result);
+            if(code!=200) {
+                String failure=method+" "+path+" · HTTP "+code+" "+result;
+                if(!path.equals(LtfBurstCamera.SHUTTER)) {
+                    var error=CameraRecording.HttpError.fromResponse(code,result);
+                    if(error.detail.equalsIgnoreCase("Mode not supported"))
+                        throw new LtfBurstCamera.SetupRequiresAction("Select a still-photo mode on the Canon. "+failure);
+                    if(code==401 || code==403 || code==404 || code==405 || code==501)
+                        throw new LtfBurstCamera.SetupRequiresAction(failure);
+                }
+                throw new IOException(failure);
+            }
             return result.trim().isEmpty()?new JSONObject():new JSONObject(result);
         } finally { c.disconnect(); }
     }

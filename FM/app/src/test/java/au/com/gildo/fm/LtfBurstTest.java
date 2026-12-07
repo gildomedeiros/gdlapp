@@ -1,6 +1,11 @@
 package au.com.gildo.fm;
 
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.ConnectException;
+import java.net.HttpURLConnection;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import org.json.*;
@@ -45,16 +50,31 @@ public class LtfBurstTest {
         policy.reset();assertNull(policy.latest());
     }
     class Fake implements LtfBurstCamera.Exchange {
-        String drive="single";boolean failPress, failRelease; List<String> ops=new ArrayList<>();
+        String drive="single",movie="off";
+        boolean failPress,failRelease,disconnect,rejectDrive,ignoreModeChange;
+        int driveDisconnects;
+        List<String> ops=new ArrayList<>();
         final List<Boolean> pressAf=new ArrayList<>(),releaseAf=new ArrayList<>();
-        public JSONObject call(String method,String path,JSONObject body,BooleanSupplier allowed) throws Exception {
+        public JSONObject call(String method,String path,JSONObject body,BooleanSupplier allowed,Runnable beforeBodyWrite) throws Exception {
             assertTrue(allowed.getAsBoolean());
+            if(disconnect) throw new IOException("Canon unreachable");
+            if(path.equals(LtfBurstCamera.MOVIE_MODE)) {
+                ops.add("movie "+(body==null?"check":body.getString("action")));
+                if(body!=null && !ignoreModeChange) movie=body.getString("action");
+                return new JSONObject().put("status",movie);
+            }
             if(path.endsWith("/drive")){
+                if(driveDisconnects>0) {
+                    driveDisconnects--;
+                    throw new java.net.ConnectException("Cannot connect to SX70");
+                }
+                if(rejectDrive || movie.equals("on")) throw new LtfBurstCamera.SetupRequiresAction("Mode not supported");
                 if(body!=null) drive=body.getString("value");
                 ops.add(method+" "+drive);
                 return new JSONObject().put("value",drive).put("ability",new JSONArray("[\"single\",\"continuous\",\"highspeed\"]"));
             }
             assertEquals("/shooting/control/shutterbutton/manual",path);
+            beforeBodyWrite.run();
             String action=body.getString("action");ops.add(action);
             (action.equals("full_press")?pressAf:releaseAf).add(body.getBoolean("af"));
             if(action.equals("full_press") && failPress){failPress=false;throw new IOException("reply lost");}
@@ -63,7 +83,11 @@ public class LtfBurstTest {
         }
     }
     final Fake api=new Fake();
-    final LtfBurstCamera camera=new LtfBurstCamera(policy,api,()->time,true);
+    boolean previousVideoStopped=true;
+    int zoomWakeups;
+    final LtfBurstCamera camera=new LtfBurstCamera(policy,api,()->time,true,()->{
+        if(!previousVideoStopped) throw new IOException("Waiting for Canon to confirm Video Stop");
+    },owner->zoomWakeups++);
     final List<String> events=new ArrayList<>();
     final GoTo.Trace trace=(name,fields)->events.add(name);
 
@@ -78,7 +102,7 @@ public class LtfBurstTest {
         for(boolean af:new boolean[]{true,false}){
             var p=new LtfBurstPolicy(8,6000,1.5,2000);
             var canon=new Fake();
-            var worker=new LtfBurstCamera(p,canon,()->time,af);
+            var worker=new LtfBurstCamera(p,canon,()->time,af,()->{},owner->{});
             var presses=new ArrayList<Map<String,Object>>();
             GoTo.Trace log=(name,fields)->{
                 if(!name.equals("ltf_burst_press_sent")) return;
@@ -121,6 +145,111 @@ public class LtfBurstTest {
         assertEquals("PUT single",api.ops.get(api.ops.size()-1));
         assertTrue(events.contains("ltf_burst_error"));assertFalse(events.contains("ltf_burst_press_ack"));
     }
+
+    @Test public void refusedConnectionRetriesLiveFixAndNeverRequestsReleaseForUnsentPress() {
+        camera.tick(); // Ready before the outage, as in both 0.1.150 field runs.
+        api.disconnect=true;
+        policy.fix(time,time,807,true,10.68,-2.9,false);
+        camera.tick();
+        time+=199; camera.tick();
+        time++; camera.tick();
+        assertFalse(camera.beginZoom());
+        api.disconnect=false;
+        time+=200; camera.tick();
+        assertEquals(List.of(true),api.pressAf);
+        assertTrue(api.releaseAf.isEmpty());
+        camera.finish(trace);
+        assertEquals(2,Collections.frequency(events,"ltf_burst_press_not_sent"));
+        assertEquals(1,Collections.frequency(events,"ltf_burst_press_sent"));
+        assertEquals(1,Collections.frequency(events,"ltf_burst_release_ack"));
+    }
+
+    @Test public void unsentPressFor1051DoesNotBlock1067AndStopDoesNotReleaseAnUnsentPress() {
+        var fieldPolicy=new LtfBurstPolicy(1,6000,1.5,2000);
+        var fieldCamera=new LtfBurstCamera(fieldPolicy,api,()->time,true,()->{},owner->{});
+        fieldCamera.tick();
+        api.disconnect=true;
+        fieldPolicy.fix(time,time,1051,true,4.84,3,false);
+        fieldCamera.tick();
+        time+=8290;
+        api.disconnect=false;
+        fieldCamera.tick();
+        assertTrue(api.pressAf.isEmpty());
+        assertTrue(fieldCamera.beginZoom());
+        fieldCamera.endZoom();
+        fieldPolicy.fix(time,time,1067,true,8.01,3,false);
+        fieldCamera.tick();
+        assertEquals(List.of(true),api.pressAf);
+        assertTrue(api.releaseAf.isEmpty());
+        time+=6000; fieldCamera.tick();
+        api.disconnect=true;
+        time+=100;
+        fieldPolicy.fix(time,time,1068,true,10,3,false);
+        fieldCamera.tick();
+        fieldCamera.finish(trace);
+        assertEquals(1,Collections.frequency(events,"ltf_burst_release_sent"));
+        assertEquals(1,Collections.frequency(events,"ltf_burst_press_ack"));
+        assertEquals(2,Collections.frequency(events,"ltf_burst_press_not_sent"));
+    }
+
+    @Test public void lostReplyRequiresConfirmedReleaseBeforeNextBurstCanPress() {
+        api.failPress=true;
+        fix(time,12,3,false);
+        camera.tick();
+        time+=6001;
+        fix(time,12,3,false); // A different burst is due while the first press is uncertain.
+        api.failRelease=true;
+        camera.tick();
+        assertFalse(camera.beginZoom());
+        assertEquals(1,api.pressAf.size());
+        time+=200;
+        camera.tick();
+        assertEquals(1,api.pressAf.size());
+        camera.tick();
+        assertEquals(2,api.pressAf.size());
+        camera.finish(trace);
+        assertEquals(0,Collections.frequency(events,"ltf_burst_press_not_sent"));
+        assertEquals(1,Collections.frequency(events,"ltf_burst_press_ack"));
+        assertEquals(2,Collections.frequency(events,"ltf_burst_release_ack"));
+    }
+
+    @Test public void transportMarksFirstPossibleBodyWriteAndKeepsLostRepliesAmbiguous() throws Exception {
+        JSONObject press=new JSONObject().put("action","full_press").put("af",true);
+        for(String failure:List.of("connect","stream","expired","partial write","reply","success")) {
+            List<String> steps=new ArrayList<>();
+            HttpURLConnection connection=new HttpURLConnection(null) {
+                public void connect() throws IOException {
+                    steps.add("connect");
+                    if(failure.equals("connect")) throw new ConnectException("Connection refused");
+                }
+                public OutputStream getOutputStream() throws IOException {
+                    steps.add("stream");
+                    if(failure.equals("stream")) throw new IOException("Stream unavailable");
+                    return new OutputStream() {
+                        public void write(int value) throws IOException {
+                            if(!steps.contains("body")) steps.add("body");
+                            if(failure.equals("partial write")) throw new IOException("Lost during write");
+                        }
+                    };
+                }
+                public int getResponseCode() throws IOException {
+                    steps.add("reply");
+                    if(failure.equals("reply")) throw new ConnectException("Lost after sending");
+                    return 200;
+                }
+                public InputStream getInputStream() { return new ByteArrayInputStream(new byte[0]); }
+                public void disconnect() {}
+                public boolean usingProxy() { return false; }
+            };
+            BooleanSupplier active=()->!failure.equals("expired") || !steps.contains("stream");
+            java.util.concurrent.Callable<JSONObject> send=()->LtfCanonPhotoLink.exchange(connection,"POST",
+                LtfBurstCamera.SHUTTER,press,active,()->steps.add("arm release"));
+            if(failure.equals("success")) assertEquals(0,send.call().length());
+            else assertThrows(IOException.class,send::call);
+            assertEquals(failure,steps.contains("body"),steps.contains("arm release"));
+            if(steps.contains("body")) assertEquals(steps.indexOf("body")-1,steps.indexOf("arm release"));
+        }
+    }
     private List<String> motorTrace(boolean photos,int side) {
         var commands=new ArrayList<String>();
         long[] t={1000}; int mid=0x800000;
@@ -153,7 +282,7 @@ public class LtfBurstTest {
     @Test public void cameraObserverLeavesEveryMountCommandIdenticalCwAndAcw(){
         for(int side:new int[]{1,-1}) assertEquals(motorTrace(false,side),motorTrace(true,side));
     }
-    @Test public void videoAndBothBurstModesRequestSameZoomThroughRideAndHeldShutter(){
+    @Test public void videoAndBothBurstModesCalculateSameZoomTarget(){
         for(String mode:new String[]{"bands","auto-fit","off"}){
             var video=zoomRun(LtfCaptureMode.VIDEO,mode);
             for(var photos:new LtfCaptureMode[]{LtfCaptureMode.BURST_AF,LtfCaptureMode.BURST_NO_AF})
@@ -175,7 +304,7 @@ public class LtfBurstTest {
         var gps=new Gpf(pivot,0,2000,5,120,12,()->1,(event,fields)->{});
         var policy=new LtfBurstPolicy(8,6000,1.5,2000);var canon=new Fake();long session=1000;
         boolean photos=capture!=LtfCaptureMode.VIDEO;
-        var shutter=photos?new LtfBurstCamera(policy,canon,()->time,capture==LtfCaptureMode.BURST_AF):null;
+        var shutter=photos?new LtfBurstCamera(policy,canon,()->time,capture==LtfCaptureMode.BURST_AF,()->{},owner->{}):null;
         if(photos) gps.observePhotos((f,s)->policy.fix(time,f.received(),f.packet(),f.inRange(),s,Double.NaN,false));
         assertEquals(photos?-1:session,CameraZoomReader.recordingSession(VideoInput.CANON,session,photos?session:-1));
         var targets=new ArrayList<Integer>();
@@ -198,6 +327,142 @@ public class LtfBurstTest {
             assertTrue(canon.releaseAf.isEmpty());shutter.finish((event,fields)->{});
         }
         return targets;
+    }
+
+    @Test public void videoToBurstToVideoVerifiesModeAndRestoresDrive() throws Exception {
+        api.movie="on";
+        previousVideoStopped=false;
+        fix(time,12,3,false);
+        camera.tick();
+        assertTrue(api.ops.isEmpty());
+        previousVideoStopped=true;
+        time+=2100;
+        camera.tick();
+        assertEquals(List.of("movie check","movie off","movie check","GET single",
+            "PUT highspeed","GET highspeed","full_press"),api.ops);
+        camera.finish(trace);
+        assertEquals("single",api.drive);
+        assertTrue(events.contains("ltf_burst_release_ack"));
+        List<String> requests=new ArrayList<>();
+        new CameraRecording().update(9,10,()->time,(method,path,body)->{
+            requests.add(path+" "+body);
+            if(path.equals(LtfBurstCamera.MOVIE_MODE)) api.movie="on";
+            else if(api.movie.equals("off")) throw new CameraRecording.HttpError(503,"Mode not supported");
+            return "{}";
+        });
+        assertEquals("on",api.movie);
+        assertEquals(3,requests.size());
+    }
+
+    @Test public void unsupportedDriveAndPersistentMovieModeOfferManualRetry() {
+        for(String issue:List.of("drive","mode")) {
+            var canon=new Fake();
+            canon.rejectDrive=issue.equals("drive");
+            canon.ignoreModeChange=issue.equals("mode");
+            canon.movie=issue.equals("mode")?"on":"off";
+            var p=new LtfBurstPolicy(8,6000,1.5,2000);
+            var photos=new LtfBurstCamera(p,canon,()->time,true,()->{},owner->{});
+            p.fix(time,time,1,true,12,3,false);
+            photos.tick(); time+=2100; photos.tick();
+            assertTrue(photos.canRetrySetup());
+            int calls=canon.ops.size();
+            time+=10000; photos.tick();
+            assertEquals(calls,canon.ops.size());
+            canon.disconnect=canon.rejectDrive=canon.ignoreModeChange=false;
+            photos.retrySetup(); photos.tick();
+            assertFalse(photos.canRetrySetup());
+            assertEquals(ConnectionFlag.Level.GOOD,photos.status().level());
+            assertTrue(canon.pressAf.isEmpty()); // The old demand expired during the outage.
+            p.fix(time,time,2,true,12,3,false);
+            photos.tick(); photos.finish(trace);
+            assertEquals(1,canon.pressAf.size());
+        }
+    }
+
+    @Test public void setupReconnectsAutomaticallyAndPressesBeforeFirstZoom() {
+        assertFalse(camera.beginZoom());
+        api.disconnect=true;
+        for(int i=0;i<4;i++) {
+            camera.tick();
+            assertFalse(camera.canRetrySetup());
+            assertFalse(camera.beginZoom());
+            time+=2000;
+        }
+        fix(time,9.66,4,false);
+        api.disconnect=false;
+        camera.tick();
+        assertEquals(List.of(true),api.pressAf);
+        assertEquals(0,zoomWakeups);
+        assertFalse(camera.beginZoom());
+        time+=6000;
+        api.failRelease=true;
+        camera.tick();
+        assertFalse(camera.beginZoom());
+        assertEquals(0,zoomWakeups);
+        time+=200;
+        camera.tick();
+        assertEquals(1,zoomWakeups);
+        assertTrue(camera.beginZoom());
+        camera.endZoom();
+        camera.finish(trace);
+        assertEquals(4,Collections.frequency(events,"ltf_burst_setup_retry_scheduled"));
+        assertTrue(events.indexOf("ltf_burst_zoom_deferred")<events.indexOf("ltf_burst_ready"));
+        assertTrue(events.indexOf("ltf_burst_release_ack")<events.indexOf("ltf_burst_zoom_resumed"));
+    }
+
+    @Test public void admittedZoomFinishesAndNewDemandPreventsAnotherLensRequest() {
+        camera.tick();
+        assertTrue(camera.beginZoom());
+        fix(time,12,4,false);
+        camera.tick();
+        assertTrue(api.pressAf.isEmpty());
+        assertFalse(camera.zoomAllowed()); // Read completed with demand pending. Skip its lens move.
+        camera.endZoom();
+        assertFalse(camera.beginZoom());
+        camera.tick();
+        assertEquals(1,api.pressAf.size());
+        assertFalse(camera.beginZoom());
+        camera.cancel();
+        camera.finish(trace);
+        assertEquals(1,api.releaseAf.size());
+        assertFalse(camera.beginZoom());
+    }
+
+    @Test public void expiredTriggerDuringSetupIsSkippedAfterReconnection() {
+        api.disconnect=true;
+        fix(time,12,4,false);
+        camera.tick();
+        time+=7000;
+        api.disconnect=false;
+        camera.tick();
+        assertTrue(api.pressAf.isEmpty());
+        assertEquals(1,zoomWakeups);
+        assertTrue(camera.beginZoom());
+        camera.endZoom();
+        camera.finish(trace);
+    }
+
+    @Test public void connectionLossAfterMovieOffRetriesDriveAndCatchesRecordedSpeedTriggers() {
+        api.driveDisconnects=3;
+        for(int i=0;i<3;i++) {
+            camera.tick();
+            time+=2000;
+        }
+        policy.fix(time,time,4321,true,9.663867,-3.62,false);
+        camera.tick();
+        assertEquals(1,Collections.frequency(api.ops,"movie check"));
+        assertEquals(List.of(true),api.pressAf);
+        time+=6000;
+        camera.tick();
+        assertTrue(camera.beginZoom());
+        camera.endZoom();
+        time+=26910;
+        policy.fix(time,time,4384,true,8.006035,-1.60,false);
+        camera.tick();
+        camera.finish(trace);
+        assertEquals(2,api.pressAf.size());
+        assertEquals(2,api.releaseAf.size());
+        assertFalse(events.contains("ltf_burst_setup_paused"));
     }
 
     @Test public void unsupportedSingleOrSelfTimerCannotSilentlyTakeOnePhoto() throws Exception {

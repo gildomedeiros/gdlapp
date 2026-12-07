@@ -18,6 +18,7 @@ final class CameraZoomReader {
     private final Supplier<CameraSettings> settings;
     private final Supplier<VideoInput> source;
     private final java.util.function.LongSupplier photoSession;
+    private final Supplier<LtfBurstCamera> photoCapture;
     private final Supplier<Network> network;
     private final CameraLog log;
     private final Supplier<ZoomPlan.Input> input;
@@ -63,10 +64,11 @@ final class CameraZoomReader {
     private long clockAttempt;
     private boolean clockDone;
 
-    CameraZoomReader(Supplier<CameraSettings> settings,Supplier<VideoInput> source,Supplier<Network> network,Supplier<ZoomPlan.Input> input,Supplier<CanonRideFeed> rideFeed,java.util.function.LongSupplier photoSession,CameraLog log,Runnable changed){
+    CameraZoomReader(Supplier<CameraSettings> settings,Supplier<VideoInput> source,Supplier<Network> network,Supplier<ZoomPlan.Input> input,Supplier<CanonRideFeed> rideFeed,java.util.function.LongSupplier photoSession,Supplier<LtfBurstCamera> photoCapture,CameraLog log,Runnable changed){
         this.changed=changed;
         this.source=source;
         this.photoSession=photoSession;
+        this.photoCapture=photoCapture;
         this.rideFeed=rideFeed;
         this.settings=settings;this.network=network;this.input=input;this.log=log;
         loop=new CameraPollLoop(()->{
@@ -165,8 +167,18 @@ final class CameraZoomReader {
         if(!connectionKey.equals(zoomConnection)){flags.endpointChanged(trackingStop.needed(),input.get().aimingSession>=0);zoomConnection=connectionKey;planner.reset();pendingTarget=-1;sample=null;}
         pollBase="http://"+s.cameraHost+":"+s.cameraPort+"/ccapi/ver100";
         currentEndpointReplied=false;
+        LtfBurstCamera photos=photoCapture.get();
+        // A previous Video Stop must still be serviced during photo setup.
+        if(photos!=null && !photos.zoomAllowed() && !trackingStop.needed() && movies==null) return;
         readRecording(wifi,s);
         if(closing || closed || sxDisabled())return;
+        photos=photoCapture.get();
+        if(photos!=null && !photos.beginZoom()) return;
+        try { readZoom(wifi,s,url,photos); }
+        finally { if(photos!=null) photos.endZoom(); }
+    }
+
+    private void readZoom(Network wifi,CameraSettings s,String url,LtfBurstCamera photos) {
         long began=SystemClock.elapsedRealtime();HttpURLConnection c=null;
         try{
             log.record("camera_zoom_request","url",url,"method","GET");status="Reading camera zoom";
@@ -187,17 +199,20 @@ final class CameraZoomReader {
             value=text;receivedAt=SystemClock.elapsedRealtime();sample=new ZoomSample(zoom,receivedAt,url);status="Camera zoom available";
             log.record("camera_zoom_response","url",url,"elapsedMs",receivedAt-began,"body",body,"zoom",zoom,"opticalZoomX",s.zoomMapping.optical(zoom));
             if(pendingTarget>=0&&zoom==pendingTarget){log.record("camera_zoom_confirmed","trackingPressMs",pendingSession,"requestedCcapi",pendingTarget,"readbackCcapi",zoom,"appliedOpticalZoomX",s.zoomMapping.optical(zoom),"elapsedMs",receivedAt-pendingAt);pendingTarget=-1;}
+            if(photos!=photoCapture.get() || (photos!=null && !photos.zoomAllowed())) return;
             if(ability!=null){
                 ZoomPlan.Input gps=input.get();
                 controlZoom(wifi,s,url,zoom,ability,gps,()->{
                     ZoomPlan.Input latest=input.get();
-                    return latest.canSendFor(gps.aimingSession) && latest.zoomFactor==gps.zoomFactor;
+                    return latest.canSendFor(gps.aimingSession) && latest.zoomFactor==gps.zoomFactor
+                        && photos==photoCapture.get() && (photos==null || photos.zoomAllowed());
                 },"Live Tracking");
             }
             else {zoomStatus="Zoom waiting for camera limits";log.record("camera_zoom_skipped","reason","Camera ability missing");}
             String clockKey=url+"@"+wifi.toString();
             if(!clockKey.equals(clockConnection)){clockConnection=clockKey;clockDone=false;clockAttempt=0;clockStatus="Clock awaiting synchronisation";}
-            if(!closing&&!clockDone&&(clockAttempt==0||SystemClock.elapsedRealtime()-clockAttempt>=60000))syncClock(wifi,s);
+            if(!closing&&!clockDone&&(clockAttempt==0||SystemClock.elapsedRealtime()-clockAttempt>=60000)
+                    && (photos==null || photos.zoomAllowed()))syncClock(wifi,s,photos);
 
         }catch(Exception e){
             if(!closed){flags.zoom=ConnectionFlag.failed("Request failed");status="Camera unavailable — retrying: "+e.getMessage();log.error("camera_zoom_error",e,"url",url,"elapsedMs",SystemClock.elapsedRealtime()-began,"settings",s.values,"zoomControlStatus",zoomStatus);}
@@ -381,12 +396,19 @@ final class CameraZoomReader {
 
     void cancelOneShotZoom() { zoomGeneration.incrementAndGet(); }
 
+    void resumePhotoZoom(LtfBurstCamera photos) {
+        execute(()->{
+            if(photoCapture.get()!=photos || !photos.zoomAllowed()) return;
+            try { read(); } finally { refreshDisplay(); }
+        });
+    }
+
     void zoomOnce(String action,long press,double distance) {
         long generation=zoomGeneration.incrementAndGet();
         CameraSettings requested=settings.get();
         if(closing || sxDisabled() || !requested.autoZoom || requested.cameraHost.isEmpty()) return;
         java.util.function.BooleanSupplier active=()->!closing && zoomGeneration.get()==generation
-            && settings.get()==requested && input.get().aimingSession<0;
+            && settings.get()==requested && input.get().aimingSession<0 && photoCapture.get()==null;
         execute(()->{
             if(!active.getAsBoolean()) return;
             try {
@@ -432,17 +454,19 @@ final class CameraZoomReader {
         catch(CancellationException e){pendingTarget=-1;log.record("camera_zoom_skipped","reason",cancelledReason);}
         catch(Exception e){log.error("camera_zoom_command_error",e,"trackingPressMs",gps.aimingSession,"requestedCcapi",decision.target,"elapsedMs",SystemClock.elapsedRealtime()-now);throw e;}
     }
-    private void syncClock(Network wifi,CameraSettings s){
+    private void syncClock(Network wifi,CameraSettings s,LtfBurstCamera photos){
         clockAttempt=SystemClock.elapsedRealtime();
         String url="http://"+s.cameraHost+":"+s.cameraPort+"/ccapi/ver100/functions/datetime";
         try {
             JSONObject before=new JSONObject(clockRequest(wifi,url,"GET",null));
             before.getString("datetime");before.getBoolean("dst");
             if(closed||settings.get()!=s||!wifi.equals(network.get()))return;
+            if(photos!=null && !photos.zoomAllowed()){clockAttempt=0;return;}
             java.util.TimeZone zone=java.util.TimeZone.getDefault();long now=System.currentTimeMillis();
             boolean dst=zone.inDaylightTime(new java.util.Date(now));
             JSONObject body=new JSONObject().put("datetime",CameraClock.format(now,zone)).put("dst",dst);
             clockRequest(wifi,url,"PUT",body.toString());
+            if(photos!=null && !photos.zoomAllowed()){clockAttempt=0;return;}
             JSONObject after=new JSONObject(clockRequest(wifi,url,"GET",null));
             long difference=CameraClock.parse(after.getString("datetime"))-System.currentTimeMillis();
             boolean verified=Math.abs(difference)<=5000&&after.getBoolean("dst")==dst
@@ -553,6 +577,24 @@ final class CameraZoomReader {
 
     synchronized void execute(Runnable work) {
         if(!closing) loop.execute(work);
+    }
+
+    // The recorder owns the Stop event. Queue behind its pending work before changing Canon mode.
+    void verifyPreviousVideoStopped() throws IOException {
+        FutureTask<Boolean> check=new FutureTask<>(()->!trackingStop.needed());
+        synchronized(this) {
+            if(closing || closed) throw new IOException("Canon connection is closing");
+            loop.execute(check);
+        }
+        try {
+            if(!check.get(5,TimeUnit.SECONDS)) throw new IOException("Waiting for Canon to confirm Video Stop");
+        } catch(InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Canon Stop check interrupted",e);
+        } catch(TimeoutException | ExecutionException e) {
+            check.cancel(false);
+            throw new IOException("Canon recording state unavailable",e);
+        }
     }
 
     synchronized void startTracking(long session) {

@@ -1,6 +1,7 @@
 package au.com.gildo.fm;
 
 import android.Manifest;
+import au.com.gildo.fm.FieldSetupTimeline.Step;
 import android.app.*;
 import android.content.*;
 import android.database.Cursor;
@@ -46,6 +47,7 @@ public final class MainActivity extends Activity {
     private final EnumMap<GpsCoordinateCapture.Target,CaptureControls> captureControls=new EnumMap<>(GpsCoordinateCapture.Target.class);
     private EditText mountCoordinates,landmarkCoordinates;
     private LinearLayout settingsPanel,calibrationPanel,reportPanel;
+    private LinearLayout videoInputFlagRow,cameraDetails;
     private TextView cameraStatus,settingsSaveStatus;
     private final EnumMap<ConnectionFlag.Channel,TextView> connectionFlags=new EnumMap<>(ConnectionFlag.Channel.class);
     private TextView dashboardTelemetry,settingsVersion;
@@ -60,7 +62,8 @@ public final class MainActivity extends Activity {
     private String displayedFileStatus="";
     private static final int GDL_PERMISSION=7;
     private boolean showGdlCredentials;
-    private Button connectHotspot,connectGti,connectSx;
+    private Button connectHotspot,connectGti,connectSx,discoverGti,retryBurst,selectLora,setupLink;
+    private FieldSetupTimeline setup;
     private AlertDialog discoveryDialog;
     private String lastHotspotName;
     private final SettingsAutosave autosave=new SettingsAutosave(this::writeSettingsEdit,this::settingsSaveResult);
@@ -72,7 +75,7 @@ public final class MainActivity extends Activity {
     private int pendingLtfSide;
     private boolean pendingLtfPhotos, pendingLtfBurstAf=true;
     private long videoPermissionPress=-1;
-    private Button elevationSetup,checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,aimSurfer,goToMe;
+    private Button checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,aimSurfer,goToMe;
     private LinearLayout elevationPanel;
     private EditText elevationRange;
     private TextView sightComparison;
@@ -145,18 +148,31 @@ public final class MainActivity extends Activity {
         setContentView(screen);
         TextView title=text(screen,"FM "+BuildConfig.VERSION_NAME,24);
         addConnectionFlags(screen);
-        settingsVersion=text(screen,"Settings version · —",14);
-        dashboardTelemetry=text(screen,LiveMapFrame.dashboardStatus(null),14);
-        stopFm=new Button(this);
-        stopFm.setAllCaps(false);
-        stopFm.setText("Stop FM");
-        screen.addView(stopFm);
-        stopFm.setOnClickListener(v->{ if(service!=null) service.requestStopFm(); });
         root.setPadding(0,0,0,padding);
         scroll.addView(root);
         screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        cameraDetails=collapsibleSection(root,"Camera details",state!=null && state.getBoolean("cameraDetailsOpen"));
+        addFlagRow(cameraDetails,ConnectionFlag.Channel.EVENTS,ConnectionFlag.Channel.ZOOM);
+        startMonitoring=new Button(this);
+        startMonitoring.setText("Start FM");
+        startMonitoring.setAllCaps(false);
+        startMonitoring.setOnClickListener(v->connect());
+        startMonitoring.setVisibility(View.GONE);
+        root.addView(startMonitoring);
+        setupLink=button(root,"Link FM settings folder",this::chooseSettingsFolder);
+        setup=new FieldSetupTimeline(root,state==null?0:state.getInt("setupRows"));
+        LinearLayout network=setup.body(Step.LORA);
+        LinearLayout mountLink=setup.body(Step.GTI);
+        LinearLayout sxLink=setup.body(Step.SX);
+        LinearLayout pivot=setup.body(Step.MOUNT);
+        LinearLayout landmark=setup.body(Step.LANDMARK);
+        LinearLayout calibration=setup.body(Step.CALIBRATE);
+        LinearLayout tracking=setup.body(Step.LTF);
+        settingsVersion=text(root,"Settings version · —",14);
+        dashboardTelemetry=text(root,"",14);
+        stopFm=button(root,"Stop FM",()->{ if(service!=null) service.requestStopFm(); });
         if(Build.VERSION.SDK_INT>=28) title.setAccessibilityHeading(true);
-        landmarkRangeBanner=text(root,"",22);
+        landmarkRangeBanner=text(landmark,"",22);
         landmarkRangeBanner.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         landmarkRangeBanner.setBackgroundColor(0xffa51220);
         landmarkRangeBanner.setTextColor(0xffffffff);
@@ -166,11 +182,11 @@ public final class MainActivity extends Activity {
         cameraPreviewButton=new Button(this);
         cameraPreviewButton.setAllCaps(false);
         cameraPreviewButton.setText("Update camera preview");
-        root.addView(cameraPreviewButton);
+        calibration.addView(cameraPreviewButton);
         ImageView preview=new ImageView(this);
         preview.setAdjustViewBounds(true);
-        root.addView(preview);
-        TextView previewStatus=text(root,"",14);
+        calibration.addView(preview);
+        TextView previewStatus=text(calibration,"",14);
         cameraPreviewButton.setOnClickListener(v->{
             FmService connected=service;
             if(connected==null || cameraPreviewPending) return;
@@ -204,13 +220,15 @@ public final class MainActivity extends Activity {
         liveGpsRuleStatus.setVisibility(View.GONE);
         addGpsPad(root,state);
         gtiStatus=text(root,"GTi disconnected",15);
-        connectHotspot=button(root,"Connect to hotspot",this::chooseGdl);
-        connectGti=button(root,"Connect GTi",()->afterSettings(()->service.connectGti()));
-        connectSx=button(root,"Connect to SX",()->afterSettings(()->service.connectCanon()));
+        connectHotspot=button(network,"Connect to hotspot",this::chooseGdl);
+        selectLora=button(network,"Use LoRa GPS",()->gpsPadToggle.performClick());
+        connectGti=button(mountLink,"Connect GTi",()->afterSettings(()->service.connectGti()));
+        connectSx=button(sxLink,"Connect to SX",()->afterSettings(()->service.connectCanon()));
         savedStatus=text(root,"",15);
-        button(root,"Calibrate here",()->afterSettings(()->service.calibrateHere(SettingsFile.cached(prefs),
+        text(calibration,"Centre the landmark in the preview.",14);
+        button(calibration,"Calibrate here",()->afterSettings(()->service.calibrateHere(SettingsFile.cached(prefs),
             mountCoordinates.getText().toString(),landmarkCoordinates.getText().toString())));
-        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addElevationSetup(root);
+        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addElevationSetup(setup.body(Step.TILT));
         liveStart=button(root,"Live Tracking",this::startLiveTracking);
         aimSurfer=button(root,"Aim at Surfer HS",()->afterSettings(()->service.launchAim(SettingsFile.cached(prefs))));
         liveStop=new Button(this);
@@ -236,26 +254,19 @@ public final class MainActivity extends Activity {
         hsCancel.setVisibility(View.GONE);
         hsCancel.setOnClickListener(v->{ if(service!=null) service.cancelHs(); });
         root.addView(hsCancel);
-        startMonitoring=new Button(this);
-        startMonitoring.setText("Start FM");
-        startMonitoring.setAllCaps(false);
-        startMonitoring.setOnClickListener(v->connect());
-        startMonitoring.setVisibility(View.GONE);
-        root.addView(startMonitoring);
         calibrationPanel=collapsibleSection(root,"Landmark calibration",state!=null&&state.getBoolean(CALIBRATION_OPEN));
-        landmarkCoordinates=addSetting(calibrationPanel,values,LandmarkCalibration.LANDMARK_LAT);
-        button(calibrationPanel,"Go to landmark",()->afterSettings(()->service.launch("Go to landmark",null,SettingsFile.cached(prefs))));
-        addCaptureControls(calibrationPanel,GpsCoordinateCapture.Target.LANDMARK);
+        landmarkCoordinates=addSetting(landmark,values,LandmarkCalibration.LANDMARK_LAT);
+        button(calibration,"Go to landmark",()->afterSettings(()->service.launch("Go to landmark",null,SettingsFile.cached(prefs))));
+        addCaptureControls(landmark,GpsCoordinateCapture.Target.LANDMARK);
         addSetting(calibrationPanel,values,16);
         addSetting(calibrationPanel,values,17);
-        text(calibrationPanel,"Centre the landmark in the preview.",14);
-        calibrationStatus=text(calibrationPanel,"Checking calibration…",15);
+        calibrationStatus=text(calibration,"Checking calibration…",15);
         calibrationStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         settingsPanel=collapsibleSection(root,"Settings",state!=null&&state.getBoolean(SETTINGS_OPEN));
-        mountCoordinates=addSetting(settingsPanel,values,MountCoordinates.LATITUDE);
-        addCaptureControls(settingsPanel,GpsCoordinateCapture.Target.MOUNT);
-        addSetting(settingsPanel,values,LandmarkCalibration.PIVOT_ELEVATION);
-        addSetting(settingsPanel,values,LandmarkCalibration.LANDMARK_HEIGHT);
+        mountCoordinates=addSetting(pivot,values,MountCoordinates.LATITUDE);
+        addCaptureControls(pivot,GpsCoordinateCapture.Target.MOUNT);
+        addSetting(pivot,values,LandmarkCalibration.PIVOT_ELEVATION);
+        addSetting(landmark,values,LandmarkCalibration.LANDMARK_HEIGHT);
         addSetting(settingsPanel,values,11);
         chooseCsv=button(settingsPanel,"Choose replay CSV",this::chooseReplayCsv);
         settingsSaveStatus=text(settingsPanel,"Autosave on",14);
@@ -288,7 +299,7 @@ public final class MainActivity extends Activity {
         addSetting(canon,values,6);
         addSetting(canon,values,7);
         cameraStatus=text(canon,"Canon waiting for FM",14);
-        discoverCanon=button(canon,"Discover Canon SX",()->afterSettings(()->discover(false)));
+        discoverCanon=button(sxLink,"Discover Canon SX",()->afterSettings(()->discover(false)));
         for(int i=CameraSettings.FIRST+1;i<=CameraSettings.LAST;i++) {
             if(i!=CameraSettings.BANDS && i!=CameraSettings.MAPPING) addSetting(canon,values,i);
         }
@@ -297,7 +308,7 @@ public final class MainActivity extends Activity {
         addSetting(canon,values,FmService.CANON_RIDE_OFF_MIN);
         addSetting(canon,values,FmService.CANON_FHD_MIN);
         addSetting(canon,values,FmService.CANON_HEAT_MIN);
-        button(settingsPanel,"Discover GTi",()->afterSettings(()->discover(true)));
+        discoverGti=button(mountLink,"Discover GTi",()->afterSettings(()->discover(true)));
         addSetting(settingsPanel,values,FmService.HS_GAP_WARNING);
         disableTilt=new CheckBox(this);
         disableTilt.setText("Disable tilt motor");
@@ -347,7 +358,7 @@ public final class MainActivity extends Activity {
         }
         addSetting(settingsPanel,values,FmService.LTF_BURST_SPEED);
         addSetting(settingsPanel,values,FmService.LTF_BURST_HOLD);
-        ltfStart=button(root,"LTF",()->{
+        ltfStart=button(tracking,"LTF",()->{
             if(service!=null && service.ltfRunning()) service.toggleLtf(null,0,0);
             else afterSettings(()->new AlertDialog.Builder(this).setTitle("LTF ride direction")
                 .setItems(new String[]{"CW","ACW"},(dialog,which)->{
@@ -368,9 +379,10 @@ public final class MainActivity extends Activity {
                         }).show();
                 }).setNegativeButton("Cancel",null).show());
         });
+        retryBurst=button(tracking,"Retry burst setup",()->{ if(service!=null) service.retryBurstSetup(); });
         LinearLayout ltfControls=new LinearLayout(this);
         ltfControls.setOrientation(LinearLayout.HORIZONTAL);
-        root.addView(ltfControls);
+        tracking.addView(ltfControls);
         ltfDirection=button(ltfControls,"LTF direction · CW",()->{
             if(service==null || !service.ltfRunning()) return;
             service.editLtfLead("switch side");
@@ -380,7 +392,7 @@ public final class MainActivity extends Activity {
         ltfLead.setText("Use lead");
         ltfLeadRow=new LinearLayout(this);
         ltfLeadRow.setOrientation(LinearLayout.VERTICAL);
-        root.addView(ltfLeadRow);
+        tracking.addView(ltfLeadRow);
         LinearLayout choices=new LinearLayout(this);
         ltfLeadRow.addView(choices);
         choices.addView(ltfLead);
@@ -408,14 +420,14 @@ public final class MainActivity extends Activity {
         for(Button b:new Button[]{ltfLess,ltfMore}) b.setLayoutParams(new LinearLayout.LayoutParams(dp(50),dp(48)));
         ltfLess.setContentDescription("Decrease LTF lead by one metre");
         ltfMore.setContentDescription("Increase LTF lead by one metre");
-        ltfPending=text(root,"",15);
+        ltfPending=text(tracking,"",15);
         ltfTiltRow=new LinearLayout(this);
-        root.addView(ltfTiltRow);
+        tracking.addView(ltfTiltRow);
         ltfUp=button(ltfTiltRow,"Tilt ↑",()->{if(service!=null)service.nudgeLtfTilt(1);render();});
         ltfDown=button(ltfTiltRow,"Tilt ↓",()->{if(service!=null)service.nudgeLtfTilt(-1);render();});
         ltfUp.setContentDescription("Raise LTF tilt and save target elevation");
         ltfDown.setContentDescription("Lower LTF tilt and save target elevation");
-        ltfTiltStatus=text(root,"",15);
+        ltfTiltStatus=text(tracking,"",15);
         reportPanel=collapsibleSection(root,"Report",state!=null && state.getBoolean(REPORT_OPEN));
         button(reportPanel,"Replay viewpoints",()->afterSettings(this::replayViewpoints));
         replayFileStatus=text(reportPanel,"",14);
@@ -454,6 +466,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putInt("setupRows",setup.expanded());
         state.putLong("videoPermissionPress",videoPermissionPress);
         state.putBoolean("pendingLtg2Live",pendingLtg2Live);
         state.putInt("pendingLtfSide",pendingLtfSide);
@@ -466,6 +479,7 @@ public final class MainActivity extends Activity {
         for(SettingsAutosave.Edit edit:autosave.drafts()) drafts.putString(Integer.toString(edit.index()),edit.value());
         state.putBundle("settingsDrafts",drafts);
         state.putBoolean(REPORT_OPEN,reportPanel.getVisibility()==View.VISIBLE);
+        state.putBoolean("cameraDetailsOpen",cameraDetails.getVisibility()==View.VISIBLE);
         state.putBoolean(SETTINGS_OPEN,settingsPanel.getVisibility()==View.VISIBLE);
         state.putBoolean(CALIBRATION_OPEN,calibrationPanel.getVisibility()==View.VISIBLE);
         if(pendingSessionFolder!=null) state.putString("pendingSessionFolder",pendingSessionFolder.toString());
@@ -534,15 +548,9 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
     private void addElevationSetup(LinearLayout root) {
-        elevationSetup=button(root,"Adjust target elevation",()->{
-            boolean open=elevationPanel.getVisibility()!=View.VISIBLE;
-            elevationPanel.setVisibility(open?View.VISIBLE:View.GONE);
-            if(open) render();
-        });
         elevationPanel=new LinearLayout(this);
         elevationPanel.setOrientation(LinearLayout.VERTICAL);
         root.addView(elevationPanel);
-        elevationPanel.setVisibility(View.GONE);
         text(elevationPanel,"Horizontal distance from mount (m)",14);
         elevationRange=new EditText(this);
         elevationRange.setSingleLine();
@@ -582,7 +590,6 @@ public final class MainActivity extends Activity {
 
     private void renderElevationSetup(boolean ready) {
         boolean available=ready && service.canAdjustTarget();
-        elevationSetup.setEnabled(available);
         elevationRange.setEnabled(available);
         var reading=service==null?null:service.sightReading();
         double range=sightRange();
@@ -615,7 +622,7 @@ public final class MainActivity extends Activity {
     }
 
     private void addConnectionFlags(LinearLayout parent) {
-        addFlagRow(parent,ConnectionFlag.Channel.VIDEO_INPUT);
+        videoInputFlagRow=addFlagRow(parent,ConnectionFlag.Channel.VIDEO_INPUT);
         if(getResources().getConfiguration().screenWidthDp>=480) {
             addFlagRow(parent,ConnectionFlag.Channel.GDL,ConnectionFlag.Channel.GPS,ConnectionFlag.Channel.GTI,ConnectionFlag.Channel.CALIBRATION);
         } else {
@@ -623,11 +630,10 @@ public final class MainActivity extends Activity {
             addFlagRow(parent,ConnectionFlag.Channel.GTI,ConnectionFlag.Channel.CALIBRATION);
         }
         if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addFlagRow(parent,ConnectionFlag.Channel.TARGET_ELEVATION);
-        addFlagRow(parent,ConnectionFlag.Channel.CANON,ConnectionFlag.Channel.RECORDING,
-            ConnectionFlag.Channel.EVENTS,ConnectionFlag.Channel.ZOOM);
+        addFlagRow(parent,ConnectionFlag.Channel.CANON,ConnectionFlag.Channel.RECORDING);
     }
 
-    private void addFlagRow(LinearLayout parent,ConnectionFlag.Channel... channels) {
+    private LinearLayout addFlagRow(LinearLayout parent,ConnectionFlag.Channel... channels) {
         LinearLayout row=new LinearLayout(this);
         parent.addView(row);
         for(ConnectionFlag.Channel channel:channels) {
@@ -639,17 +645,20 @@ public final class MainActivity extends Activity {
             row.addView(badge,cell);
             connectionFlags.put(channel,badge);
         }
+        return row;
     }
 
     private void renderConnectionFlags() {
+        VideoInput source=service==null
+            ? VideoInput.parse(prefs.getString(FmService.KEYS[FmService.VIDEO_INPUT],FmService.DEFAULTS[FmService.VIDEO_INPUT]))
+            : service.dashboardVideoInput();
+        videoInputFlagRow.setVisibility(source==VideoInput.CANON?View.GONE:View.VISIBLE);
         for(var entry:connectionFlags.entrySet()) {
             ConnectionFlag.Channel channel=entry.getKey();
             ConnectionFlag flag;
             if(service!=null) flag=service.connectionFlag(channel);
-            else if(channel==ConnectionFlag.Channel.VIDEO_INPUT) {
-                String mode=prefs.getString(FmService.KEYS[FmService.VIDEO_INPUT],FmService.DEFAULTS[FmService.VIDEO_INPUT]);
-                flag=VideoInput.parse(mode).flag(ConnectionFlag.pending("FM offline"));
-            } else flag=channel==ConnectionFlag.Channel.GDL?ConnectionFlag.failed("Disconnected"):ConnectionFlag.idle("FM offline");
+            else if(channel==ConnectionFlag.Channel.VIDEO_INPUT) flag=source.flag(ConnectionFlag.pending("FM offline"));
+            else flag=channel==ConnectionFlag.Channel.GDL?ConnectionFlag.failed("Disconnected"):ConnectionFlag.idle("FM offline");
             TextView badge=entry.getValue();
             if(flag.equals(badge.getTag())) continue;
             badge.setTag(flag);
@@ -884,6 +893,7 @@ public final class MainActivity extends Activity {
         if(tracking&&!simulating) liveOffsetStatus.setText("Simulation offset · "+LiveGpsSource.describeOffset(service.liveOffsetM()));
         hsResults.setEnabled(service!=null&&service.hsReport()!=null);
         renderReplayReports();
+        renderSetup(ready,canFindDevice,simulating,runningLtf);
         if(service==null) return;
         gpsStatus.setText(service.gpsText());
         if(!TextUtils.equals(gtiStatus.getText(),service.gtiStatus())) gtiStatus.setText(service.gtiStatus());
@@ -1095,6 +1105,66 @@ public final class MainActivity extends Activity {
     private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
     private static String leadMetres(double value) {
         return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()+" m";
+    }
+
+    private ConnectionFlag setupFlag(ConnectionFlag.Channel channel) {
+        return service==null ? ConnectionFlag.idle("FM offline") : service.connectionFlag(channel);
+    }
+
+    private ConnectionFlag coordinateStatus(int lat,int height) {
+        if(service==null || !service.settingsLoaded()) return ConnectionFlag.idle("Waiting for settings");
+        if(autosave.hasDraft(lat) || autosave.hasDraft(height)) return ConnectionFlag.pending("Edit awaiting save");
+        String latitude=prefs.getString(FmService.KEYS[lat],FmService.DEFAULTS[lat]);
+        String longitude=prefs.getString(FmService.KEYS[lat+1],FmService.DEFAULTS[lat+1]);
+        if(latitude.isEmpty() && longitude.isEmpty()) return ConnectionFlag.pending("Enter or capture coordinates");
+        try {
+            if(Geo.valid(Double.parseDouble(latitude),Double.parseDouble(longitude))) {
+                String rangeIssue=service.landmarkRangeBlock();
+                if(lat==LandmarkCalibration.LANDMARK_LAT && !rangeIssue.isEmpty()) return ConnectionFlag.failed(rangeIssue);
+                return ConnectionFlag.good(latitude+", "+longitude+" · Saved");
+            }
+        } catch(NumberFormatException invalid) { /* Show the field error below. */ }
+        return ConnectionFlag.failed("Check saved coordinates");
+    }
+
+    private ConnectionFlag loraSetup(boolean simulated) {
+        ConnectionFlag link=setupFlag(ConnectionFlag.Channel.GDL);
+        if(service==null) return link;
+        if(simulated) return ConnectionFlag.pending(link.label()+" · Simulator selected");
+        ConnectionFlag gps=setupFlag(ConnectionFlag.Channel.GPS);
+        long age=service.realFixAgeMs();
+        String ageLabel=gps.level()==ConnectionFlag.Level.GOOD && age>=0
+            ? String.format(Locale.US," · %.1f s ago",age/1000.0) : "";
+        return new ConnectionFlag(link.level()==ConnectionFlag.Level.GOOD?gps.level():link.level(),
+            link.label()+" · LoRa · "+gps.label()+ageLabel);
+    }
+
+    private void renderSetup(boolean ready,boolean canFindDevice,boolean simulated,boolean runningLtf) {
+        setupLink.setVisibility(service!=null && service.settingsFolderNeedsLink()?View.VISIBLE:View.GONE);
+        setupLink.setEnabled(linkFolder.isEnabled());
+        discoverGti.setEnabled(canFindDevice);
+        selectLora.setVisibility(simulated?View.VISIBLE:View.GONE);
+        selectLora.setEnabled(gpsPadToggle.isEnabled());
+        boolean retry=service!=null && service.canRetryBurstSetup();
+        retryBurst.setVisibility(retry?View.VISIBLE:View.GONE);
+        retryBurst.setEnabled(retry);
+        ConnectionFlag calibration=setupFlag(ConnectionFlag.Channel.CALIBRATION);
+        if(service!=null && service.calibrating()) calibration=ConnectionFlag.pending("Saving calibration…");
+        else if(service!=null && !service.calibrationError().isEmpty())
+            calibration=ConnectionFlag.failed(service.calibrationError());
+        ConnectionFlag capture;
+        if(runningLtf) {
+            ConnectionFlag recording=setupFlag(ConnectionFlag.Channel.RECORDING);
+            String tracking=service.ltfOptions()==null?"Preparing LTF":service.ltfReplayRunning()?"Replaying":"Tracking";
+            capture=new ConnectionFlag(recording.level(),tracking+" · "+recording.label());
+        } else {
+            capture=ready && ltfStart.isEnabled()?ConnectionFlag.pending("Ready to start")
+                :ConnectionFlag.idle("Awaiting setup");
+        }
+        setup.display(loraSetup(simulated),setupFlag(ConnectionFlag.Channel.GTI),setupFlag(ConnectionFlag.Channel.CANON),
+            coordinateStatus(MountCoordinates.LATITUDE,LandmarkCalibration.PIVOT_ELEVATION),
+            coordinateStatus(LandmarkCalibration.LANDMARK_LAT,LandmarkCalibration.LANDMARK_HEIGHT),
+            calibration,setupFlag(ConnectionFlag.Channel.TARGET_ELEVATION),capture);
     }
 
     private void renderCalibrationStatus() {

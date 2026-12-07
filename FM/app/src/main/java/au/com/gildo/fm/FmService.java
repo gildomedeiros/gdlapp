@@ -72,6 +72,10 @@ public final class FmService extends Service {
     private volatile boolean settingsLoaded;
     private volatile SettingsFile.LastLoad lastSettingsLoad;
     private volatile String settingsFileStatus="";
+    private volatile boolean settingsFolderNeedsLink;
+    boolean settingsFolderNeedsLink() {
+        return settingsFolderNeedsLink || settingsFileStatus.startsWith("Settings file error");
+    }
     long settingsRevision() { return settingsRevision; }
     String settingsFileStatus() { return settingsFileStatus; }
     String settingsVersionLabel() {
@@ -422,6 +426,7 @@ public final class FmService extends Service {
                 settingsStatus="FM active · Settings created at "+settingsLocation;
             }
         } catch(Exception e) { settingsStatus="Settings file unavailable: "+e.getMessage()+" · Using cached settings"; }
+        settingsFolderNeedsLink=!SettingsFile.LOCATION.equals(settingsLocation);
         calibrationSession.reconcile(values);
         SettingsFile.cache(prefs,values);
         apply(values);
@@ -596,14 +601,15 @@ public final class FmService extends Service {
     String liveGpsRuleText() { return liveGpsRuleText; }
     private volatile boolean gtiExchangeFailed;
 
+    VideoInput dashboardVideoInput() {
+        return cameraSettings==null?VideoInput.parse(prefs.getString(KEYS[VIDEO_INPUT],DEFAULTS[VIDEO_INPUT])):videoInput();
+    }
+
     ConnectionFlag connectionFlag(ConnectionFlag.Channel channel) {
         if(channel==ConnectionFlag.Channel.VIDEO_INPUT) {
             CameraSettings configured=cameraSettings;
-            if(configured==null) {
-                VideoInput cached=VideoInput.parse(prefs.getString(KEYS[VIDEO_INPUT],DEFAULTS[VIDEO_INPUT]));
-                return cached.flag(ConnectionFlag.pending("Loading settings"));
-            }
-            VideoInput source=videoInput();
+            VideoInput source=dashboardVideoInput();
+            if(configured==null) return source.flag(ConnectionFlag.pending("Loading settings"));
             if(source!=VideoInput.CANON) return source.flag(localRecordingFlag(source));
             if(configured.manual) return source.flag(ConnectionFlag.pending("Manual camera"));
             if(configured.cameraHost.isEmpty()) return source.flag(ConnectionFlag.failed("No Canon IP configured"));
@@ -689,6 +695,10 @@ public final class FmService extends Service {
     double liveOffsetM() { return liveGps==null?0:liveGps.offsetM(); }
 
     boolean gpsSimulatorActive() { return gpsPad!=null; }
+    long realFixAgeMs() {
+        MapGps fix=mapGps;
+        return fix==null || fix.simulatorId()!=null ? -1 : Math.max(0,GoTo.now()-fix.at());
+    }
 
     SurferModes.Mode continuousSurferMode() {
         GpsPadSimulator selected=gpsPad;
@@ -930,6 +940,7 @@ public final class FmService extends Service {
             try {
                 synchronized(settingsIo) {
                     SettingsFile.Loaded loaded=SettingsFile.linkFolder(this,prefs,tree,flags);
+                    settingsFolderNeedsLink=false;
                     SettingsFile.Snapshot snapshot=loaded.snapshot();
                     String[] values=snapshot.values();
                     byte[] contents=loaded.contents();
@@ -1520,7 +1531,7 @@ public final class FmService extends Service {
             cameraSettings=new CameraSettings(withCameraDisabled(DEFAULTS));
         }
         if(camera==null&&!destroyed)
-            camera=new CameraZoomReader(()->cameraSettings,this::videoInput,this::cameraNetwork,this::cameraInput,()->cameraRide,()->ltfPhotoOwner,new CameraLog(this),
+            camera=new CameraZoomReader(()->cameraSettings,this::videoInput,this::cameraNetwork,this::cameraInput,()->cameraRide,()->ltfPhotoOwner,()->ltfPhotos,new CameraLog(this),
                 ()->main.post(()->{if(!destroyed) publish();}));
         else if(camera!=null && current!=null && current.pollIntervalMs!=cameraSettings.pollIntervalMs)
             camera.setPollInterval(cameraSettings.pollIntervalMs);
@@ -2161,6 +2172,8 @@ public final class FmService extends Service {
     private volatile long ltfPhotoOwner=-1;
     private String ltfPhotoWarning="";
     private volatile LtfBurstCamera ltfPhotos;
+    boolean canRetryBurstSetup() { var photos=ltfPhotos; return photos!=null && photos.canRetrySetup(); }
+    void retryBurstSetup() { var photos=ltfPhotos; if(photos!=null) photos.retrySetup(); }
 
     private volatile LtfLeadControls ltfControls;
     private LtfLeadSaves ltfLeadSaves;
@@ -2327,7 +2340,15 @@ public final class FmService extends Service {
         boolean photos=capture!=LtfCaptureMode.VIDEO, burstAf=capture==LtfCaptureMode.BURST_AF;
         LtfBurstCamera burst=photos?new LtfBurstCamera(new LtfBurstPolicy(number(values,LTF_BURST_SPEED),
             Math.round(1000*number(values,LTF_BURST_HOLD)),tolerance,(long)age),
-            new LtfCanonPhotoLink(values[6],Integer.parseInt(values[7].trim()),this::cameraNetwork),GoTo::now,burstAf):null;
+            new LtfCanonPhotoLink(values[6],Integer.parseInt(values[7].trim()),this::cameraNetwork),GoTo::now,burstAf,
+            ()->{
+                CameraZoomReader reader=camera;
+                if(reader==null) throw new IOException("Waiting for Canon connection");
+                reader.verifyPreviousVideoStopped();
+            },owner->{
+                CameraZoomReader reader=camera;
+                if(reader!=null) reader.resumePhotoZoom(owner);
+            }):null;
         GoTo.Point landmark=run!=null && run.geometry()!=null?run.geometry().landmark():reportPosition(values,18,19,20);
         log.event(run==null?"ltf_start":"ltf_replay_start","build",BuildConfig.VERSION_NAME,
             "wallTimeMs",System.currentTimeMillis(),"settings",new JSONArray(Arrays.asList(values)),
