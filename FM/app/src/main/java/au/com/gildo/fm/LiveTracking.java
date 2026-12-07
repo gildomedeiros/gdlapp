@@ -273,8 +273,13 @@ final class LiveTracking {
     }
 
     static boolean awaitFullStop(GoTo mount, BooleanSupplier running) throws InterruptedException {
+        return awaitFullStop(mount,running,null);
+    }
+
+    static boolean awaitFullStop(GoTo mount, BooleanSupplier running, Runnable afterMotorCommands) throws InterruptedException {
         boolean[] stopped = new boolean[2];
         for (int axis = 1; axis <= 2; axis++) requestFinalStop(mount, axis);
+        if(afterMotorCommands!=null) afterMotorCommands.run();
         while (running.getAsBoolean()) {
             for (int axis = 1; axis <= 2; axis++) {
                 if (stopped[axis - 1]) continue;
@@ -286,6 +291,7 @@ final class LiveTracking {
                 }
                 if (!stopped[axis - 1]) requestFinalStop(mount, axis);
             }
+            if(afterMotorCommands!=null) afterMotorCommands.run();
             if (stopped[0] && stopped[1]) return true;
             Thread.sleep(500);
         }

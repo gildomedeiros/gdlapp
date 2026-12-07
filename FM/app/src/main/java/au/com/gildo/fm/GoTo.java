@@ -351,9 +351,21 @@ final class GoTo {
         throw new IOException("Could not reserve a distinct GTi reply port");
     }
 
+    // Accessory requests share the transport but have their own reply budget.
+    static final int SNAP_REPLY_TIMEOUT_MS=250;
+    long setSnap(boolean on,BooleanSupplier allowed,LongConsumer sending) throws IOException {
+        String command=on?"O11":"O10";
+        return requireAck(command,exchange(command,sending,null,SNAP_REPLY_TIMEOUT_MS,allowed));
+    }
+
     private Reply exchange(String command,LongConsumer starting,LongConsumer sent) throws IOException {
+        return exchange(command,starting,sent,700,null);
+    }
+
+    private Reply exchange(String command,LongConsumer starting,LongConsumer sent,int timeoutMs,BooleanSupplier allowed) throws IOException {
         if(model!=null) {
             long at=model.time();
+            if(allowed!=null && !allowed.getAsBoolean()) throw new java.util.concurrent.CancellationException("SNAP request expired");
             if(starting!=null) starting.accept(at);
             String reply=model.reply(command,at);
             if(sent!=null) sent.accept(at);
@@ -365,7 +377,8 @@ final class GoTo {
         int axis=Character.digit(command.charAt(1),10),localPort=-1;
         try (DatagramSocket socket=openReplySocket()) {
             socket.connect(endpoint);
-            socket.setSoTimeout(700);
+            socket.setSoTimeout(timeoutMs);
+            if(allowed!=null && !allowed.getAsBoolean()) throw new java.util.concurrent.CancellationException("SNAP request expired");
             long tx=now();
             localPort=socket.getLocalPort();
             trace.event("gti_tx","exchange",id,"wire",wire,"axis",axis,

@@ -112,6 +112,21 @@ final class Ltf {
         return new GoTo(currentRoute, endpoint, log, LiveTracking.RETAINED_REPLY_PORTS);
     }
 
+    private LtfSnapShutter shutter;
+    private Runnable readBurstFixes;
+
+    void enableSnap(LtfSnapShutter shutter,Runnable readBurstFixes) {
+        this.shutter=shutter;
+        this.readBurstFixes=readBurstFixes;
+    }
+
+    // Only the tracking worker runs these checkpoints, always outside an axis command group.
+    private void refreshSnap() {
+        if(shutter==null || !active.getAsBoolean()) return;
+        readBurstFixes.run();
+        shutter.pressIfDue();
+    }
+
     void run(BooleanSupplier confirmStop, Runnable observe, Consumer<String> report) throws InterruptedException {
         try {
             while (active.getAsBoolean()) {
@@ -127,16 +142,18 @@ final class Ltf {
                     status = message;
                     report.accept("LTF · " + message);
                 }
-                Thread.sleep(150);
+                if(shutter==null) Thread.sleep(150);
+                else shutter.servicePhoneTapsWhileIdle(150);
             }
         } finally {
+            if(shutter!=null) shutter.cancel();
             mount.trace.event("ltf_input_end");
             report.accept("LTF · Waiting for full stop");
             boolean interrupted = Thread.interrupted();
             try {
                 while (confirmStop.getAsBoolean()) {
                     try {
-                        if (LiveTracking.awaitFullStop(mount, confirmStop))
+                        if (LiveTracking.awaitFullStop(mount, confirmStop, shutter==null?null:shutter::releaseIfDue))
                             mount.trace.event("ltf_stop", "confirmed", true);
                         break;
                     } catch (InterruptedException failure) {
@@ -152,6 +169,7 @@ final class Ltf {
 
     Gpf.Fix tick() {
         if (!active.getAsBoolean()) return null;
+        if(shutter!=null) shutter.pressIfDue();
         Gpf.AimOptions requested = nextOptions.get();
         if (!requested.equals(observedOptions)) {
             mount.trace.event("ltf_options_observed", "side", requested.side(), "useLead", requested.useLead(),
@@ -187,11 +205,16 @@ final class Ltf {
                 "packet", fix == null ? null : fix.packet());
             if (pan != Pan.IDLE) requirePanStop("GTi command or status failed");
         } finally { programmingPan = false; }
+        refreshSnap();
         boolean allowTilt=encoderMisses==0 && pan!=Pan.STOPPING;
         boolean manual=trim!=null && trim.poll(mount,gps,reference,setup.tiltCpr(),tiltPeriod,
             !rangeHold && !tiltStop && allowTilt,active,()->{tiltStop=true;tiltActive=true;});
         if (active.getAsBoolean() && (rangeHold || tiltStop || (!manual && allowTilt)))
             tickTilt(gps.fresh(mount.time()));
+        if(shutter!=null) {
+            refreshSnap();
+            shutter.releaseIfDue();
+        }
         return fix;
     }
 

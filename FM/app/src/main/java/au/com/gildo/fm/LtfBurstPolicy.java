@@ -1,18 +1,35 @@
 package au.com.gildo.fm;
 
-/** LTF camera demand only. All deadlines use the GPS receive / elapsed clock. */
+/** Worker-owned shutter demand. All deadlines use the FM receipt clock. */
 final class LtfBurstPolicy {
-    record Burst(long id,long firstFix,long lastFix,long start,long until,String trigger,double speed) {}
+    record Burst(long id,Long lastFix,long start,long until,String trigger) {}
     private final double threshold,tolerance;
-    private final long holdMs,maxAge;
+    private final long speedHoldMs,tapHoldMs,entryHoldMs,maxAge;
     private boolean inside;
     private long serial;
     private volatile Burst latest;
-    LtfBurstPolicy(double threshold,long holdMs,double tolerance,long maxAge) {
-        this.threshold=threshold; this.holdMs=holdMs; this.tolerance=tolerance; this.maxAge=maxAge;
+
+    LtfBurstPolicy(double threshold,long speedHoldMs,long tapHoldMs,long entryHoldMs,double tolerance,long maxAge) {
+        this.threshold=threshold;
+        this.speedHoldMs=speedHoldMs;
+        this.tapHoldMs=tapHoldMs;
+        this.entryHoldMs=entryHoldMs;
+        this.tolerance=tolerance;
+        this.maxAge=maxAge;
     }
+
     Burst latest() { return latest; }
-    void reset() { inside=false; latest=null; }
+
+    void reset() {
+        inside=false;
+        if(latest!=null && !latest.trigger().equals("tap")) latest=null;
+    }
+
+    Burst tap(long now,long received) {
+        if(received>now || received+tapHoldMs<=now) return null;
+        return update(received,null,"tap",tapHoldMs);
+    }
+
     Burst fix(long now,long received,long packet,boolean inRange,double speed,double realGap,boolean wave) {
         if(now<received || now-received>maxAge || !inRange) return null;
         boolean entry=false;
@@ -23,11 +40,18 @@ final class LtfBurstPolicy {
         }
         boolean fast=Double.isFinite(speed) && speed>threshold;
         if(!fast && !entry) return null;
-        long until=received+(fast?holdMs:500);
-        if(until<=now) return null;
+        long hold=fast?speedHoldMs:entryHoldMs;
+        if(received+hold<=now) return null;
+        return update(received,packet,fast?"speed":"aim_entry",hold);
+    }
+
+    private Burst update(long received,Long packet,String trigger,long hold) {
         Burst prior=latest;
-        boolean extend=prior!=null && received<prior.until();
-        return latest=new Burst(extend?prior.id():++serial,extend?prior.firstFix():packet,packet,
-            extend?prior.start():received,extend?Math.max(prior.until(),until):until,fast?"speed":"aim_entry",speed);
+        boolean active=prior!=null && received<prior.until();
+        if(active && !trigger.equals("speed")) {
+            if(prior.trigger().equals("speed")) return prior;
+            if(prior.trigger().equals("tap") && trigger.equals("aim_entry")) return prior;
+        }
+        return latest=new Burst(active?prior.id():++serial,packet,active?prior.start():received,received+hold,trigger);
     }
 }

@@ -34,6 +34,8 @@
     "LTF GOTOF cooldown (s)": "2",
     "LTF burst start speed (km/h)": "8",
     "LTF burst hold (s)": "6",
+    "LTF snap on burst hold (s)": "6",
+    "LTF aim-entry burst hold (s)": "3",
     "LTF tilt tolerance (deg)": "0.5",
     "LTF wave window duration (s)": "60",
     "LTF opposite-ride zoom factor": "0.7",

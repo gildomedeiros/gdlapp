@@ -24,6 +24,7 @@ public class LtfTest {
     };
     private long now = 1000;
     private int sequence;
+    private boolean loseSnapReply;
     private boolean loseStartReply, loseEncoderReply, loseStopCommand, routeOffline, reportsMoving;
     private Integer encoderOverride;
     private long lastStartPacket = -1;
@@ -34,6 +35,11 @@ public class LtfTest {
             if(command.equals("j2") && loseTiltRead) throw new IOException("No tilt encoder");
             if(routeOffline) throw new IOException("Wi-Fi route lost");
             commands.add(command);
+            if(command.equals("O11") && loseSnapReply) {
+                now+=GoTo.SNAP_REPLY_TIMEOUT_MS;
+                throw new IOException("SNAP reply lost");
+            }
+            if(command.startsWith("O")) return "";
             if(command.equals("f1") && reportsMoving) return "011";
             if(command.equals("j1") && encoderOverride!=null) return GoTo.encode(encoderOverride);
             if (command.equals("j1") && loseEncoderReply) {
@@ -700,6 +706,21 @@ public class LtfTest {
         assertEquals(java.util.List.of("j1"),commands.subList(n,commands.size()));
         now+=150; encoderOverride=MID-ReplayMount.CPR/30; ltf.tick();
         assertEquals(java.util.List.of("j1","j1","K1"),commands.subList(n,commands.size()));
+    }
+
+    @Test public void lostSnapOnAtHsCrossingStillChecksEncoderAndStopsInSamePass() {
+        var policy=new LtfBurstPolicy(8,6000,6000,3000,1.5,2000);
+        var snap=new LtfSnapShutter(mount,policy,owner->{});
+        ltf.enableSnap(snap,()->{});
+        fix(0,100); now+=500; fix(356.5,100); ltf.tick();
+        assertEquals("HS",last.get("ltf_pan_start_sent").get("mode"));
+        now+=150; encoderOverride=MID-ReplayMount.CPR/30;
+        policy.fix(now,now,3,true,10,3,true); loseSnapReply=true;
+        int n=commands.size(); long start=now;
+        ltf.tick();
+        assertEquals(java.util.List.of("O11","j1","K1"),commands.subList(n,commands.size()));
+        assertEquals(GoTo.SNAP_REPLY_TIMEOUT_MS,now-start);
+        assertFalse(events.contains("ltf_pan_failure"));
     }
 
     @Test public void eachNewSlewSendsItsFirstStopEvenInsideThePreviousRetryInterval() {

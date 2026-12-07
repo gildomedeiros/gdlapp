@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
     private String displayedFileStatus="";
     private static final int GDL_PERMISSION=7;
     private boolean showGdlCredentials;
-    private Button connectHotspot,connectGti,connectSx,discoverGti,retryBurst,selectLora,setupLink;
+    private Button connectHotspot,connectGti,connectSx,discoverGti,selectLora,setupLink;
     private FieldSetupTimeline setup;
     private AlertDialog discoveryDialog;
     private String lastHotspotName;
@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     private boolean waitingForReplayVideoPermission,pendingLtg2Live,pendingLtg2Replay,pendingLtfReplay;
     private Button replayLtfButton;
     private int pendingLtfSide;
-    private boolean pendingLtfPhotos, pendingLtfBurstAf=true;
+    private boolean pendingLtfPhotos;
     private long videoPermissionPress=-1;
     private Button checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,aimSurfer,goToMe;
     private LinearLayout elevationPanel;
@@ -81,7 +81,7 @@ public final class MainActivity extends Activity {
     private TextView sightComparison;
     private Button replayLtg2Button;
     private TextView replayLtg2Status;
-    private Button ltfDirection;
+    private Button ltfDirection, ltfSnap;
     private CheckBox ltfLead,ltfAfterTakeoff,ltfDefaultLead;
     private LinearLayout ltfLeadRow;
     private Button ltfLess,ltfMore;
@@ -129,7 +129,6 @@ public final class MainActivity extends Activity {
         lastHotspotName=HotspotSettings.cached(prefs).name();
         pendingLtfSide=state==null?0:state.getInt("pendingLtfSide");
         pendingLtfPhotos=state!=null && state.getBoolean("pendingLtfPhotos");
-        pendingLtfBurstAf=state==null || state.getBoolean("pendingLtfBurstAf",true);
         pendingLtg2Live=state!=null && state.getBoolean("pendingLtg2Live");
         pendingLtfReplay=state!=null && state.getBoolean("pendingLtfReplay");
         pendingLtg2Replay=state!=null && state.getBoolean("pendingLtg2Replay");
@@ -358,28 +357,22 @@ public final class MainActivity extends Activity {
         }
         addSetting(settingsPanel,values,FmService.LTF_BURST_SPEED);
         addSetting(settingsPanel,values,FmService.LTF_BURST_HOLD);
+        addSetting(settingsPanel,values,FmService.LTF_SNAP_HOLD);
+        addSetting(settingsPanel,values,FmService.LTF_ENTRY_HOLD);
         ltfStart=button(tracking,"LTF",()->{
             if(service!=null && service.ltfRunning()) service.toggleLtf(null,0,0);
             else afterSettings(()->new AlertDialog.Builder(this).setTitle("LTF ride direction")
                 .setItems(new String[]{"CW","ACW"},(dialog,which)->{
                     final int side=which==0?1:-1;
-                    CheckBox af=new CheckBox(this);
-                    af.setText("Autofocus at burst start");
-                    af.setChecked(true);
-                    af.setVisibility(View.GONE);
                     new AlertDialog.Builder(this).setTitle("LTF capture")
-                        .setSingleChoiceItems(new String[]{"Video","Burst photos (Canon)"},0,
-                            (d,item)->af.setVisibility(item==1?View.VISIBLE:View.GONE))
-                        .setView(af)
+                        .setSingleChoiceItems(new String[]{"Video","SNAP ON GTI"},0,null)
                         .setNegativeButton("Cancel",null).setPositiveButton("Start",(d,w)->{
                             pendingLtfPhotos=((AlertDialog)d).getListView().getCheckedItemPosition()==1;
-                            pendingLtfBurstAf=af.isChecked();
                             pendingLtfSide=side;
                             if(pendingLtfPhotos) render(); else requestLtg2VideoPermission();
                         }).show();
                 }).setNegativeButton("Cancel",null).show());
         });
-        retryBurst=button(tracking,"Retry burst setup",()->{ if(service!=null) service.retryBurstSetup(); });
         LinearLayout ltfControls=new LinearLayout(this);
         ltfControls.setOrientation(LinearLayout.HORIZONTAL);
         tracking.addView(ltfControls);
@@ -387,6 +380,9 @@ public final class MainActivity extends Activity {
             if(service==null || !service.ltfRunning()) return;
             service.editLtfLead("switch side");
             render();
+        });
+        ltfSnap=button(ltfControls,"SNAP_ON",()->{
+            if(service!=null) service.requestLtfSnap();
         });
         ltfLead=new CheckBox(this);
         ltfLead.setText("Use lead");
@@ -471,7 +467,6 @@ public final class MainActivity extends Activity {
         state.putBoolean("pendingLtg2Live",pendingLtg2Live);
         state.putInt("pendingLtfSide",pendingLtfSide);
         state.putBoolean("pendingLtfPhotos",pendingLtfPhotos);
-        state.putBoolean("pendingLtfBurstAf",pendingLtfBurstAf);
         state.putBoolean("pendingLtg2Replay",pendingLtg2Replay);
         state.putBoolean("pendingLtfReplay",pendingLtfReplay);
         state.putBoolean("waitingForReplayVideoPermission",waitingForReplayVideoPermission);
@@ -774,6 +769,7 @@ public final class MainActivity extends Activity {
         boolean runningLtf=service!=null && service.ltfRunning();
         ltfStart.setText(runningLtf?"Stop LTF":"LTF");
         ltfStart.setEnabled(runningLtf || (surferReady && block.isEmpty()));
+        ltfSnap.setVisibility(runningLtf && service.canRequestLtfSnap()?View.VISIBLE:View.GONE);
         ltfDirection.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         ltfLead.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         var options=runningLtf?service.ltfOptions():null;
@@ -846,8 +842,8 @@ public final class MainActivity extends Activity {
             if(pendingLtfSide!=0) {
                 int side=pendingLtfSide;
                 pendingLtfSide=0;
-                var capture=LtfCaptureMode.selected(pendingLtfPhotos,pendingLtfBurstAf);
-                pendingLtfPhotos=false; pendingLtfBurstAf=true;
+                var capture=pendingLtfPhotos?LtfCaptureMode.SNAP_ON_GTI:LtfCaptureMode.VIDEO;
+                pendingLtfPhotos=false;
                 service.toggleLtf(SettingsFile.cached(prefs),side,rotation,capture);
             } else if(pendingLtg2Live) {
                 pendingLtg2Live=false;
@@ -1145,9 +1141,6 @@ public final class MainActivity extends Activity {
         discoverGti.setEnabled(canFindDevice);
         selectLora.setVisibility(simulated?View.VISIBLE:View.GONE);
         selectLora.setEnabled(gpsPadToggle.isEnabled());
-        boolean retry=service!=null && service.canRetryBurstSetup();
-        retryBurst.setVisibility(retry?View.VISIBLE:View.GONE);
-        retryBurst.setEnabled(retry);
         ConnectionFlag calibration=setupFlag(ConnectionFlag.Channel.CALIBRATION);
         if(service!=null && service.calibrating()) calibration=ConnectionFlag.pending("Saving calibration…");
         else if(service!=null && !service.calibrationError().isEmpty())
