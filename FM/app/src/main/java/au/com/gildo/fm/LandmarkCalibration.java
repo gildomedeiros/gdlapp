@@ -62,7 +62,7 @@ record LandmarkCalibration(double bearing, double elevation) {
         synchronized void beginSightCheck() { elevationCheck=null; }
 
         synchronized void checkTargetValue(String[] values) {
-            if (elevationCheck!=null && !sameHeight(values,elevationCheck.height())) elevationCheck=null;
+            if (elevationCheck!=null && !matchesElevation(values)) elevationCheck=null;
         }
 
         private boolean sameHeight(String[] values,double height) {
@@ -70,20 +70,29 @@ record LandmarkCalibration(double bearing, double elevation) {
             catch (NumberFormatException e) { return false; }
         }
 
+        private boolean matchesElevation(String[] values) {
+            return sameHeight(values,elevationCheck.height())
+                && (elevationCheck.hasSightRange() || Boolean.parseBoolean(values[FmService.MANUAL_CAMERA]));
+        }
+
         synchronized String surferSetupBlock(String[] values) {
             if(reasonFor(values)!=null) return "Calibrate here before aiming at the surfer.";
-            if(checkedElevation(values)==null) return "Adjust target elevation and confirm the framing before tracking.";
+            if(checkedElevation(values)==null) return Boolean.parseBoolean(values[FmService.MANUAL_CAMERA])
+                ?"Open Adjust tilt and accept the saved elevation or check the framing."
+                :"Adjust target elevation and confirm the framing before tracking.";
             return "";
         }
 
         synchronized void verifiedElevation(String[] values,TargetElevationCheck.Confirmation confirmation) {
             if (reasonFor(values)!=null || !sameHeight(values,confirmation.height()))
                 throw new IllegalStateException("Calibration or target elevation changed before confirmation");
+            if (!confirmation.hasSightRange() && !Boolean.parseBoolean(values[FmService.MANUAL_CAMERA]))
+                throw new IllegalStateException("Enable Manual camera to use the saved elevation without a sight check");
             elevationCheck=confirmation;
         }
 
         synchronized TargetElevationCheck.Confirmation checkedElevation(String[] values) {
-            return reasonFor(values)==null && elevationCheck!=null && sameHeight(values,elevationCheck.height())
+            return reasonFor(values)==null && elevationCheck!=null && matchesElevation(values)
                 ? elevationCheck : null;
         }
 

@@ -75,7 +75,7 @@ public final class MainActivity extends Activity {
     private int pendingLtfSide;
     private boolean pendingLtfPhotos;
     private long videoPermissionPress=-1;
-    private Button checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,aimSurfer,goToMe;
+    private Button checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,acceptSaved,aimSurfer,goToMe;
     private LinearLayout elevationPanel;
     private EditText elevationRange;
     private TextView sightComparison;
@@ -563,6 +563,7 @@ public final class MainActivity extends Activity {
         checkDown=elevationButton(tiltRow,"Tilt down 0.1°",TargetElevationCheck.Action.TILT_DOWN);
         sightComparison=text(elevationPanel,"",16);
         sightComparison.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        acceptSaved=elevationButton(elevationPanel,"Use saved elevation and continue",TargetElevationCheck.Action.ACCEPT_SAVED);
         checkKeep=elevationButton(elevationPanel,"Keep saved elevation",TargetElevationCheck.Action.KEEP);
         checkSave=elevationButton(elevationPanel,"Use measured tilt and confirm",TargetElevationCheck.Action.SAVE);
         elevationRange.addTextChangedListener(new TextWatcher() {
@@ -601,6 +602,10 @@ public final class MainActivity extends Activity {
         checkSave.setVisibility(proposed?View.VISIBLE:View.GONE);
         checkSave.setEnabled(available && proposed);
         var checked=service==null?null:service.confirmedSightReading();
+        boolean manual=manualCamera!=null && manualCamera.isChecked();
+        boolean offerSaved=manual && !proposed && checked==null;
+        acceptSaved.setVisibility(offerSaved?View.VISIBLE:View.GONE);
+        acceptSaved.setEnabled(available && offerSaved);
         String description;
         if(proposed) {
             description=reading.comparison();
@@ -609,8 +614,9 @@ public final class MainActivity extends Activity {
             description="Confirmed target elevation · "+checked.description();
         } else {
             String saved=prefs.getString(FmService.KEYS[TargetElevationCheck.TARGET],FmService.DEFAULTS[TargetElevationCheck.TARGET]);
-            description="Saved target elevation · "+saved+" m\n"+(Double.isFinite(range) && range>0
-                ?"Tap "+checkAim.getText()+", then check the framing.":"Enter a distance greater than zero.");
+            description="Saved target elevation · "+saved+" m\n"+(manual
+                ?"Use the saved height to continue. For a sight check, enter a distance and check the framing on the camera."
+                :Double.isFinite(range) && range>0?"Tap "+checkAim.getText()+", then check the framing.":"Enter a distance greater than zero.");
         }
         if(service!=null && service.sightError()!=null) description=service.sightError()+"\n"+description;
         if(!TextUtils.equals(sightComparison.getText(),description)) sightComparison.setText(description);
@@ -769,7 +775,9 @@ public final class MainActivity extends Activity {
         boolean runningLtf=service!=null && service.ltfRunning();
         ltfStart.setText(runningLtf?"Stop LTF":"LTF");
         ltfStart.setEnabled(runningLtf || (surferReady && block.isEmpty()));
-        ltfSnap.setVisibility(runningLtf && service.canRequestLtfSnap()?View.VISIBLE:View.GONE);
+        boolean snapAvailable=runningLtf && service.canRequestLtfSnap();
+        ltfSnap.setVisibility(snapAvailable?View.VISIBLE:View.GONE);
+        ltfSnap.setEnabled(snapAvailable);
         ltfDirection.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         ltfLead.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         var options=runningLtf?service.ltfOptions():null;

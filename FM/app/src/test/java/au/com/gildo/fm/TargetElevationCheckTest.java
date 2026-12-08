@@ -38,6 +38,30 @@ public class TargetElevationCheckTest {
         assertFalse(session.surferSetupBlock(values).isEmpty());
     }
 
+    @Test public void acceptingSavedHeightRequiresManualModeAndCurrentCalibration() {
+        String[] values=FmService.DEFAULTS.clone();
+        var session=new LandmarkCalibration.Session();
+        var saved=TargetElevationCheck.Confirmation.withoutSightCheck(2.3);
+        values[TargetElevationCheck.TARGET]="2.3";
+        values[FmService.MANUAL_CAMERA]="true";
+        assertThrows(IllegalStateException.class,()->session.verifiedElevation(values,saved));
+        new LandmarkCalibration(90,-2).saveReference(values,new GoTo.Encoders(100,200));
+        session.captured(values);
+        session.verifiedElevation(values,saved);
+        assertTrue(session.surferSetupBlock(values).isEmpty());
+        assertFalse(saved.hasSightRange());
+        assertTrue(saved.description().contains("no sight check"));
+        values[FmService.MANUAL_CAMERA]="false";
+        assertFalse(session.surferSetupBlock(values).isEmpty());
+        assertThrows(IllegalStateException.class,()->session.verifiedElevation(values,saved));
+        session.checkTargetValue(values);
+        values[FmService.MANUAL_CAMERA]="true";
+        assertNull(session.checkedElevation(values));
+        session.verifiedElevation(values,saved);
+        session.captured(values);
+        assertNull(session.checkedElevation(values));
+    }
+
     @Test public void keepingOriginalConfirmsMeasuredFramingAtTheSavedHeight() {
         String[] values=FmService.DEFAULTS.clone();
         values[TargetElevationCheck.TARGET]="1.00";

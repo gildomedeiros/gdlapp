@@ -25,6 +25,22 @@ final class Telemetry {
             throw new IllegalArgumentException("Unrecognised or malformed reading");
         return new Telemetry(f);
     }
+    record TapId(long deviceId, long bootId, long eventNumber) {}
+
+    record Tap(String type, TapId id, long senderMs) {
+        static Tap parse(String line) {
+            String[] fields = line.split(",", -1);
+            if (fields.length != 7 || !fields[0].equals("RX") || !fields[1].equals("EVENT")
+                    || !(fields[2].equals("SINGLE_TAP") || fields[2].equals("DOUBLE_TAP")))
+                throw new IllegalArgumentException("Unrecognised or malformed tap");
+
+            long eventNumber = unsigned(fields[5]);
+            if (eventNumber == 0) throw new IllegalArgumentException("Event numbering starts at 1");
+            return new Tap(fields[2], new TapId(unsigned(fields[3]), unsigned(fields[4]), eventNumber),
+                    unsigned(fields[6]));
+        }
+    }
+
     private static long unsigned(String s) {
         if (!s.matches("[0-9]+")) throw new IllegalArgumentException("Invalid integer");
         long n=Long.parseLong(s);

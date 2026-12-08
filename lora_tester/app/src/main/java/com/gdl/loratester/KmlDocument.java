@@ -39,12 +39,15 @@ final class KmlDocument {
         // are included in each phone fix and all non-coordinate receiver readings below.
         if(kind.equals("udp_datagram") || kind.equals("usb_chunk") || kind.equals("phone_nmea") || kind.equals("phone_gnss_status")) return "";
         String classification=String.valueOf(values.get("classification"));
+        if(classification.equals("duplicate_tap")) return "";
+        boolean tap=classification.equals("tap_event");
         boolean gps=classification.equals("gps") || classification.equals("phone_gps");
         if(kind.equals("wifi_error") || kind.equals("wifi_connected") || kind.equals("wifi_disconnected") || kind.equals("usb_error") || kind.equals("usb_disconnected") || kind.equals("usb_connected")
             || kind.equals("provider_disabled") || kind.equals("gnss_stopped") || kind.equals("session_start")
             || classification.equals("receiver_status")) previousCoordinate=null;
         double lat=decimal(values,"latitude"),lon=decimal(values,"longitude");
-        gps=gps && Double.isFinite(lat) && Double.isFinite(lon) && Math.abs(lat)<=90 && Math.abs(lon)<=180;
+        boolean hasCoordinates=Double.isFinite(lat) && Double.isFinite(lon) && Math.abs(lat)<=90 && Math.abs(lon)<=180;
+        gps=gps && hasCoordinates;
         long sequence=number(values,"sequence",-1),now=number(values,"elapsed_realtime_ns",-1);
         long fix=number(values,"fix_elapsed_realtime_ns",now),sender=number(values,"sender_ms",0);
         String coordinate=Double.toString(lon)+","+Double.toString(lat)+",0";
@@ -52,6 +55,11 @@ final class KmlDocument {
             && now-previousNanos<=1_500_000_000L && fix>previousFixNanos && sender>=previousSender;
         if(Boolean.TRUE.equals(values.get("stale_fix"))) connect=false;
         String label=gps?source+" #"+sequence:source+" "+(values.containsKey("classification")?classification:kind);
+        if (tap) {
+            label = ("DOUBLE_TAP".equals(values.get("event_type")) ? "Double tap #" : "Single tap #")
+                    + values.get("event_number");
+            if (!hasCoordinates) label += " (no GPS fix)";
+        }
         StringBuilder body=new StringBuilder("<Placemark><name>").append(escape(label)).append("</name>");
         body.append("<description>");
         StringBuilder html=new StringBuilder();
@@ -59,15 +67,19 @@ final class KmlDocument {
         body.append(escape(html)).append("</description>");
         long wall=number(values,"phone_epoch_ms",-1);
         if(wall>=0) body.append("<TimeStamp><when>").append(Instant.ofEpochMilli(wall)).append("</when></TimeStamp>");
+        if(gps) body.append("<styleUrl>#position</styleUrl>");
         body.append("<ExtendedData>");
         for(Map.Entry<String,Object> entry:values.entrySet()) body.append("<Data name=\"").append(escape(entry.getKey())).append("\"><value>").append(escape(entry.getValue())).append("</value></Data>");
         body.append("</ExtendedData>");
         if(gps) {
-            body.append("<styleUrl>#position</styleUrl><MultiGeometry><Point><altitudeMode>clampToGround</altitudeMode><coordinates>").append(coordinate).append("</coordinates></Point>");
+            body.append("<MultiGeometry><Point><altitudeMode>clampToGround</altitudeMode><coordinates>").append(coordinate).append("</coordinates></Point>");
             if(connect) body.append("<LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><coordinates>").append(previousCoordinate).append(' ').append(coordinate).append("</coordinates></LineString>");
             body.append("</MultiGeometry>");
             previousCoordinate=Boolean.TRUE.equals(values.get("stale_fix"))?null:coordinate;
             previousSequence=sequence; previousNanos=now; previousFixNanos=fix; previousSender=sender;
+        } else if (tap && hasCoordinates) {
+            body.append("<Point><altitudeMode>clampToGround</altitudeMode><coordinates>")
+                .append(coordinate).append("</coordinates></Point>");
         } else if(classification.equals("phone_invalid")) previousCoordinate=null;
         return body.append("</Placemark>\n").toString();
     }

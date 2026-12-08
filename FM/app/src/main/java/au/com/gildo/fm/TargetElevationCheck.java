@@ -9,10 +9,16 @@ final class TargetElevationCheck {
     static final int TARGET = 11;
     // Allow stopped encoder readings to settle by up to 1/20 of a 0.1° tilt nudge.
     private static final double SETTLING_TOLERANCE_DEG = 0.005;
-    enum Action { PAN_LEFT, PAN_RIGHT, AIM, TILT_UP, TILT_DOWN, KEEP, SAVE }
+    enum Action { PAN_LEFT, PAN_RIGHT, AIM, TILT_UP, TILT_DOWN, KEEP, SAVE, ACCEPT_SAVED }
     record Confirmation(double height, double range) {
+        static Confirmation withoutSightCheck(double saved) {
+            if (!Double.isFinite(saved)) throw new IllegalArgumentException("Invalid saved target elevation");
+            return new Confirmation(saved,Double.NaN);
+        }
+        boolean hasSightRange() { return Double.isFinite(range); }
         String description() {
-            return LiveGpsSource.formatMetres(height)+" m at "+LiveGpsSource.formatMetres(range)+" m";
+            String metres=LiveGpsSource.formatMetres(height)+" m";
+            return hasSightRange()?metres+" at "+LiveGpsSource.formatMetres(range)+" m":metres+" · saved, no sight check";
         }
     }
     record Reading(double range, int pan, int tilt, double saved, double proposed) {

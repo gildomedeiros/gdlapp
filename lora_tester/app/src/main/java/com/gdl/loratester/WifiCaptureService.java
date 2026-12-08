@@ -20,7 +20,9 @@ public final class WifiCaptureService extends Service {
     private Thread worker;
     private PowerManager.WakeLock wake;
     private SessionLog log;
-    private final Telemetry.Framer framer=new Telemetry.Framer();
+    private final Set<Telemetry.TapId> seenTaps = new HashSet<>();
+    private Telemetry lastFix;
+    private long lastFixWall, lastFixMono;
     private final Telemetry.Sequences sequences=new Telemetry.Sequences();
     private final ArrayDeque<String> tail=new ArrayDeque<>();
     private final ArrayDeque<Long> arrivals=new ArrayDeque<>();
@@ -135,9 +137,34 @@ public final class WifiCaptureService extends Service {
             else if(value.startsWith("RAW,")) { type="raw_packet"; raw++; }
             else if(value.equals("GDL_LILYGO_READY")) { type="wifi_status"; }
             else if(value.equals("GDL LORA CLIENT READY") || value.equals("Listening on 917 MHz")) { type="receiver_status"; sequences.boundary(); }
+            else if(value.startsWith("RX,EVENT,")) {
+                try {
+                    Telemetry.Tap tap = Telemetry.Tap.parse(value);
+                    boolean first = seenTaps.add(tap.id());
+                    type = first ? "tap_event" : "duplicate_tap";
+                    SessionLog.put(obj,"event_type",tap.type());
+                    SessionLog.put(obj,"device_id",tap.id().deviceId());
+                    SessionLog.put(obj,"boot_id",tap.id().bootId());
+                    SessionLog.put(obj,"event_number",tap.id().eventNumber());
+                    SessionLog.put(obj,"sender_ms",tap.senderMs());
+                    if (first && lastFix != null) {
+                        SessionLog.put(obj,"latitude",lastFix.lat);
+                        SessionLog.put(obj,"longitude",lastFix.lon);
+                        SessionLog.put(obj,"fix_sequence",lastFix.sequence);
+                        SessionLog.put(obj,"fix_phone_epoch_ms",lastFixWall);
+                        SessionLog.put(obj,"fix_age_ms",(chunkMono-lastFixMono)/1_000_000L);
+                    }
+                } catch(IllegalArgumentException e) { SessionLog.put(obj,"parse_error",e.getMessage()); }
+            }
+            else if(value.equals("RX,NOFIX") || value.startsWith("RX,NOFIX,")) { type="no_fix"; }
             else try {
                 Telemetry t=Telemetry.parse(value); type="gps"; gps++;
                 String sequenceState=sequences.accept(t);
+                if (t.sats > 0 && !sequenceState.equals("repeated_sequence") && !sequenceState.equals("older_sequence")) {
+                    lastFix = t;
+                    lastFixWall = chunkWall;
+                    lastFixMono = chunkMono;
+                }
                 SessionLog.put(obj,"sequence_state",sequenceState);
                 SessionLog.put(obj,"sequence",t.sequence); SessionLog.put(obj,"sender_ms",t.senderMs);
                 SessionLog.put(obj,"latitude",t.lat); SessionLog.put(obj,"longitude",t.lon);

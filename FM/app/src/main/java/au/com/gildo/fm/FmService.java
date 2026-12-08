@@ -622,7 +622,7 @@ public final class FmService extends Service {
             if(values==null) return ConnectionFlag.pending("Loading settings");
             if(calibrationSession.reasonFor(values)!=null) return ConnectionFlag.failed("Calibrate here first");
             var checked=calibrationSession.checkedElevation(values);
-            if(checked==null) return ConnectionFlag.failed("Sight check required");
+            if(checked==null) return ConnectionFlag.failed(Boolean.parseBoolean(values[MANUAL_CAMERA])?"Confirm target elevation":"Sight check required");
             return ConnectionFlag.good(checked.description());
         }
         if(channel==ConnectionFlag.Channel.CALIBRATION) {
@@ -1309,6 +1309,20 @@ public final class FmService extends Service {
                                           TargetElevationCheck.Reading previous,Trace log) throws Exception {
         String[] values=SettingsFile.cached(prefs);
         apply(values);
+        double saved=number(values,TargetElevationCheck.TARGET);
+        if(action==TargetElevationCheck.Action.ACCEPT_SAVED) {
+            synchronized(settingsIo) {
+                String[] current=readCurrentSettings().values();
+                if(!motionAllowed() || gtiConnection==null || saved!=number(current,TargetElevationCheck.TARGET))
+                    throw new IOException("Setup changed. Check the saved elevation again.");
+                var accepted=TargetElevationCheck.Confirmation.withoutSightCheck(saved);
+                calibrationSession.verifiedElevation(current,accepted);
+                sightReading=null;
+                apply(current);
+                log.event("target_elevation_accepted_without_sight","savedM",saved,"manualCamera",true);
+                return "Target elevation · "+accepted.description();
+            }
+        }
         var ref=reference();
         boolean fixedTilt=tiltDisabled(values);
         if(fixedTilt && (action==TargetElevationCheck.Action.TILT_UP || action==TargetElevationCheck.Action.TILT_DOWN))
@@ -1316,7 +1330,6 @@ public final class FmService extends Service {
         var mount=connectedMount();
         var gt=mount.client(log);
         int panCpr=mount.setup().panCpr(),tiltCpr=mount.setup().tiltCpr();
-        double saved=number(values,TargetElevationCheck.TARGET);
         if(!motionAllowed()) throw new IOException("FM stopping");
         boolean pan=action==TargetElevationCheck.Action.PAN_LEFT || action==TargetElevationCheck.Action.PAN_RIGHT;
         if(!pan && action!=TargetElevationCheck.Action.AIM &&
@@ -1344,7 +1357,7 @@ public final class FmService extends Service {
         if(action==TargetElevationCheck.Action.AIM) {
             var virtual=Geo.destination(ref.pivot(),GoTo.panHeading(enc.pan(),ref,panCpr),range);
             log.event("target_elevation_virtual_fix","latitude",virtual.lat(),"longitude",virtual.lon(),"rangeM",range);
-            if(camera!=null && motionAllowed()) camera.zoomOnce("Target elevation check",GoTo.now(),range);
+            if(camera!=null && !manualCamera() && motionAllowed()) camera.zoomOnce("Target elevation check",GoTo.now(),range);
         }
         calibrationSession.beginSightCheck();
         sightReading=null;
