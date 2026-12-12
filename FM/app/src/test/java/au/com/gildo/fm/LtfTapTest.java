@@ -24,17 +24,98 @@ public class LtfTapTest {
     },trace);
     private final LtfBurstPolicy policy=new LtfBurstPolicy(8,2000,9000,3000,1.5,2000);
     private final LtfSnapShutter shutter=new LtfSnapShutter(mount,policy,s->{});
+    private final Gpf gps=new Gpf(new GoTo.Point(-28,153,0),0,2000,5,50,12,()->1,trace);
     private final LoRaEvents receiver=new LoRaEvents();
     private final LoRaEvents.Listener live=(line,t,event,outcome)->
-        LtfSnapShutter.receiverEvent(trace,shutter,line,t,event,outcome);
+        LtfSnapShutter.receiverEvent(trace,shutter,gps,line,t,event,outcome);
 
     private JSONObject last(String event) {
         for(int i=log.size()-1;i>=0;i--) if(log.get(i).optString("event").equals(event)) return log.get(i);
         throw new AssertionError("Missing "+event);
     }
 
+    private LoRaTelemetry receiverFix(int packet, long sender, double lat, double lon) {
+        return LoRaTelemetry.parse("RX,GPS,"+packet+","+sender+","+lat+","+lon+",10,1,-80,12,0");
+    }
+
+    @Test public void frozenFixUsesLiveTimingAndPreservesBothTapEvents() throws Exception {
+        gps.observe(receiverFix(10,500,-28,153.001),now,null,true);
+        now+=1000;
+        gps.observe(receiverFix(11,1500,-28.00004,153.00102),now,null,true);
+        assertEquals(10,last("ltf_gps_position_frozen").getLong("packet"));
+        assertEquals(-28.00004,last("gpf_raw").getDouble("latitude"),0);
+        assertEquals(1500,last("gpf_raw").getLong("senderMs"));
+        assertEquals(0,last("gpf_accepted").getDouble("groundKmh"),0);
+        assertEquals(new GoTo.Point(-28,153.001,0),gps.fresh(now).raw());
+        assertEquals(11,gps.fresh(now).packet());
+        assertEquals(now,gps.fresh(now).received());
+        assertEquals(0,gps.windowId());
+        receiver.dispatch("RX,EVENT,SINGLE_TAP,1,7,42,183450",now,live);
+        shutter.pressIfDue();
+        assertEquals(List.of("O11"),wire);
+        assertEquals(1,gps.windowId());
+        assertEquals(11,last("ltf_takeoff").getLong("packet"));
+        now+=1500;
+        gps.observe(receiverFix(12,3000,-28,154),now,null,true);
+        assertEquals(12,last("gpf_rejected_jump").getLong("packet"));
+        gps.observe(null,now,"NOFIX",true);
+        now+=501;
+        assertNull(gps.fresh(now));
+        receiver.dispatch("RX,EVENT,DOUBLE_TAP,1,7,43,185451",now,live);
+        assertEquals("DOUBLE_TAP",last("ltf_takeoff").getString("source"));
+        assertFalse(last("ltf_takeoff").has("packet"));
+    }
+
+    @Test public void freezeWaitsForMinimumRangeAndStillHonoursRealRangeAndElevation() throws Exception {
+        gps.observe(receiverFix(1,0,-28,153),now,null,true);
+        assertFalse(gps.fresh(now).inRange());
+        now+=1000;
+        gps.observe(receiverFix(2,1000,-28,153.0001),now,null,true);
+        assertEquals(2,last("ltf_gps_position_frozen").getLong("packet"));
+        gps.setTargetElevation(3);
+        now+=1000;
+        gps.observe(receiverFix(3,2000,-28,153),now,null,true);
+        assertFalse(gps.fresh(now).inRange());
+        assertEquals(new GoTo.Point(-28,153.0001,3),gps.fresh(now).raw());
+        gps.reset();
+        assertNull(gps.fresh(now));
+        now+=1000;
+        gps.observe(receiverFix(4,3000,-28,153.002),now,null);
+        assertEquals(153.002,gps.fresh(now).raw().lon(),0);
+        gps.reset();
+        now+=1000;
+        gps.observe(receiverFix(5,4000,-28,153.003),now,null,true);
+        assertEquals(new GoTo.Point(-28,153.0001,3),gps.fresh(now).raw());
+        assertTrue(gps.fresh(now).inRange());
+    }
+
     private void fix(double speed,double gap) {
         shutter.fix(now,new Gpf.Fix(99,now,null,true,false),speed,gap,false,trace);
+    }
+
+    @Test public void receiverLogsPacketDeviceIdsAndSixTapCopiesStillPressOnce() throws Exception {
+        var tagged=LoRaTelemetry.parse("RX,GPS,42,22142,-28.07945,153.40157,18,0.7,-92,7.5,0,1,4219");
+        gps.observe(tagged,now,null);
+        assertEquals(1,last("gpf_raw").getLong("deviceId"));
+        long fixTime=now;
+
+        now+=258;
+        String[] nofix="RAW,NOFIX,42,22400,0,379,-89,8.0,0,3,3490".split(",",-1);
+        gps.observe(null,now,"Not a GPS packet",false,LoRaTelemetry.deviceId(nofix));
+        assertEquals(3,last("gpf_raw").getLong("deviceId"));
+        assertFalse(last("gpf_raw").has("latitude"));
+        assertEquals(fixTime,gps.fresh(now).received());
+
+        for(int copy=0;copy<6;copy++) {
+            receiver.dispatch("RX,EVENT,SINGLE_TAP,3,113659244,7,22500",now,live);
+            shutter.pressIfDue();
+            assertEquals(3,last("ltf_lora_event").getLong("deviceId"));
+            assertEquals(copy==0?"takeoff":"duplicate",last("ltf_lora_event").getString("outcome"));
+            now+=500;
+        }
+        assertEquals(List.of("O11"),wire);
+        assertEquals(1,gps.windowId());
+        assertNull(gps.fresh(now));
     }
 
     @Test public void phoneWithoutGpsStartsAndDistinctTapExtendsThenReleasesAtDeadline() throws Exception {
@@ -89,12 +170,43 @@ public class LtfTapTest {
         }
         assertEquals("malformed",last("ltf_lora_event").getString("outcome"));
         String tap="RX,EVENT,SINGLE_TAP,1,2,2,9";
-        receiver.dispatch(tap,now,(l,t,e,o)->LtfSnapShutter.receiverEvent(trace,null,l,t,e,o));
-        assertEquals("photo_mode_inactive",last("ltf_lora_event").getString("outcome"));
+        receiver.dispatch(tap,now,(l,t,e,o)->LtfSnapShutter.receiverEvent(trace,null,gps,l,t,e,o));
+        assertEquals("takeoff",last("ltf_lora_event").getString("outcome"));
+        assertTrue(gps.inWaveWindow(now,60000));
         receiver.dispatch(tap,now,live);shutter.pressIfDue();
         assertTrue(wire.isEmpty());assertNull(policy.latest());
         receiver.dispatch("RX,EVENT,SINGLE_TAP,2,2,2,9",now,live);shutter.pressIfDue();
         assertEquals(List.of("O11"),wire);
+    }
+
+    @Test public void doubleTapDuringNoFixOpensOneWindowAndKeepsShutterDownAcrossSpeedHandover() {
+        gps.configureWindow(20000);
+        String packet="RX,EVENT,DOUBLE_TAP,1,7,42,183450";
+        gps.observe(null,now,"NOFIX");
+        receiver.dispatch(packet,now,live);
+        shutter.syncRide(now,gps.rideUntil(),null); shutter.pressIfDue();
+        assertEquals(List.of("O11"),wire);
+        assertEquals(1,gps.windowId());
+        assertNull(gps.fresh(now));
+        now+=200; receiver.dispatch(packet,now,live);
+        assertEquals("duplicate",last("ltf_lora_event").optString("outcome"));
+        now+=200; receiver.dispatch("RX,EVENT,SINGLE_TAP,1,7,43,183850",now,live);
+        assertEquals(21000,gps.rideUntil()); assertEquals(1,gps.windowId());
+        now=11000; fix(22,10); shutter.syncRide(now,gps.rideUntil(),null);
+        shutter.pressIfDue(); shutter.releaseIfDue(); assertEquals(List.of("O11"),wire);
+        now=20999; shutter.releaseIfDue(); assertEquals(List.of("O11"),wire);
+        now++; shutter.syncRide(now,gps.rideUntil(),null); shutter.releaseIfDue();
+        assertEquals(List.of("O11","O10"),wire);
+    }
+
+    @Test public void speedBurstCanSpanBothEndsOfRideWithoutSecondPress() {
+        fix(22,10); shutter.pressIfDue();
+        long id=policy.latest().id();
+        now+=10; shutter.syncRide(now,now+5000,88L); shutter.pressIfDue();
+        now+=4999; fix(22,10); shutter.pressIfDue();
+        now++; shutter.syncRide(now,now,null); shutter.releaseIfDue();
+        assertEquals(id,policy.latest().id()); assertEquals(List.of("O11"),wire);
+        now+=1999; shutter.releaseIfDue(); assertEquals(List.of("O11","O10"),wire);
     }
 
     @Test public void aimEntryUsesConfiguredHoldAndNoRepeatedStationaryBurst() {

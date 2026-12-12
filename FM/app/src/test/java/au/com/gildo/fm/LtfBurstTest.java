@@ -127,7 +127,7 @@ public class LtfBurstTest {
     @Test public void oldSettingsMigrateAndPhotoOnlyFieldsDoNotBlockVideoLtOrLtg2() throws Exception {
         var values=FmService.DEFAULTS.clone();values[FmService.LTF_BURST_SPEED]="3";values[FmService.LTF_BURST_HOLD]="1";
         var migrated=SettingsFile.decode(new JSONObject(),values);
-        assertEquals("8",migrated[FmService.LTF_BURST_SPEED]);assertEquals("6",migrated[FmService.LTF_BURST_HOLD]);
+        assertEquals("20",migrated[FmService.LTF_BURST_SPEED]);assertEquals("6",migrated[FmService.LTF_BURST_HOLD]);
         assertEquals("6",migrated[FmService.LTF_SNAP_HOLD]);
         assertEquals("3",migrated[FmService.LTF_ENTRY_HOLD]);
         for(int i:new int[]{FmService.LTF_ENTRY_HOLD,FmService.LTF_SNAP_HOLD}) {

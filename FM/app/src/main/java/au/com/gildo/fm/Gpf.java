@@ -22,6 +22,8 @@ final class Gpf {
     private final GoTo.Trace log;
     private final IntSupplier selectedSide;
     private LoRaTelemetry accepted, rejected;
+    // Owned by this LTF session. Input resets clear freshness, but keep the chosen test position.
+    private LoRaTelemetry frozenPosition;
     interface PhotoFix { void accepted(Fix fix,double groundKmh); }
     private PhotoFix photos;
     void observePhotos(PhotoFix observer) { photos=observer; }
@@ -54,10 +56,34 @@ final class Gpf {
         lastSender = lastRide = lastMoveRide = lastOppositeRide = -1;
     }
 
+    long rideUntil() { return lastRide < 0 ? -1 : lastRide + windowDurationMs; }
+
+    void tapTakeoff(long received,String type) {
+        boolean opening=!inWaveWindow(received,windowDurationMs);
+        if(opening) {
+            windowId++;
+            lastRide=received;
+            if(moveSide!=0) lastMoveRide=received;
+        }
+        Fix fix=fresh(received);
+        log.event("ltf_takeoff","source",type,"opened",opening,"waveWindowId",windowId,
+            "receivedMs",received,"untilMs",rideUntil(),"packet",fix==null?null:fix.packet(),
+            "fixAgeMs",fix==null?null:received-fix.received(),"inRange",fix!=null && fix.inRange());
+    }
+
     void observe(LoRaTelemetry fix, long received, String rejection) {
+        observe(fix, received, rejection, false);
+    }
+
+    void observe(LoRaTelemetry fix, long received, String rejection, boolean freezeCoordinates) {
+        observe(fix, received, rejection, freezeCoordinates, fix == null ? null : fix.deviceId);
+    }
+
+    void observe(LoRaTelemetry fix, long received, String rejection, boolean freezeCoordinates, Long deviceId) {
         log.event("gpf_raw", "packet", fix == null ? null : fix.sequence,
             "latitude", fix == null ? null : fix.lat, "longitude", fix == null ? null : fix.lon,
-            "receivedMs", received, "senderMs", fix == null ? null : fix.senderMs, "rejection", rejection);
+            "receivedMs", received, "senderMs", fix == null ? null : fix.senderMs, "rejection", rejection,
+            "freezeGpsCoordinates", freezeCoordinates, "deviceId", deviceId);
         if (fix == null || rejection != null) return;
         if (!Double.isFinite(fix.lat) || !Double.isFinite(fix.lon)
                 || Math.abs(fix.lat) > 90 || Math.abs(fix.lon) > 180) return;
@@ -89,9 +115,19 @@ final class Gpf {
         }
         accepted = fix;
         rejected = null;
-        var raw = new GoTo.Point(fix.lat, fix.lon, elevation);
-        boolean riding = kmh > rideKmh;
         boolean inRange = !insideMinimum();
+        LoRaTelemetry position = fix;
+        if (freezeCoordinates) {
+            if (frozenPosition == null && inRange) {
+                frozenPosition = fix;
+                log.event("ltf_gps_position_frozen", "packet", fix.sequence, "receivedMs", received,
+                    "latitude", fix.lat, "longitude", fix.lon);
+            }
+            if (frozenPosition != null) position = frozenPosition;
+            kmh = 0;
+        }
+        var point = new GoTo.Point(position.lat, position.lon, elevation);
+        boolean riding = kmh > rideKmh;
         if (riding && inRange && previous != null) {
             double priorRange = Geo.distance(pivot.lat(), pivot.lon(), previous.lat, previous.lon);
             double turn = priorRange < minimumRange ? 0 : Geo.delta(
@@ -103,8 +139,12 @@ final class Gpf {
             // The next move and the in-flight move can have different selections.
             if (moveSide != 0 && direction == moveSide) lastMoveRide = received;
             if (direction == side) {
-                if (lastRide < 0 || received-lastRide >= windowDurationMs) windowId++;
+                boolean opening=!inWaveWindow(received,windowDurationMs);
+                if (opening) windowId++;
                 lastRide = received;
+                log.event("ltf_takeoff","source","speed","opened",opening,"waveWindowId",windowId,
+                    "receivedMs",received,"untilMs",rideUntil(),"packet",fix.sequence,"groundKmh",kmh,
+                    "thresholdKmh",rideKmh,"selectedSide",side);
                 timer = "pan";
             } else if (direction == -side) {
                 lastOppositeRide = received;
@@ -115,9 +155,10 @@ final class Gpf {
                 "selectedSide", side > 0 ? "CW" : "ACW", "groundKmh", kmh, "timer", timer,
                 "receivedMs", received, "activeMoveSide", moveSide, "extendsActivePan", direction != 0 && direction == moveSide);
         }
-        latest = new Fix(fix.sequence, received, raw, inRange, riding);
+        latest = new Fix(fix.sequence, received, point, inRange, riding);
         log.event("gpf_accepted", "packet", fix.sequence, "groundKmh", kmh,
-            "waveRide", riding, "insideMinimum", !latest.inRange());
+            "waveRide", riding, "insideMinimum", !latest.inRange(),
+            "frozenFromPacket", freezeCoordinates && frozenPosition != null ? frozenPosition.sequence : null);
         if(photos!=null) photos.accepted(latest,kmh);
     }
 

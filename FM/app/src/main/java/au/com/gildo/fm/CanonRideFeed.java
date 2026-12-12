@@ -12,7 +12,33 @@ final class CanonRideFeed {
     private final ArrayDeque<Change> changes = new ArrayDeque<>();
     private Boolean latest;
     private long validUntil;
-    CanonRideFeed(long session) { this.session = session; }
+    private final boolean takeoffOnly;
+    private long videoWindow=-1, clip=-1, clipUntil=-1;
+    CanonRideFeed(long session) { this(session,false); }
+    CanonRideFeed(long session,boolean takeoffOnly) {
+        this.session=session;
+        this.takeoffOnly=takeoffOnly;
+    }
+
+    // A new window gets a distinct recording owner. A delayed Stop must finish before its successor starts.
+    synchronized boolean videoWindow(long window,long until,long now) {
+        if(!takeoffOnly) return false;
+        if(until<=now) {
+            boolean wasOpen=clip>=0;
+            clip=-1;
+            return wasOpen;
+        }
+        boolean opened=clip<0 || window!=videoWindow;
+        if(opened) clip=now;
+        videoWindow=window;
+        clipUntil=until;
+        return opened;
+    }
+
+    synchronized long recordingId(long now) {
+        if(!takeoffOnly) return session;
+        return now<clipUntil?clip:-1;
+    }
 
     synchronized void publish(Boolean riding, long now, long expiry, Long fix) {
         expire(now);

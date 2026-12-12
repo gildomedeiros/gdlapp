@@ -88,7 +88,7 @@ public class LtfSnapShutterTest {
         ltf.enableSnap(snap,()->{
             if(pending[0]) {
                 receiver.dispatch("RX,EVENT,SINGLE_TAP,1,7,42,183450",now,
-                    (line,at,event,outcome)->LtfSnapShutter.receiverEvent(mount.trace,snap,line,at,event,outcome));
+                    (line,at,event,outcome)->LtfSnapShutter.receiverEvent(mount.trace,snap,gps,line,at,event,outcome));
                 pending[0]=false;
             }
         });

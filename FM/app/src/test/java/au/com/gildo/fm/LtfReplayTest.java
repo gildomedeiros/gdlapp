@@ -42,6 +42,43 @@ public class LtfReplayTest {
         assertTrue(feed.finished(11_070));
     }
 
+    @Test public void replayFreezesOnlyInputsMarkedAsFrozen() throws Exception {
+        var source=file("LTF-frozen.jsonl", """
+            {"event":"ltf_start","run":"test","elapsedMs":1000}
+            {"event":"gpf_raw","packet":1,"receivedMs":1000,"latitude":-28,"longitude":153.001,"freezeGpsCoordinates":true}
+            {"event":"gpf_raw","packet":2,"receivedMs":2000,"latitude":-28,"longitude":153.00105,"freezeGpsCoordinates":true}
+            {"event":"gpf_raw","packet":3,"receivedMs":3000,"latitude":-28,"longitude":153.00110}
+            """);
+        var run=LtfReplay.load(List.of(source),()->true,(e,f)->{}).get(0);
+        var feed=new LtfReplay(run,10_000);
+        var gps=new Gpf(new GoTo.Point(-28,153,2),0,2000,5,50,12,()->1,(e,f)->{});
+        feed.read(11_000,gps);
+        assertEquals(2,gps.fresh(11_000).packet());
+        assertEquals(153.001,gps.fresh(11_000).raw().lon(),0);
+        assertFalse(gps.fresh(11_000).riding());
+        feed.read(12_000,gps);
+        assertEquals(153.00110,gps.fresh(12_000).raw().lon(),0);
+        assertTrue(gps.fresh(12_000).riding());
+    }
+
+    @Test public void replayLogsTheIdOnEachRecordedInputIncludingNoFix() throws Exception {
+        var source=file("LTF-board.jsonl", """
+            {"event":"ltf_start","run":"test","elapsedMs":1000}
+            {"event":"gpf_raw","packet":42,"receivedMs":1000,"latitude":-28,"longitude":153.001,"deviceId":1}
+            {"event":"gpf_raw","receivedMs":1258,"rejection":"Not a GPS packet","deviceId":3}
+            {"event":"gpf_raw","packet":43,"receivedMs":1500,"latitude":-28,"longitude":153.001}
+            """);
+        var run=LtfReplay.load(List.of(source),()->true,(e,f)->{}).get(0);
+        var ids=new ArrayList<Object>();
+        GoTo.Trace log=(name,fields)->{
+            if(name.equals("gpf_raw"))
+                for(int i=0;i<fields.length;i+=2) if(fields[i].equals("deviceId")) ids.add(fields[i+1]);
+        };
+        var gps=new Gpf(new GoTo.Point(-28,153,2),0,2000,5,50,12,()->1,log);
+        new LtfReplay(run,10000).read(10500,gps);
+        assertEquals(java.util.Arrays.asList(1L,3L,null),ids);
+    }
+
     @Test public void recordedSenderTimeAndSourceResetReachGpf() throws Exception {
         var source = file("LTF-new.jsonl", """
             {"event":"ltf_start","run":"new","elapsedMs":1000,"initialSide":1}

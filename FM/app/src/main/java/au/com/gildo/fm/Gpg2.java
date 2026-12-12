@@ -29,8 +29,12 @@ final class Gpg2 {
     }
 
     void observe(LoRaTelemetry fix, long at, String rejection) {
+        observe(fix, at, rejection, fix == null ? null : fix.deviceId);
+    }
+
+    void observe(LoRaTelemetry fix, long at, String rejection, Long deviceId) {
         log.event("gpg2_fix","packet",fix==null?null:fix.sequence,"receivedMs",at,
-            "lat",fix==null?null:fix.lat,"lon",fix==null?null:fix.lon,"rejection",rejection);
+            "lat",fix==null?null:fix.lat,"lon",fix==null?null:fix.lon,"rejection",rejection,"deviceId",deviceId);
         if(fix==null || rejection!=null) return;
         if(lastSender>=0 && ((fix.senderMs-lastSender)&0xffffffffL)>=0x80000000L) reset();
         lastSender=fix.senderMs;

@@ -5,6 +5,23 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LtfSettingsTest {
+    @Test public void gpsFreezeIsOptInAndSurvivesUnrelatedSaves() throws Exception {
+        int index=FmService.LTF_FREEZE_GPS;
+        String key="LTF freeze GPS coordinates";
+        assertEquals(key,FmService.KEYS[index]);
+        var prior=FmService.DEFAULTS.clone();
+        prior[index]="1";
+        assertEquals("0",SettingsFile.readSnapshot(new JSONObject(),prior).values()[index]);
+        var loaded=SettingsFile.readSnapshot(new JSONObject().put(key,"1"),FmService.DEFAULTS);
+        assertEquals("",FmService.ltfSettingsBlock(loaded.values()));
+        var edited=loaded.values().clone();
+        edited[FmService.LTF_LEAD]="2";
+        assertEquals("1",SettingsFile.fromDocument(loaded.withValues(edited).document(),FmService.DEFAULTS).values()[index]);
+        edited[index]="bad";
+        assertTrue(FmService.ltfSettingsBlock(edited).contains(key));
+        FmService.validateLiveSettings(edited);
+    }
+
     @Test public void badLtfFieldsDoNotBlockSharedSettingsLoadSaveOrLtReplay() throws Exception {
         for (int i=FmService.LTF_LEAD;i<=FmService.LTF_TILT_TOLERANCE;i++) {
             String key=FmService.KEYS[i];
@@ -140,6 +157,21 @@ public class LtfSettingsTest {
         assertEquals("2.437",next[11]);assertEquals("",s.surferSetupBlock(next));
         var restarted=new LandmarkCalibration.Session();assertTrue(restarted.surferSetupBlock(next).contains("Calibrate"));
         restarted.captured(next);assertTrue(restarted.surferSetupBlock(next).contains("confirm"));
+    }
+
+    @Test public void takeoffSettingsRoundTripAndOldExplicitBurstSpeedSurvives() throws Exception {
+        var legacy=new JSONObject().put("LTF burst start speed (km/h)","8");
+        var snap=SettingsFile.readSnapshot(legacy,FmService.DEFAULTS);
+        String[] values=snap.values().clone();
+        assertEquals("8",values[FmService.LTF_BURST_SPEED]);
+        assertEquals("3",values[FmService.LTF_HS_KICKOFF]); assertEquals("0",values[FmService.LTF_VIDEO_TAKEOFF]);
+        values[FmService.LTF_HS_KICKOFF]="0"; values[FmService.LTF_VIDEO_TAKEOFF]="1";
+        var saved=SettingsFile.fromDocument(snap.withValues(values).document(),FmService.DEFAULTS).values();
+        assertEquals("0",saved[FmService.LTF_HS_KICKOFF]); assertEquals("1",saved[FmService.LTF_VIDEO_TAKEOFF]);
+        assertEquals("",FmService.ltfSettingsBlock(saved));
+        saved[FmService.LTF_VIDEO_TAKEOFF]="2";
+        assertFalse(FmService.ltfSettingsBlock(saved).isEmpty());
+        FmService.validateLiveSettings(saved);
     }
 
     @Test public void validateLtfRelationshipsAtLaunchAndKeepLtValidation() {

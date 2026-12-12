@@ -7,6 +7,7 @@ final class LtfBurstPolicy {
     private final long speedHoldMs,tapHoldMs,entryHoldMs,maxAge;
     private boolean inside;
     private long serial;
+    private Burst independent, ride;
     private volatile Burst latest;
 
     LtfBurstPolicy(double threshold,long speedHoldMs,long tapHoldMs,long entryHoldMs,double tolerance,long maxAge) {
@@ -19,10 +20,31 @@ final class LtfBurstPolicy {
     }
 
     Burst latest() { return latest; }
+    Burst independentHold() { return independent; }
 
     void reset() {
         inside=false;
-        if(latest!=null && !latest.trigger().equals("tap")) latest=null;
+        ride=null;
+        if(independent!=null && !independent.trigger().equals("tap")) independent=null;
+        latest=independent;
+    }
+
+    void ride(long now,long until,Long packet) {
+        if(until<=now) {
+            ride=null;
+        } else if(ride==null || ride.until()!=until) {
+            ride=demand(now,packet,"wave",until);
+        }
+        selectDemand();
+    }
+
+    private Burst demand(long received,Long packet,String trigger,long until) {
+        boolean continuing=latest!=null && received<latest.until();
+        return new Burst(continuing?latest.id():++serial,packet,continuing?latest.start():received,until,trigger);
+    }
+
+    private void selectDemand() {
+        latest=ride!=null && (independent==null || ride.until()>=independent.until())?ride:independent;
     }
 
     Burst tap(long now,long received) {
@@ -46,12 +68,14 @@ final class LtfBurstPolicy {
     }
 
     private Burst update(long received,Long packet,String trigger,long hold) {
-        Burst prior=latest;
+        Burst prior=independent;
         boolean active=prior!=null && received<prior.until();
         if(active && !trigger.equals("speed")) {
             if(prior.trigger().equals("speed")) return prior;
             if(prior.trigger().equals("tap") && trigger.equals("aim_entry")) return prior;
         }
-        return latest=new Burst(active?prior.id():++serial,packet,active?prior.start():received,received+hold,trigger);
+        independent=demand(received,packet,trigger,received+hold);
+        selectDemand();
+        return independent;
     }
 }

@@ -71,19 +71,22 @@ final class LtfSnapShutter {
         }
     }
 
-    static void receiverEvent(GoTo.Trace log,LtfSnapShutter shutter,String line,long at,LoRaEvents.Event event,String outcome) {
+    static void receiverEvent(GoTo.Trace log,LtfSnapShutter shutter,Gpf gps,String line,long at,LoRaEvents.Event event,String outcome) {
         if(shutter!=null) shutter.drainPhoneTaps(at);
-        boolean mapped="single_tap".equals(outcome);
-        String result=mapped?(shutter==null?"photo_mode_inactive":"mapped"):outcome;
+        boolean mapped="single_tap".equals(outcome) || "double_tap".equals(outcome);
+        String result=mapped?"takeoff":outcome;
         log.event("ltf_lora_event","wire",line,"receivedMs",at,"eventType",event==null?null:event.type(),
             "deviceId",event==null?null:event.key().device(),"bootId",event==null?null:event.key().boot(),
             "eventNumber",event==null?null:event.key().number(),"senderMs",event==null?null:event.senderMs(),
             "outcome",result,"wallTimeMs",System.currentTimeMillis());
-        if(mapped && shutter!=null) shutter.tap("remote_single_tap",at,event);
+        if(mapped) {
+            gps.tapTakeoff(at,event.type());
+            if(shutter!=null) shutter.tap("remote_"+outcome,at,event);
+        }
     }
 
     private void tap(String source,long at,LoRaEvents.Event event) {
-        var before=policy.latest();
+        var before=policy.independentHold();
         var after=closing?null:policy.tap(mount.time(),at);
         mount.trace.event("ltf_snap_input","source",source,"receivedMs",at,
             "deviceId",event==null?null:event.key().device(),"bootId",event==null?null:event.key().boot(),
@@ -103,7 +106,7 @@ final class LtfSnapShutter {
     void fix(long now,Gpf.Fix f,double speed,double gap,boolean wave,GoTo.Trace log) {
         if(closing) return;
         drainPhoneTaps(f.received());
-        var before=policy.latest();
+        var before=policy.independentHold();
         var burst=policy.fix(now,f.received(),f.packet(),f.inRange(),speed,gap,wave);
         if(burst==null) return;
         if(burst==before) {
@@ -124,8 +127,17 @@ final class LtfSnapShutter {
         mount.trace.event(event,
             "burstId",burst.id(),"packet",packet,"receivedMs",received,"trigger",source,"groundKmh",speed,
             "realGapM",gap,"waveWindow",wave,"timerOwner",burst.trigger(),
+            "effectiveTimerOwner",policy.latest().trigger(),"effectiveUntilMs",policy.latest().until(),
             "previousTimerOwner",continued?before.trigger():null,"previousUntilMs",continued?before.until():null,
             "tapTimerCancelled",takeover,"untilMs",burst.until(),"wallTimeMs",System.currentTimeMillis());
+    }
+
+    void syncRide(long now,long until,Long packet) {
+        var before=policy.latest();
+        policy.ride(now,until,packet);
+        var after=policy.latest();
+        if(after!=null && after!=before && "wave".equals(after.trigger()))
+            logDemand(before,after,"wave",now,packet,null,null,true);
     }
 
     void resetGpsDemand(long at) {

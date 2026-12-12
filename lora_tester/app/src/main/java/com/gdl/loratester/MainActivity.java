@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
             phoneStart.setEnabled(!PhoneCaptureService.active && !phonePermissionPending);
             wifiStatus.setText(WifiCaptureService.status);
             wifiPosition.setText(WifiCaptureService.telemetry);
-            wifiFiles.setText(WifiCaptureService.file.isEmpty()?"Automatic files: lora_tester_lora_wifi_….kml + .jsonl":WifiCaptureService.file);
+            wifiFiles.setText(WifiCaptureService.file.isEmpty()?"Automatic files: one KML per device + session JSONL":WifiCaptureService.file);
             wifiCounters.setText(WifiCaptureService.counters);
             wifiRecent.setText(WifiCaptureService.recent);
             long wifiLast=WifiCaptureService.lastReading;

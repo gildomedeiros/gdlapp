@@ -1,0 +1,59 @@
+```text
+FM 0.1.159 | LTF > SNAP ON GTI | Default settings
+
+Condition and exact setting name             | Triggers HS pan?                         | Triggers burst?
+---------------------------------------------+------------------------------------------+-----------------------------------------
+Surfer is 20 m off the camera's aim line,    | No. GOTOF can pan to frame the surfer.   | No.
+paddling slowly. Ride window is closed.      |                                          |
+---------------------------------------------+------------------------------------------+-----------------------------------------
+Before takeoff, surfer enters or re-enters   | No.                                      | Yes. One burst per entry.
+LTF pan aim tolerance (m) = 1.5              |                                          | LTF aim-entry burst hold (s) = 3
+Even slow drifting counts.                   |                                          | Staying inside gives no new burst.
+---------------------------------------------+------------------------------------------+-----------------------------------------
+Surfer moves in the CHOSEN direction above   | Yes. Opens the ride window. First HS     | Yes. Starts at takeoff, even at 13 km/h.
+LTF wave ride speed threshold (km/h) = 12    | can start even if the camera is already  | LTF wave window duration (s) = 60
+                                             | ahead of the aim target.                 | Each qualifying fix extends the window.
+                                             | LTF HS kickoff period (s) = 3            |
+---------------------------------------------+------------------------------------------+-----------------------------------------
+Surfer moves in the OPPOSITE direction above | No. Requests a wider shot using          | No burst from speed alone.
+12 km/h but at or below 20 km/h.             | LTF opposite-ride zoom factor = 0.7      |
+LTF wave ride speed threshold (km/h) = 12    |                                          |
+LTF burst start speed (km/h) = 20            |                                          |
+---------------------------------------------+------------------------------------------+-----------------------------------------
+Surfer moves in EITHER direction above       | Chosen direction: yes, via the 12 km/h   | Yes in either direction.
+LTF burst start speed (km/h) = 20            | takeoff rule. Opposite direction: no.    | LTF burst hold (s) = 6
+                                             |                                          | from the last fix above 20 km/h.
+---------------------------------------------+------------------------------------------+-----------------------------------------
+Surfer single-taps or double-taps the Heltec | Yes. With a fresh, in-range fix and pan  | Yes. Requests SNAP ON immediately,
+at any speed, even while stationary or when  | ready, first HS starts in the chosen     | even during NOFIX.
+the camera is already ahead of the surfer.   | direction, even ahead of the lead target.| LTF snap on burst hold (s) = 6
+LTF GPS max age (ms) = 2000                  | LTF HS kickoff period (s) = 3 starts     | Takeoff also holds the shutter for
+                                             | when GTi confirms Start. After 3 s, stop | LTF wave window duration (s) = 60.
+                                             | if still at or ahead of the latest aim   | A pan stop does not end the burst.
+                                             | target. A second tap in the same ride    |
+                                             | window does not restart kickoff.         |
+---------------------------------------------+------------------------------------------+-----------------------------------------
+You press SNAP_ON on the phone.              | No. The phone button is shutter-only.    | Yes.
+                                             | It does not open a ride window.          | LTF snap on burst hold (s) = 6
+---------------------------------------------+------------------------------------------+-----------------------------------------
+During the FIRST HS move, the camera reaches | Keeps panning in the chosen direction.   | Keeps shooting through the ride.
+or passes the aim target within              | Crossing the target during kickoff       |
+LTF HS kickoff period (s) = 3                | does not stop pan.                       |
+---------------------------------------------+------------------------------------------+-----------------------------------------
+The first 3 s expire.                        | On the next valid pan encoder reading:   | Keeps shooting, even if pan stops.
+                                             | At or past latest aim target: stop.      |
+                                             | Target still ahead: keep panning.        |
+---------------------------------------------+------------------------------------------+-----------------------------------------
+HS has stopped and the surfer's aim target   | HS can restart in the chosen direction.  | Keeps shooting through the pause and
+moves ahead again in the SAME ride window.   | Stop-at-target applies immediately.      | restart while the ride window is open.
+                                             | No second 3 s kickoff.                   |
+---------------------------------------------+------------------------------------------+-----------------------------------------
+Ride window expires without another          | HS stops. GOTOF can resume framing.      | Releases once the ride window and any
+qualifying fix.                              |                                          | independent shutter hold have expired.
+---------------------------------------------+------------------------------------------+-----------------------------------------
+
+The 3 s kickoff adds no wait before HS or burst. If GOTOF is already panning in the chosen
+direction, it can finish first. An opposing GOTOF must stop before HS starts. The shutter
+can fire as soon as the GTi finishes its current command sequence, even while HS is waiting.
+If a burst is already active at takeoff, FM keeps the same shutter press going.
+```

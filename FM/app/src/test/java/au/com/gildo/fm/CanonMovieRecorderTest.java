@@ -7,6 +7,23 @@ import java.util.*;
 
 public class CanonMovieRecorderTest {
     final String fhd="fhd_2500_ipb_standard", uhd="4k_2500_ipb_standard";
+    @Test public void takeoffOnlyVideoUsesOneClipAcrossPanPausesAndSpeedExtensions() {
+        CanonRideFeed gated=new CanonRideFeed(1000,true);
+        assertEquals(-1,gated.recordingId(1000));
+        assertTrue(gated.videoWindow(1,22000,2000));
+        long clip=gated.recordingId(2000); assertEquals(2000,clip);
+        assertFalse(gated.videoWindow(1,24000,4000));
+        assertEquals(clip,gated.recordingId(23999));
+        assertEquals(-1,gated.recordingId(24000));
+        assertTrue(gated.videoWindow(1,24000,24000));
+        assertFalse(gated.videoWindow(1,24000,25000));
+        assertTrue(gated.videoWindow(2,46000,26000));
+        assertNotEquals(clip,gated.recordingId(26000));
+        CanonRideFeed continuous=new CanonRideFeed(1000);
+        assertFalse(continuous.videoWindow(2,46000,26000));
+        assertEquals(1000,continuous.recordingId(50000));
+    }
+
     final CanonRideFeed feed=new CanonRideFeed(1);
     final CameraRecording recording=new CameraRecording();
     final List<String> commands=new ArrayList<>(), events=new ArrayList<>();

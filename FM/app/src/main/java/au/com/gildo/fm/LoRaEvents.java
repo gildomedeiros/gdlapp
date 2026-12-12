@@ -23,7 +23,11 @@ final class LoRaEvents {
                 Key key=new Key(counter(fields[3]),counter(fields[4]),counter(fields[5]));
                 event=new Event(fields[2],key,counter(fields[6]));
                 if(!seen.add(key)) disposition="duplicate";
-                else disposition=event.type().equals("SINGLE_TAP")?"single_tap":"unknown_type";
+                else disposition=switch(event.type()) {
+                    case "SINGLE_TAP" -> "single_tap";
+                    case "DOUBLE_TAP" -> "double_tap";
+                    default -> "unknown_type";
+                };
             } catch(NumberFormatException invalid) {
                 // Invalid events never reserve an event number or enter the GPS parser.
             }

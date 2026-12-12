@@ -21,9 +21,18 @@ public final class WifiCaptureService extends Service {
     private PowerManager.WakeLock wake;
     private SessionLog log;
     private final Set<Telemetry.TapId> seenTaps = new HashSet<>();
-    private Telemetry lastFix;
-    private long lastFixWall, lastFixMono;
-    private final Telemetry.Sequences sequences=new Telemetry.Sequences();
+    private final Map<Long, Device> devices = new LinkedHashMap<>();
+
+    private static final class Device {
+        final Telemetry.Sequences sequences = new Telemetry.Sequences();
+        Telemetry fix;
+        long fixWall, fixMono, batteryMv;
+        String position = "No GPS fix";
+    }
+
+    private void resetSequences() {
+        for (Device device : devices.values()) device.sequences.boundary();
+    }
     private final ArrayDeque<String> tail=new ArrayDeque<>();
     private final ArrayDeque<Long> arrivals=new ArrayDeque<>();
     private long chunks,bytes,lines,gps,invalid,raw,radioErrors,chunkWall,chunkMono;
@@ -65,7 +74,7 @@ public final class WifiCaptureService extends Service {
     private void capture() {
         try {
             log=new SessionLog(this,"lora_wifi");
-            file="Downloads/lora_tester/"+log.kmlName+"\nRaw backup: "+log.name;
+            file=log.wifiFiles();
             log.event("session_start","TTGO Wi-Fi UDP: HELLO to 192.168.4.1:5006; receive 5005. Exact datagrams saved as udp_datagram; derived readings are not extra packets. Timestamps are phone reception times. Gaps can include LoRa or Wi-Fi loss.");
             wifiLock=((WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE)).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"lora_tester:wifi");
             wifiLock.acquire();
@@ -79,7 +88,7 @@ public final class WifiCaptureService extends Service {
                     network.bindSocket(udp);
                     udp.bind(new InetSocketAddress(5005)); udp.setSoTimeout(1000);
                     log.event("wifi_connected","Wi-Fi socket bound; waiting for TTGO at 192.168.4.1:5006");
-                    sequences.boundary(); long hello=0, received=0;
+                    resetSequences(); long hello=0, received=0;
                     while(running && network.equals(wifiNetwork())) {
                         long now=SystemClock.elapsedRealtime();
                         if(now-hello>=5000 || hello==0) {
@@ -132,38 +141,59 @@ public final class WifiCaptureService extends Service {
         SessionLog.put(obj,"datagram",chunks); SessionLog.put(obj,"framing",framing); SessionLog.put(obj,"text",text);
         lines++; lastReading=SystemClock.elapsedRealtime();
         String type="malformed";
+        Long packetBatteryMv=null;
+        long deviceId=-1;
+        Device device=null;
         if(framing.equals("line")) {
             if(value.equals("RX_ERROR")) { type="radio_error"; radioErrors++; }
-            else if(value.startsWith("RAW,")) { type="raw_packet"; raw++; }
+            else if(value.startsWith("RAW,")) {
+                type="raw_packet"; raw++;
+                try {
+                    Telemetry.NoFix noFix=Telemetry.NoFix.parse(value);
+                    if (noFix != null) {
+                        type="no_fix";
+                        deviceId=noFix.deviceId();
+                        device=devices.computeIfAbsent(deviceId, key -> new Device());
+                        packetBatteryMv=noFix.batteryMv();
+                        SessionLog.put(obj,"sequence",noFix.sequence());
+                        SessionLog.put(obj,"sender_ms",noFix.senderMs());
+                        SessionLog.put(obj,"sequence_state",device.sequences.accept(noFix.sequence(),noFix.senderMs()));
+                    }
+                } catch(IllegalArgumentException e) { SessionLog.put(obj,"parse_error",e.getMessage()); }
+            }
             else if(value.equals("GDL_LILYGO_READY")) { type="wifi_status"; }
-            else if(value.equals("GDL LORA CLIENT READY") || value.equals("Listening on 917 MHz")) { type="receiver_status"; sequences.boundary(); }
+            else if(value.equals("GDL LORA CLIENT READY") || value.equals("Listening on 917 MHz")) { type="receiver_status"; resetSequences(); }
             else if(value.startsWith("RX,EVENT,")) {
                 try {
                     Telemetry.Tap tap = Telemetry.Tap.parse(value);
                     boolean first = seenTaps.add(tap.id());
                     type = first ? "tap_event" : "duplicate_tap";
                     SessionLog.put(obj,"event_type",tap.type());
-                    SessionLog.put(obj,"device_id",tap.id().deviceId());
+                    deviceId=tap.id().deviceId();
+                    device=devices.computeIfAbsent(deviceId, key -> new Device());
                     SessionLog.put(obj,"boot_id",tap.id().bootId());
                     SessionLog.put(obj,"event_number",tap.id().eventNumber());
                     SessionLog.put(obj,"sender_ms",tap.senderMs());
-                    if (first && lastFix != null) {
-                        SessionLog.put(obj,"latitude",lastFix.lat);
-                        SessionLog.put(obj,"longitude",lastFix.lon);
-                        SessionLog.put(obj,"fix_sequence",lastFix.sequence);
-                        SessionLog.put(obj,"fix_phone_epoch_ms",lastFixWall);
-                        SessionLog.put(obj,"fix_age_ms",(chunkMono-lastFixMono)/1_000_000L);
+                    if (first && device.fix != null) {
+                        SessionLog.put(obj,"latitude",device.fix.lat);
+                        SessionLog.put(obj,"longitude",device.fix.lon);
+                        SessionLog.put(obj,"fix_sequence",device.fix.sequence);
+                        SessionLog.put(obj,"fix_phone_epoch_ms",device.fixWall);
+                        SessionLog.put(obj,"fix_age_ms",(chunkMono-device.fixMono)/1_000_000L);
                     }
                 } catch(IllegalArgumentException e) { SessionLog.put(obj,"parse_error",e.getMessage()); }
             }
             else if(value.equals("RX,NOFIX") || value.startsWith("RX,NOFIX,")) { type="no_fix"; }
             else try {
                 Telemetry t=Telemetry.parse(value); type="gps"; gps++;
-                String sequenceState=sequences.accept(t);
+                packetBatteryMv=t.batteryMv;
+                deviceId=t.deviceId;
+                device=devices.computeIfAbsent(deviceId, key -> new Device());
+                String sequenceState=device.sequences.accept(t);
                 if (t.sats > 0 && !sequenceState.equals("repeated_sequence") && !sequenceState.equals("older_sequence")) {
-                    lastFix = t;
-                    lastFixWall = chunkWall;
-                    lastFixMono = chunkMono;
+                    device.fix = t;
+                    device.fixWall = chunkWall;
+                    device.fixMono = chunkMono;
                 }
                 SessionLog.put(obj,"sequence_state",sequenceState);
                 SessionLog.put(obj,"sequence",t.sequence); SessionLog.put(obj,"sender_ms",t.senderMs);
@@ -171,21 +201,40 @@ public final class WifiCaptureService extends Service {
                 SessionLog.put(obj,"satellites",t.sats); SessionLog.put(obj,"hdop",t.hdop);
                 SessionLog.put(obj,"rssi",t.rssi); SessionLog.put(obj,"snr",t.snr);
                 SessionLog.put(obj,"receiver_missed",t.receiverMissed);
-                telemetry=String.format(Locale.US,"%.6f, %.6f\nRSSI  %d dBm     SNR  %.1f dB\nSatellites  %d     HDOP  %.2f\nSequence  %d     Sender ms  %d\n%s",t.lat,t.lon,t.rssi,t.snr,t.sats,t.hdop,t.sequence,t.senderMs,sequenceState.replace('_',' '));
+                if(device.fix==t) device.position=String.format(Locale.US,"%.6f, %.6f\nRSSI  %d dBm     SNR  %.1f dB\nSatellites  %d     HDOP  %.2f\nSequence  %d     Sender ms  %d\n%s",t.lat,t.lon,t.rssi,t.snr,t.sats,t.hdop,t.sequence,t.senderMs,sequenceState.replace('_',' '));
             } catch(Exception e) { SessionLog.put(obj,"parse_error",e.getMessage()); }
         }
+        if (device != null) {
+            SessionLog.put(obj,"device_id",deviceId<0?"unknown":deviceId);
+            if (packetBatteryMv != null) {
+                device.batteryMv=packetBatteryMv;
+                SessionLog.put(obj,"battery_mv",packetBatteryMv);
+            }
+            updateDevices();
+        }
         if(type.equals("malformed")) invalid++;
-        if(type.equals("gps") || type.equals("raw_packet")) arrivals.addLast(lastReading);
+        if(type.equals("gps") || type.equals("raw_packet") || type.equals("no_fix")) arrivals.addLast(lastReading);
         SessionLog.put(obj,"classification",type);
-        try { log.write(obj); } catch(IOException e) { throw new IllegalStateException("Cannot save reading",e); }
+        try { log.write(obj); file=log.wifiFiles(); } catch(IOException e) { throw new IllegalStateException("Cannot save reading",e); }
         tail.addLast(value.length()>250?value.substring(0,250)+"…":value);
         while(tail.size()>14) tail.removeFirst(); recent=String.join("\n",tail);
         updateCounters();
     }
+    private void updateDevices() {
+        StringJoiner summary=new StringJoiner("\n\n");
+        devices.forEach((id,device)->{
+            Telemetry.Sequences s=device.sequences;
+            String voltage=device.batteryMv>0?String.format(Locale.US,"%.3f V",device.batteryMv/1000.0):"Unavailable";
+            summary.add("Device "+(id<0?"unknown":id)+" • Surfer battery: "+voltage+"\n"+device.position
+                +"\nSequence gaps "+s.gaps+"   Repeats "+s.repeats+"   Older "+s.backwards+"   Possible restarts "+s.resets);
+        });
+        telemetry=summary.toString();
+    }
+
     private void updateCounters() {
         long now=SystemClock.elapsedRealtime();
         while(!arrivals.isEmpty() && arrivals.peekFirst()<now-10000) arrivals.removeFirst();
-        counters=String.format(Locale.US,"GPS %d   Raw %d   Bad/partial %d\nRadio errors %d   Lines %d   Bytes %d\nSequence gaps %d   Repeats %d   Older %d\nPossible restarts/wraps/old packets %d\nReceived packets / last 10 seconds: %d",gps,raw,invalid,radioErrors,lines,bytes,sequences.gaps,sequences.repeats,sequences.backwards,sequences.resets,arrivals.size());
+        counters=String.format(Locale.US,"GPS %d   Raw %d   Bad/partial %d\nRadio errors %d   Lines %d   Bytes %d\nReceived packets / last 10 seconds: %d",gps,raw,invalid,radioErrors,lines,bytes,arrivals.size());
     }
     public void onDestroy() { running=false; if(socket!=null)socket.close(); super.onDestroy(); }
 }

@@ -46,6 +46,8 @@ final class Ltf {
     private final Speeds speeds;
     private GoTo.PanTiming timing;
     private long lastStartedHsWindow = -1;
+    private long kickoffMs, kickoffUntil = -1;
+    void setKickoffMs(long duration) { kickoffMs=duration; }
     private Gpf.Fix idleLogged, activeTargetFix;
     private Gpf.Fix gotoReference, lastDeferredFix;
     private Gpf.AimOptions referenceOptions;
@@ -302,8 +304,15 @@ final class Ltf {
             target = GoTo.panTarget(nextBearing, reference, setup.panCpr());
             activeTargetFix = fix;
             boolean crossed = step(target, count) * motorSign(moveOptions) <= 0;
-            if (crossed) requirePanStop("HS target crossed",count);
-            sample(count,fix,target,crossed?"HS crossing":"HS progress");
+            boolean kicking=kickoffUntil>=0 && mount.time()<kickoffUntil;
+            if(kickoffUntil>=0 && !kicking) {
+                mount.trace.event("ltf_hs_kickoff_finished","waveWindowId",lastStartedHsWindow,
+                    "packet",fix.packet(),"untilMs",kickoffUntil,"encoderCount",count,"target",target,
+                    "decision",crossed?"stop":"continue");
+                kickoffUntil=-1;
+            }
+            if (crossed && !kicking) requirePanStop("HS target crossed",count);
+            sample(count,fix,target,kicking?"HS kickoff":crossed?"HS crossing":"HS progress");
             return;
         }
         if (fix == null) return;
@@ -333,7 +342,10 @@ final class Ltf {
             idleReason(fix,"Inside GPS reference tolerance",heldGap,gotoTolerance);
             return;
         }
-        if (delta == 0 || (wave && !towardRideSide)) {
+        long windowId=gps.windowId();
+        boolean restart=windowId==lastStartedHsWindow;
+        boolean kickoff=wave && !restart && kickoffMs>0;
+        if (!kickoff && (delta == 0 || (wave && !towardRideSide))) {
             if (check != null && canStart(fix,false) && options.equals(nextOptions.get()))
                 acceptReference(fix,source,options,check,"already aimed");
             idleReason(fix,delta==0?"Already aimed":"Target behind selected HS direction",gap,gotoTolerance);
@@ -342,8 +354,6 @@ final class Ltf {
         if (!canStart(fix, wave)) { idleReason(fix,"Fix or wave window changed before Start",gap,null); return; }
         int commandedTarget = (count + delta) & 0xffffff;
         programmingPan = true;
-        long windowId=gps.windowId();
-        boolean restart=windowId==lastStartedHsWindow;
         double rate=speeds.rate(restart,range);
         Integer period=null;
         if (wave) {
@@ -389,6 +399,9 @@ final class Ltf {
             "rideSide", options.side(), "useLead", applied.useLead(), "selectedUseLead", options.useLead(), "enableLeadAfterTakeoff",options.leadAfterTakeoff(), "signedLeadM", gps.signedLead(applied),
             "aimLatitude", aim.lat(), "aimLongitude", aim.lon(), "gotoToleranceM", gotoTolerance));
         if (wave) lastStartedHsWindow=windowId;
+        kickoffUntil=kickoff?ack+kickoffMs:-1;
+        if(kickoff) mount.trace.event("ltf_hs_kickoff_started","waveWindowId",windowId,"packet",fix.packet(),
+            "replyMs",ack,"untilMs",kickoffUntil,"kickoffMs",kickoffMs,"signedGapM",gap);
         mount.trace.event("ltf_pan_start_ack","mode",pan.name(),"packet",source.packet(),"decisionPacket",fix.packet(),
             "aimSourcePacket",source.packet(),"selectionId",options.revision(),"signedLeadM",gps.signedLead(applied),"replyMs",ack);
         if (check != null) acceptReference(fix,source,options,check,"GoTo Start acknowledged");

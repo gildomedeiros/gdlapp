@@ -8,7 +8,7 @@ import java.util.function.BooleanSupplier;
 
 /** Replays LTF receiver inputs on the original receipt clock. */
 final class LtfReplay {
-    private record Input(long received, LoRaTelemetry fix, String rejection, boolean reset) {}
+    private record Input(long received, LoRaTelemetry fix, String rejection, boolean reset, boolean freezeCoordinates, Long deviceId) {}
     record Run(String id, String path, long wall, long origin, long duration, Integer side,
                SessionArchive.Geometry geometry, List<Input> inputs) {
         int count() { return inputs.size(); }
@@ -36,7 +36,7 @@ final class LtfReplay {
                         switch (event.getString("event")) {
                             case "ltf_start" -> header = event;
                             case "gpf_raw" -> fixes.add(decode(event));
-                            case "gpf_reset" -> fixes.add(new Input(event.getLong("elapsedMs"), null, null, true));
+                            case "gpf_reset" -> fixes.add(new Input(event.getLong("elapsedMs"), null, null, true, false, null));
                             case "ltf_input_end" -> end = event.getLong("elapsedMs");
                         }
                     } catch (Exception bad) { malformed++; }
@@ -80,11 +80,13 @@ final class LtfReplay {
     private static Input decode(JSONObject event) throws Exception {
         long at = event.getLong("receivedMs");
         String reason = event.isNull("rejection") ? null : event.getString("rejection");
-        if (reason != null || event.isNull("packet")) return new Input(at, null, reason, false);
+        boolean freeze = event.optBoolean("freezeGpsCoordinates", false);
+        Long deviceId = LoRaTelemetry.optionalCounter(event.optString("deviceId", ""));
+        if (reason != null || event.isNull("packet")) return new Input(at, null, reason, false, freeze, deviceId);
         long sender = event.optLong("senderMs", at) & 0xffffffffL;
         var fix = LoRaTelemetry.parse("RX,GPS," + event.getLong("packet") + "," + sender + ","
             + event.getDouble("latitude") + "," + event.getDouble("longitude") + ",1,0,0,0,0");
-        return new Input(at, fix, null, false);
+        return new Input(at, fix, null, false, freeze, deviceId);
     }
 
     private final Run run;
@@ -103,7 +105,7 @@ final class LtfReplay {
             if (due > now) return;
             index++;
             if (fix.reset) gps.reset();
-            else gps.observe(fix.fix, due, fix.rejection);
+            else gps.observe(fix.fix, due, fix.rejection, fix.freezeCoordinates, fix.deviceId);
         }
     }
 

@@ -63,7 +63,7 @@ final class ReplayGpsFeed implements AutoCloseable {
             gp.expire(received);
             log.event("replay_raw_fix","packet",packet,"sourceReceivedMs",raw.time(),"scheduledOffsetMs",offset,
                 "deliveredOffsetMs",clock.getAsLong()-start,"senderMs",raw.sender(),"latitude",raw.lat(),
-                "longitude",raw.lon(),"receiverAccepted",raw.gps()!=null,"rejection",raw.rejection(),
+                "longitude",raw.lon(),"deviceId",raw.deviceId(),"receiverAccepted",raw.gps()!=null,"rejection",raw.rejection(),
                 "sourceWallMs",run.wall+(raw.time()-run.press));
             if(raw.gps()==null) { gp.reject(packet,raw.rejection()); continue; }
             var fix=source.toFilterInput(raw.gps(),received,run.geometry.mount(),elevation,true);

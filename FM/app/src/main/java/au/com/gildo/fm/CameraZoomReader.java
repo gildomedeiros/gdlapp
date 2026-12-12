@@ -47,6 +47,7 @@ final class CameraZoomReader {
     private String recordingBase="";
     private Runnable recordingReleased; // Accessed on the serial camera worker.
     private final CameraRecording.TrackingStop trackingStop=new CameraRecording.TrackingStop();
+    private long recordingParent = -1;
     private long recordingOwner = -1; // Only the camera worker may transfer ownership.
     private volatile ConnectionFlag unconfirmedStop;
 
@@ -84,7 +85,9 @@ final class CameraZoomReader {
 
     private boolean sxDisabled() { return settings.get().manual || !source.get().usesCanonControls(); }
     private long canonRecordingSession() {
-        return recordingSession(source.get(),input.get().aimingSession,photoSession.getAsLong());
+        long owner=recordingSession(source.get(),input.get().aimingSession,photoSession.getAsLong());
+        CanonRideFeed ride=rideFeed.get();
+        return owner>=0 && ride!=null && ride.session==owner ? ride.recordingId(GoTo.now()) : owner;
     }
     static long recordingSession(VideoInput source,long trackingId,long photoId) {
         return trackingId==photoId ? -1 : source.canonRecordingSession(trackingId);
@@ -236,6 +239,9 @@ final class CameraZoomReader {
                                java.util.function.BooleanSupplier maySend, String logType,Runnable sending)throws IOException {
         if (closed || settings.get().manual) throw new IOException("Camera control unavailable");
         long began=SystemClock.elapsedRealtime();
+        boolean recordButton="camera_recording_command".equals(logType) && url.endsWith("/recbutton");
+        long sentAt=-1,replyAt=-1;
+        int replyCode=-1;
         HttpURLConnection c=(HttpURLConnection)wifi.openConnection(new URL(url));
         try {
             if(closed || settings.get().manual)throw new IOException("Camera control unavailable");
@@ -248,10 +254,12 @@ final class CameraZoomReader {
                 try(OutputStream out=c.getOutputStream()){
                     if(settings.get().manual || !maySend.getAsBoolean())throw new CancellationException();
                     if(sending!=null)sending.run();
+                    if(recordButton) sentAt=GoTo.now();
                     out.write(payload);
                 }
             }
             int code=c.getResponseCode();
+            if(recordButton) { replyAt=GoTo.now(); replyCode=code; }
             if (code>0 && url.startsWith(pollBase+"/"))
                 currentEndpointReplied=true;
             boolean accepted=code==200;
@@ -270,14 +278,19 @@ final class CameraZoomReader {
                     "httpStatus",code,"elapsedMs",SystemClock.elapsedRealtime()-began);
             if(!accepted)throw CameraRecording.HttpError.fromResponse(code,result);
             return result;
-        }finally{c.disconnect();}
+        }finally{
+            c.disconnect();
+            if(sentAt>=0) log.record("camera_record_button","action",body,"cameraSessionMs",recordingParent,
+                "clipSessionMs",recordingOwner,"sentMs",sentAt,"replyMs",replyAt>=0?replyAt:null,
+                "httpStatus",replyCode>=0?replyCode:null);
+        }
     }
     private void readRecording(Network wifi, CameraSettings settingsAtPoll) {
         String base = "http://"+settingsAtPoll.cameraHost+":"+settingsAtPoll.cameraPort+"/ccapi/ver100";
         long session = canonRecordingSession();
         boolean changedEndpoint=!base.equals(recordingBase);
         if(trackingStop.needed() && (changedEndpoint || session<0 || trackingStop.pending() || (recordingOwner>=0 && recordingOwner!=session) || (movies!=null && !movies.owns(session)))) {
-            if(!sendRecordingStop(changedEndpoint?"Canon endpoint changed":"Live Tracking ended")) {
+            if(!sendRecordingStop(changedEndpoint?"Canon endpoint changed":"Recording ownership or demand changed")) {
                 if(changedEndpoint) flags.events=ConnectionFlag.pending("Waiting for Stop · "+java.net.URI.create(recordingBase).getAuthority());
                 return;
             }
@@ -285,7 +298,7 @@ final class CameraZoomReader {
         if(movies!=null && (changedEndpoint || !movies.owns(session))) endMovieSession();
         if(changedEndpoint) recording.reset();
         CanonRideFeed ride=rideFeed.get();
-        if(session>=0 && movies==null && ride!=null && ride.session==session)
+        if(session>=0 && movies==null && ride!=null && ride.recordingId(GoTo.now())==session)
             movies=new CanonMovieRecorder(session,settingsAtPoll,ride,log::record,GoTo::now);
         recordingBase=base;
         recordingNetwork=wifi;
@@ -299,9 +312,13 @@ final class CameraZoomReader {
                 if(movies!=null) movies.observed(action,observed);
                 flags.recordingEvent(action,session>=0);
                 trackingStop.observe(action,session>=0);
-                if ("start".equals(action) && session>=0) recordingOwner=session;
+                if ("start".equals(action) && session>=0 && ride!=null) {
+                    recordingOwner=session;
+                    recordingParent=ride.session;
+                }
                 if ("stop".equals(action)) { recordingOwner=-1; unconfirmedStop=null; }
-                if (!action.isEmpty()) log.record("camera_recording_event", "action", action, "aimingSession", session);
+                if (!action.isEmpty()) log.record("camera_recording_event", "action", action, "aimingSession", session,
+                    "cameraSessionMs",ride==null?recordingParent:ride.session);
             }
         } catch (Exception failure) {
             flags.eventFailure();
@@ -356,7 +373,11 @@ final class CameraZoomReader {
         String reply=jsonRequest(wifi,base+path,method,body,
                 ()->canRecord(wifi,s,session) && movies!=null && movies.allowsWrite(method,path,body),
                 "camera_recording_command",body==null?null:()->{
-                    if(starting) { trackingStop.claim(); recordingOwner=session; }
+                    if(starting) {
+                        trackingStop.claim();
+                        recordingOwner=session;
+                        recordingParent=movies.trackingSession();
+                    }
                     movies.sending(path,body);
                 });
         if(starting) flags.startAccepted();
@@ -577,11 +598,24 @@ final class CameraZoomReader {
         if(!closing) loop.execute(work);
     }
 
+    void recordingWindowChanged(CanonRideFeed feed) {
+        execute(()->{
+            if(closing || sxDisabled() || rideFeed.get()!=feed) return;
+            Network wifi=network.get();
+            if(wifi!=null) {
+                try { readRecording(wifi,settings.get()); }
+                finally { refreshDisplay(); }
+            }
+        });
+    }
+
     synchronized void startTracking(long session) {
         cancelOneShotZoom();
         if(settings.get().manual)return;
         if(closing) return;
-        if(session!=photoSession.getAsLong())
+        if(session!=photoSession.getAsLong() && canonRecordingSession()<0 && rideFeed.get()!=null)
+            flags.recording=ConnectionFlag.idle("Waiting for takeoff");
+        else if(session!=photoSession.getAsLong())
             flags.recording=settings.get().cameraHost.isEmpty()?ConnectionFlag.failed("Camera disabled"):ConnectionFlag.pending("Start requested");
         changed.run();
         loop.execute(()->{
@@ -604,8 +638,11 @@ final class CameraZoomReader {
             try {
                 if(!settings.get().cameraHost.isEmpty()||trackingStop.needed())
                     log.record("camera_tracking_ended","trackingPressMs",session);
-                if(recordingOwner>=0 && recordingOwner!=session) return; // A later session already owns the SX.
-                if(movies!=null && movies.owns(session)) endMovieSession();
+                if(recordingOwner>=0 && recordingParent!=session) {
+                    if(released!=null) released.run();
+                    return; // A later tracking session already owns the SX.
+                }
+                if(movies!=null && movies.trackingSession()==session) endMovieSession();
                 if(recording.startedAt()>=0) trackingStop.claim();
                 if(!trackingStop.needed()) flags.recording=ConnectionFlag.idle("Idle");
                 recordingReleased=released;
@@ -630,12 +667,14 @@ final class CameraZoomReader {
                 log.record("camera_recording_stop_unconfirmed","trackingPressMs",recordingOwner,"reason",reason,"outcome","awaiting Canon Stop event");
                 return false;
             }
+            long stoppedClip=recordingOwner;
             recording.reset();
             recordingOwner=-1;
             unconfirmedStop=null;
             flags.recording=ConnectionFlag.idle("Stopped");
             recordingStatus="Recording stopped";
-            log.record("camera_recording_stop","reason",reason,"outcome","confirmed by Canon Stop event");
+            log.record("camera_recording_stop","reason",reason,"cameraSessionMs",recordingParent,
+                "clipSessionMs",stoppedClip,"outcome","confirmed by Canon Stop event");
             return true;
         }catch(Exception e){
             markStopUnconfirmed(base);

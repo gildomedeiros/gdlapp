@@ -10,11 +10,14 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.UUID;
+import java.util.*;
 
 final class SessionLog implements AutoCloseable {
     final String name, kmlName;
     private final KmlLog kml;
+    private final Map<String,KmlLog> deviceKml = new LinkedHashMap<>();
+    private final Context context;
+    private final String stem;
     private final String source;
     private final FileOutputStream stream;
     private final ParcelFileDescriptor descriptor;
@@ -24,7 +27,8 @@ final class SessionLog implements AutoCloseable {
     }
     SessionLog(Context context,String source) throws IOException {
         this.source=source;
-        String stem="lora_tester_"+source+"_"+DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss_SSS").format(LocalDateTime.now())+"_"+UUID.randomUUID().toString().substring(0,8);
+        this.context=context;
+        stem="lora_tester_"+source+"_"+DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss_SSS").format(LocalDateTime.now())+"_"+UUID.randomUUID().toString().substring(0,8);
         name=stem+".jsonl";
         ContentValues values=new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME,name);
@@ -35,7 +39,10 @@ final class SessionLog implements AutoCloseable {
         descriptor=context.getContentResolver().openFileDescriptor(uri,"w");
         if(descriptor==null) throw new IOException("Cannot open session log");
         stream=new ParcelFileDescriptor.AutoCloseOutputStream(descriptor);
-        try { kml=new KmlLog(context,stem,source);kmlName=kml.name; }
+        try {
+            kml=source.equals("lora_wifi")?null:new KmlLog(context,stem,source);
+            kmlName=kml==null?"":kml.name;
+        }
         catch(Exception e) { stream.close();throw e; }
     }
     JSONObject entry(String kind,long wall,long monotonic) {
@@ -55,9 +62,28 @@ final class SessionLog implements AutoCloseable {
         try {
             stream.write((obj.toString()+"\n").getBytes(StandardCharsets.UTF_8));
             stream.flush();stream.getFD().sync();
-            kml.write(obj);
+            if(kml!=null) {
+                kml.write(obj);
+            } else if(obj.has("device_id") && !obj.optString("classification").equals("duplicate_tap")) {
+                String id=obj.optString("device_id");
+                KmlLog device=deviceKml.get(id);
+                if(device==null) {
+                    device=new KmlLog(context,stem+"_device-"+id,source);
+                    deviceKml.put(id,device);
+                }
+                device.write(obj);
+            } else if(obj.optString("kind").startsWith("wifi_") && !obj.optString("kind").equals("wifi_hello_sent")
+                    || obj.optString("classification").equals("receiver_status")) {
+                for(KmlLog device : deviceKml.values()) device.write(obj);
+            }
         }
         catch(IOException e) { throw new IllegalStateException("Log write failed; capture stopped",e); }
+    }
+    String wifiFiles() {
+        StringJoiner files=new StringJoiner("\n");
+        for(KmlLog device : deviceKml.values()) files.add(device.name);
+        files.add("Session JSONL: "+name);
+        return "Downloads/lora_tester/\n"+files;
     }
     void event(String kind,String detail) throws IOException {
         JSONObject obj=entry(kind,System.currentTimeMillis(),SystemClock.elapsedRealtimeNanos());
@@ -74,6 +100,18 @@ final class SessionLog implements AutoCloseable {
         catch(IOException e) { throw new IllegalStateException("Log storage failed; capture stopped",e); }
     }
     public void close() throws IOException {
-        try { sync(); } finally { try { stream.close(); } finally { kml.close(); } }
+        try { sync(); } finally {
+            try { stream.close(); } finally {
+                if(kml!=null) kml.close();
+                IOException failure=null;
+                for(KmlLog device : deviceKml.values()) {
+                    try { device.close(); } catch(IOException e) {
+                        if(failure==null) failure=e;
+                        else failure.addSuppressed(e);
+                    }
+                }
+                if(failure!=null) throw failure;
+            }
+        }
     }
 }

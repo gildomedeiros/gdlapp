@@ -32,10 +32,11 @@ final class CanonMovieRecorder {
         this.log = log;
         this.clock = clock;
         policy = new CanonQualityPolicy(settings, log);
-        log.event("camera_quality_session","trackingPressMs",session,"resolutionMode",settings.manualResolution?"manual":"auto","rideOffMs",settings.rideOffMs,
+        log.event("camera_quality_session","trackingPressMs",session,"cameraSessionMs",feed.session,"resolutionMode",settings.manualResolution?"manual":"auto","rideOffMs",settings.rideOffMs,
                 "fullHdMs",settings.fullHdMs,"heatCooldownMs",settings.heatCooldownMs);
     }
 
+    long trackingSession() { return feed.session; }
     boolean owns(long id) { return session == id; }
     boolean needsMaintenance(long now) {
         updateRide();

@@ -51,7 +51,7 @@ final class SessionArchive {
                                 setting(s,"Landmark coordinates","Landmark elevation (m)"));
         }
     }
-    record Raw(long time,Long id,LoRaTelemetry gps,String rejection,Double lat,Double lon,Long sender) {}
+    record Raw(long time,Long id,LoRaTelemetry gps,String rejection,Double lat,Double lon,Long sender,Long deviceId) {}
     static final class Run {
         final String path,id;
         final long wall,press;
@@ -75,13 +75,14 @@ final class SessionArchive {
     private static Raw raw(JSONObject e) throws Exception {
         long at=e.getLong("receivedMs");
         Long id=e.isNull("packet")?null:e.getLong("packet");
+        Long deviceId=LoRaTelemetry.optionalCounter(e.optString("deviceId",""));
         Long sender=e.isNull("senderMs")?null:e.getLong("senderMs");
         Double lat=e.isNull("latitude")?null:e.getDouble("latitude"),lon=e.isNull("longitude")?null:e.getDouble("longitude");
         if(!e.getBoolean("receiverAccepted"))
-            return new Raw(at,id,null,e.optString("rejection","Receiver rejected"),lat,lon,sender);
+            return new Raw(at,id,null,e.optString("rejection","Receiver rejected"),lat,lon,sender,deviceId);
         if(id==null||sender==null||lat==null||lon==null) throw new IOException("Incomplete accepted GPS record");
         LoRaTelemetry packet=LoRaTelemetry.parse("RX,GPS,"+id+","+sender+","+lat+","+lon+",1,0,0,0,0");
-        return new Raw(at,id,packet,null,lat,lon,sender);
+        return new Raw(at,id,packet,null,lat,lon,sender,deviceId);
     }
     static List<Run> load(List<Entry> entries,BooleanSupplier active,GoTo.Trace log) throws IOException {
         Map<String,Run> runs=new LinkedHashMap<>();

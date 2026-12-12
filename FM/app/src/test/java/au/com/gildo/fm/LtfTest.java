@@ -372,6 +372,44 @@ public class LtfTest {
             "RX,GPS,%d,%d,%.12f,%.12f,8,1,-80,8,0", ++sequence, now, p.lat(), p.lon())), now, null);
     }
 
+    @Test public void remoteTakeoffWithCachedFixBehindStartsOnceAndChecksCrossingAtDeadline() {
+        ltf.setKickoffMs(3000);
+        fix(25,100); // Selected ACW. The target lies clockwise of the idle camera.
+        now+=250;
+        gps.tapTakeoff(now,"SINGLE_TAP");
+        ltf.tick();
+        assertTrue(commands.contains("J1"));
+        assertEquals(1,lastStartPacket);
+        assertEquals(now+3000,last.get("ltf_hs_kickoff_started").get("untilMs"));
+        long start=now;
+        now+=1500; fix(25,100); gps.tapTakeoff(now,"DOUBLE_TAP"); ltf.tick();
+        now=start+2999; fix(25,100); ltf.tick();
+        assertFalse(commands.contains("K1"));
+        now++; ltf.tick();
+        assertTrue(commands.contains("K1"));
+        assertEquals("stop",last.get("ltf_hs_kickoff_finished").get("decision"));
+        ltf.tick(); ltf.tick();
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+    }
+
+    @Test public void kickoffDoesNotOverrideMissingStaleOrTooCloseGps() {
+        ltf.setKickoffMs(3000);
+        gps.tapTakeoff(now,"DOUBLE_TAP"); ltf.tick();
+        assertFalse(commands.contains("J1"));
+        fix(25,2); ltf.tick(); assertFalse(commands.contains("J1"));
+        now+=5000; fix(25,25); now+=2001; ltf.tick();
+        assertFalse(commands.contains("J1"));
+        fix(25,25); ltf.tick(); assertTrue(commands.contains("J1"));
+    }
+
+    @Test public void speedOpensSameKickoffAndZeroRetainsAheadCheck() {
+        fix(30,100); now+=500; fix(28,100);
+        assertTrue(gps.inWaveWindow(now,60000));
+        ltf.tick(); assertFalse(commands.contains("J1"));
+        ltf.setKickoffMs(3000); ltf.tick();
+        assertTrue(commands.contains("J1")); assertEquals(2,lastStartPacket);
+    }
+
     @Test public void lostGotoStartReplyStopsAndRestartsOnNewFix() {
         fix(30, 100);
         loseStartReply = true;

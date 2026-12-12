@@ -20,8 +20,8 @@ public class Ltg2ReplayTest {
     @Test public void deliversRecordedFixesInOrderWithoutChangingReceiptTimes() throws Exception {
         var header=new JSONObject().put("run","source").put("wallTimeMs",1).put("pressMs",100);
         var run=new SessionArchive.Run("normal-lt.jsonl",header);
-        run.raw.add(new SessionArchive.Raw(200,1L,FIRST,null,FIRST.lat,FIRST.lon,FIRST.senderMs));
-        run.raw.add(new SessionArchive.Raw(700,2L,SECOND,null,SECOND.lat,SECOND.lon,SECOND.senderMs));
+        run.raw.add(new SessionArchive.Raw(200,1L,FIRST,null,FIRST.lat,FIRST.lon,FIRST.senderMs,FIRST.deviceId));
+        run.raw.add(new SessionArchive.Raw(700,2L,SECOND,null,SECOND.lat,SECOND.lon,SECOND.senderMs,SECOND.deviceId));
         var gps=filter();
         var feed=new Ltg2ReplayFeed(run,1000,gps,(event,fields)->{});
         feed.read(1099);

@@ -25,8 +25,8 @@ final class Ltg2ReplayFeed {
             if(due>now) return;
             index++;
             log.event("gpg2_replay_fix","sourceRun",run.id,"packet",fix.id(),"sourceReceivedMs",fix.time(),
-                "scheduledOffsetMs",elapsed,"deliveredOffsetMs",now-start,"receiverAccepted",fix.gps()!=null);
-            gps.observe(fix.gps(),due,fix.rejection());
+                "scheduledOffsetMs",elapsed,"deliveredOffsetMs",now-start,"receiverAccepted",fix.gps()!=null,"deviceId",fix.deviceId());
+            gps.observe(fix.gps(),due,fix.rejection(),fix.deviceId());
         }
     }
 

@@ -355,6 +355,8 @@ public final class MainActivity extends Activity {
                 addSetting(settingsPanel,values,FmService.LTF_WAVE_LEAD);
             }
         }
+        addSetting(settingsPanel,values,FmService.LTF_HS_KICKOFF);
+        addSetting(settingsPanel,values,FmService.LTF_VIDEO_TAKEOFF);
         addSetting(settingsPanel,values,FmService.LTF_BURST_SPEED);
         addSetting(settingsPanel,values,FmService.LTF_BURST_HOLD);
         addSetting(settingsPanel,values,FmService.LTF_SNAP_HOLD);
@@ -630,7 +632,10 @@ public final class MainActivity extends Activity {
             addFlagRow(parent,ConnectionFlag.Channel.GDL,ConnectionFlag.Channel.GPS);
             addFlagRow(parent,ConnectionFlag.Channel.GTI,ConnectionFlag.Channel.CALIBRATION);
         }
-        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addFlagRow(parent,ConnectionFlag.Channel.TARGET_ELEVATION);
+        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK)
+            addFlagRow(parent,ConnectionFlag.Channel.SURFER_BATTERY,ConnectionFlag.Channel.TARGET_ELEVATION);
+        else
+            addFlagRow(parent,ConnectionFlag.Channel.SURFER_BATTERY);
         addFlagRow(parent,ConnectionFlag.Channel.CANON,ConnectionFlag.Channel.RECORDING);
     }
 
