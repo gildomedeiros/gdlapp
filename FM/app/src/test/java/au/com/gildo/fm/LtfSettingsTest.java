@@ -127,6 +127,18 @@ public class LtfSettingsTest {
         assertTrue(FmService.ltfSettingsBlock(reloaded).contains("LTF use lead"));FmService.validateLiveSettings(reloaded);
     }
 
+    @Test public void failedZoomSaveIsReportedAndTheNextPressCanStillSave() throws Exception {
+        var messages=new java.util.ArrayList<String>();
+        var events=new java.util.ArrayList<String>();
+        var saves=new LtfLeadSaves((a,o)->fail(a),messages::add);
+        saves.submitZoom(0,1,100,()->{throw new java.io.IOException("settings unavailable");});
+        saves.submitZoom(0,1,200,()->"[1.9]");
+        saves.finish((event,fields)->events.add(event));
+        assertEquals(java.util.List.of("ltf_zoom_scale_not_saved","ltf_zoom_scale_saved"),events);
+        assertEquals(1,messages.size());
+        assertTrue(messages.get(0).contains("settings unavailable"));
+    }
+
     @Test public void waveLeadCheckboxRoundTripsWithoutChangingAnyOtherSetting() throws Exception {
         var disk=SettingsFile.readSnapshot(new JSONObject(),FmService.DEFAULTS);
         var c=new LtfLeadControls(1,7,true,true,0);
@@ -172,6 +184,21 @@ public class LtfSettingsTest {
         saved[FmService.LTF_VIDEO_TAKEOFF]="2";
         assertFalse(FmService.ltfSettingsBlock(saved).isEmpty());
         FmService.validateLiveSettings(saved);
+    }
+
+    @Test public void oldVideoKeySurvivesSavesAndCanBeRemovedManually() throws Exception {
+        String old="LTF start recording only at takeoff";
+        String key="LTF start recording only at takeoff or tap";
+        var fields=new JSONObject().put(old,"1");
+        var snapshot=SettingsFile.readSnapshot(fields,FmService.DEFAULTS);
+        assertEquals("1",snapshot.values()[FmService.LTF_VIDEO_TAKEOFF]);
+        SettingsFile.upgradeSettingsFields(fields,snapshot.values());
+        assertEquals("1",fields.getString(key)); assertEquals("1",fields.getString(old));
+        fields.put(key,"0");
+        var saved=SettingsFile.readSnapshot(fields,FmService.DEFAULTS).document().getJSONObject("settings");
+        assertEquals("0",saved.getString(key)); assertEquals("1",saved.getString(old));
+        saved.remove(old);
+        assertFalse(SettingsFile.readSnapshot(saved,FmService.DEFAULTS).document().getJSONObject("settings").has(old));
     }
 
     @Test public void validateLtfRelationshipsAtLaunchAndKeepLtValidation() {

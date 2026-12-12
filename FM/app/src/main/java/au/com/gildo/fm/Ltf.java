@@ -25,6 +25,7 @@ final class Ltf {
     private final long gotoCooldownMs;
     private long gotoStoppedAt = -1;
     private boolean stoppingGoto;
+    private long handledArmSerial;
     private Gpf.Fix lastCooldownFix;
     private volatile boolean wave;
     boolean waveWindowOpen() { return wave; }
@@ -46,6 +47,9 @@ final class Ltf {
     private final Speeds speeds;
     private GoTo.PanTiming timing;
     private long lastStartedHsWindow = -1;
+    record HsCounts(int tap,int speed) {}
+    private volatile HsCounts hsCounts=new HsCounts(0,0);
+    HsCounts hsCounts() { return hsCounts; }
     private long kickoffMs, kickoffUntil = -1;
     void setKickoffMs(long duration) { kickoffMs=duration; }
     private Gpf.Fix idleLogged, activeTargetFix;
@@ -138,6 +142,7 @@ final class Ltf {
                 String message = pan == Pan.STOPPING ? "Confirming pan stop"
                     : rangeHold ? "Waiting for surfer in range"
                     : panIssue != null ? panIssue
+                    : gps.tapArmed(mount.time()) ? "Tap armed · waiting for takeoff"
                     : fix == null ? "Waiting for fresh GPS"
                     : pan == Pan.IDLE ? "Holding aim" : pan == Pan.HS ? "Following in HS" : "GOTOF moving";
                 if (!Objects.equals(status, message)) {
@@ -208,6 +213,11 @@ final class Ltf {
             if (pan != Pan.IDLE) requirePanStop("GTi command or status failed");
         } finally { programmingPan = false; }
         refreshSnap();
+        // A tap may have arrived at the shutter checkpoint while the pan sequence was running.
+        if(handledArmSerial!=gps.armSerial()) {
+            try { stopForNewTap(); }
+            catch(IOException failure) { requirePanStop("Cannot confirm pan state after tap"); }
+        }
         boolean allowTilt=encoderMisses==0 && pan!=Pan.STOPPING;
         boolean manual=trim!=null && trim.poll(mount,gps,reference,setup.tiltCpr(),tiltPeriod,
             !rangeHold && !tiltStop && allowTilt,active,()->{tiltStop=true;tiltActive=true;});
@@ -218,6 +228,15 @@ final class Ltf {
             shutter.releaseIfDue();
         }
         return fix;
+    }
+
+    private boolean stopForNewTap() throws IOException {
+        if(handledArmSerial==gps.armSerial()) return false;
+        // A takeoff fix in the same UDP batch cannot cancel the original Stop request.
+        boolean moving=pan!=Pan.IDLE || mount.panMoving();
+        handledArmSerial=gps.armSerial();
+        if(moving) requirePanStop("Heltec tap armed");
+        return moving;
     }
 
     private void tickPan(Gpf.Fix fix, Gpf.AimOptions options) throws IOException {
@@ -231,12 +250,15 @@ final class Ltf {
             } else requirePanStop("Waiting for standstill");
             return;
         }
+        boolean armed=gps.tapArmed(mount.time());
+        if(stopForNewTap()) return;
         if (rangeHold) {
             clearReference("Inside minimum range");
             if (pan != Pan.IDLE || mount.panMoving()) requirePanStop("Inside minimum range");
             else idleReason(fix,"Inside minimum range",null,null);
             return;
         }
+        if (armed) return;
         if (pan == Pan.GOTOF) {
             if (!mount.panMoving()) {
                 long confirmedAt=mount.time();
@@ -354,7 +376,10 @@ final class Ltf {
         if (!canStart(fix, wave)) { idleReason(fix,"Fix or wave window changed before Start",gap,null); return; }
         int commandedTarget = (count + delta) & 0xffffff;
         programmingPan = true;
-        double rate=speeds.rate(restart,range);
+        String opener=gps.windowSource();
+        boolean tapOpened="SINGLE_TAP".equals(opener) || "DOUBLE_TAP".equals(opener);
+        boolean rangeRate=restart || tapOpened;
+        double rate=speeds.rate(rangeRate,range);
         Integer period=null;
         if (wave) {
             if (!ensureHsTiming()) { idleReason(fix,"Waiting for HS motor timing",gap,null); return; }
@@ -393,17 +418,24 @@ final class Ltf {
         long ack = mount.startAxis(1, sent -> mount.trace.event("ltf_pan_start_sent", "mode", pan.name(),
             "packet",source.packet(),"aimSourcePacket",source.packet(),"decisionPacket",fix.packet(),"selectionId",options.revision(),
             "target", target, "signedGapM", gap, "sentMs", sent, "surferRangeM",range,"encoderCount",count,"encoderReadMs",baseline.timeMs(),"headingDeg",heading,
-            "waveWindowId",wave?windowId:null,"speedReason",!wave?null:restart?"range restart":"first HS in wave window",
-            "hsSidereal",wave?rate:null,"period",sentPeriod,"baselineKmh",wave && restart?speeds.baseline():null,
-            "appliedMultiplier",wave?(restart?speeds.multiplier():1.0):null,
+            "waveWindowId",wave?windowId:null,"takeoffSource",wave?opener:null,
+            "speedReason",!wave?null:restart?"range restart":tapOpened?"tap first HS at range":"first HS in wave window",
+            "hsSidereal",wave?rate:null,"period",sentPeriod,"baselineKmh",wave && rangeRate?speeds.baseline():null,
+            "appliedMultiplier",wave?(rangeRate?speeds.multiplier():1.0):null,
             "rideSide", options.side(), "useLead", applied.useLead(), "selectedUseLead", options.useLead(), "enableLeadAfterTakeoff",options.leadAfterTakeoff(), "signedLeadM", gps.signedLead(applied),
             "aimLatitude", aim.lat(), "aimLongitude", aim.lon(), "gotoToleranceM", gotoTolerance));
-        if (wave) lastStartedHsWindow=windowId;
+        if (wave) {
+            lastStartedHsWindow=windowId;
+            if (!restart) hsCounts=tapOpened ? new HsCounts(hsCounts.tap()+1,hsCounts.speed())
+                : new HsCounts(hsCounts.tap(),hsCounts.speed()+1);
+        }
         kickoffUntil=kickoff?ack+kickoffMs:-1;
         if(kickoff) mount.trace.event("ltf_hs_kickoff_started","waveWindowId",windowId,"packet",fix.packet(),
             "replyMs",ack,"untilMs",kickoffUntil,"kickoffMs",kickoffMs,"signedGapM",gap);
         mount.trace.event("ltf_pan_start_ack","mode",pan.name(),"packet",source.packet(),"decisionPacket",fix.packet(),
-            "aimSourcePacket",source.packet(),"selectionId",options.revision(),"signedLeadM",gps.signedLead(applied),"replyMs",ack);
+            "aimSourcePacket",source.packet(),"selectionId",options.revision(),"signedLeadM",gps.signedLead(applied),"replyMs",ack,
+            "waveWindowId",wave?windowId:null,"takeoffSource",wave?opener:null,"firstHsInWindow",wave && !restart,
+            "tapHsStarts",hsCounts.tap(),"speedHsStarts",hsCounts.speed());
         if (check != null) acceptReference(fix,source,options,check,"GoTo Start acknowledged");
     }
 
@@ -477,7 +509,7 @@ final class Ltf {
 
     private boolean canStart(Gpf.Fix fix, boolean expectedWave) {
         long now = mount.time();
-        return active.getAsBoolean() && gps.fresh(now) == fix && !gps.insideMinimum()
+        return active.getAsBoolean() && !gps.tapArmed(now) && gps.fresh(now) == fix && !gps.insideMinimum()
             && gps.effectivePanWindow(now, windowMs) == expectedWave;
     }
 

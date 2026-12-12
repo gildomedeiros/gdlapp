@@ -366,23 +366,83 @@ public class LtfTest {
         fix(7,100);c.tick();assertEquals(2,lastStartPacket);
     }
 
+    @Test public void speedCanOpenRideDuringArmedWaitWithNormalFirstSpeed() {
+        var shutter=new LtfSnapShutter(mount,new LtfBurstPolicy(8,6000,6000,0,1.5,2000),s->{});
+        ltf.enableSnap(shutter,()->{});
+        ltf.setKickoffMs(3000);
+        fix(25,200);
+        shutter.fix(now,gps.fresh(now),10,5,false,trace);
+        shutter.pressIfDue();
+        assertTrue(commands.contains("O11"));
+        assertEquals(new Ltf.HsCounts(0,0),ltf.hsCounts());
+        gps.tapTakeoff(now,"DOUBLE_TAP");
+        now+=500; fix(24,200); // Qualifying speed after the tap, before motor Start.
+        ltf.tick();
+        var start=last.get("ltf_pan_start_sent");
+        assertEquals("speed",start.get("takeoffSource"));
+        assertEquals(800.0,(double)start.get("hsSidereal"),0);
+        assertEquals(new Ltf.HsCounts(0,1),ltf.hsCounts());
+    }
+
+    @Test public void tapStopsMatchingGotoEvenWhenDistanceQualifiesInSamePoll() {
+        ltf.setKickoffMs(3000);
+        fix(340,100); ltf.tick();
+        assertEquals("GOTOF",last.get("ltf_pan_start_sent").get("mode"));
+        gps.tapTakeoff(now,"SINGLE_TAP");
+        now+=1000; fix(339.3,100); // ACW takeoff confirmed before the next motor poll.
+        ltf.tick();
+        assertTrue(commands.contains("K1"));
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        now+=200; ltf.tick(); ltf.tick();
+        assertEquals("HS",last.get("ltf_pan_start_sent").get("mode"));
+        assertEquals("SINGLE_TAP",last.get("ltf_pan_start_sent").get("takeoffSource"));
+    }
+
+    @Test public void oppositeStepsMoveReferenceAndSidewaysStepsAccumulate() {
+        gps.configureTap(5000,1.5);
+        fix(10,100); gps.tapTakeoff(now,"DOUBLE_TAP");
+        now+=500; fix(10.5,100); now+=500; fix(11,100);
+        now+=500; fix(10.5,100); ltf.tick();
+        assertTrue(gps.tapArmed(now)); assertFalse(commands.contains("J1"));
+        now+=500; fix(10.1,100); ltf.setKickoffMs(3000); ltf.tick();
+        assertEquals(3L,last.get("ltf_takeoff").get("referencePacket"));
+        assertEquals("DOUBLE_TAP",last.get("ltf_pan_start_sent").get("takeoffSource"));
+    }
+
+    @Test public void laterTapCannotSwitchASpeedOpenedWindowOrCountAFailedStart() {
+        fix(30,100); now+=500; fix(28,100);
+        gps.tapTakeoff(now,"SINGLE_TAP");
+        ltf.setKickoffMs(3000); loseStartReply=true; ltf.tick();
+        assertEquals("speed",last.get("ltf_pan_start_sent").get("takeoffSource"));
+        assertEquals(800.0,last.get("ltf_pan_start_sent").get("hsSidereal"));
+        assertEquals(new Ltf.HsCounts(0,0),ltf.hsCounts());
+        now+=150; ltf.tick();
+        now+=500; fix(26,100); ltf.tick();
+        assertEquals(new Ltf.HsCounts(0,1),ltf.hsCounts());
+    }
+
     private void fix(double bearing, double range) {
         var p = Geo.destination(pivot, bearing, range);
         gps.observe(LoRaTelemetry.parse(String.format(Locale.ROOT,
             "RX,GPS,%d,%d,%.12f,%.12f,8,1,-80,8,0", ++sequence, now, p.lat(), p.lon())), now, null);
     }
 
-    @Test public void remoteTakeoffWithCachedFixBehindStartsOnceAndChecksCrossingAtDeadline() {
+    @Test public void armedDisplacementStartsOnceBehindTargetAndChecksCrossingAtDeadline() {
         ltf.setKickoffMs(3000);
         fix(25,100); // Selected ACW. The target lies clockwise of the idle camera.
         now+=250;
         gps.tapTakeoff(now,"SINGLE_TAP");
         ltf.tick();
+        assertFalse(commands.contains("J1"));
+        now+=1000; fix(24.3,100); ltf.tick();
         assertTrue(commands.contains("J1"));
-        assertEquals(1,lastStartPacket);
+        assertEquals(2,lastStartPacket);
         assertEquals(now+3000,last.get("ltf_hs_kickoff_started").get("untilMs"));
+        assertEquals(AimAtSurfer.siderealForRange(100)*1.1,(double)last.get("ltf_pan_start_sent").get("hsSidereal"),0.001);
+        assertEquals("SINGLE_TAP",last.get("ltf_pan_start_ack").get("takeoffSource"));
+        assertEquals(new Ltf.HsCounts(1,0),ltf.hsCounts());
         long start=now;
-        now+=1500; fix(25,100); gps.tapTakeoff(now,"DOUBLE_TAP"); ltf.tick();
+        now+=1500; fix(24.3,100); gps.tapTakeoff(now,"DOUBLE_TAP"); ltf.tick();
         now=start+2999; fix(25,100); ltf.tick();
         assertFalse(commands.contains("K1"));
         now++; ltf.tick();
@@ -399,7 +459,7 @@ public class LtfTest {
         fix(25,2); ltf.tick(); assertFalse(commands.contains("J1"));
         now+=5000; fix(25,25); now+=2001; ltf.tick();
         assertFalse(commands.contains("J1"));
-        fix(25,25); ltf.tick(); assertTrue(commands.contains("J1"));
+        fix(25,25); ltf.tick(); assertEquals("GOTOF",last.get("ltf_pan_start_sent").get("mode"));
     }
 
     @Test public void speedOpensSameKickoffAndZeroRetainsAheadCheck() {
@@ -816,12 +876,16 @@ public class LtfTest {
         now+=150; ltf.tick(); now+=500;fix(353,100);ltf.tick();
         var start=last.get("ltf_pan_start_sent");
         assertEquals("range restart",start.get("speedReason"));
+        assertEquals(new Ltf.HsCounts(0,1),ltf.hsCounts());
+        assertEquals(false,last.get("ltf_pan_start_ack").get("firstHsInWindow"));
         assertEquals(AimAtSurfer.siderealForRange(100)*1.1,(double)start.get("hsSidereal"),0.001);
         assertTrue((int)start.get("period")>firstPeriod);
         assertTrue(commands.contains("I1"+GoTo.encode((int)start.get("period"))));
         now+=2100;ltf.tick();now+=150;ltf.tick(); // HS stopped on stale GPS.
         now+=61_000;fix(352,100);now+=500;fix(350,100);ltf.tick();
         assertEquals("first HS in wave window",last.get("ltf_pan_start_sent").get("speedReason"));
+        assertEquals(800.0,last.get("ltf_pan_start_sent").get("hsSidereal"));
+        assertEquals(new Ltf.HsCounts(0,2),ltf.hsCounts());
     }
 
     @Test public void speedBoundsAndIndependentSettingsMatchLtAtDefaults() {

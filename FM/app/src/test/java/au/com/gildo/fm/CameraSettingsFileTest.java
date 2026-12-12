@@ -112,6 +112,35 @@ public class CameraSettingsFileTest {
         }
     }
 
+    @Test public void scaleStepsSupportLegacyListsAndRespectTheExistingLimits() {
+        assertEquals("[1.9]",ZoomPlan.stepScale("[1.8]",0,1,1));
+        assertEquals("[1.7, 2.0]",ZoomPlan.stepScale("1.8,2",0,2,-1));
+        assertEquals("[7.0]",ZoomPlan.stepScale("[7.0]",0,1,1));
+        assertEquals("[0.5]",ZoomPlan.stepScale("[0.5]",0,1,-1));
+        assertThrows(IllegalArgumentException.class,()->ZoomPlan.stepScale("[1.8]",1,2,1));
+    }
+
+    @Test public void liveEditsKeepTheActiveSlotAndOriginalSwitchDeadlineInBothZoomModes() {
+        for(String mode:new String[]{"bands","auto-fit"}) {
+            String[] values=defaults.clone(); values[CameraSettings.FIRST+1]=mode;
+            values[CameraSettings.SCALES]="[1.0,1.8]"; values[CameraSettings.LAST]="10";
+            var plan=new ZoomPlan();
+            var input=new ZoomPlan.Input(100,0,true,3000,1,true);
+            var s=new CameraSettings(values);
+            plan.decide(s,input,3000,0,200,1);
+            var previous=plan.decide(s,input,15000,0,200,1);
+            values[CameraSettings.SCALES]=ZoomPlan.stepScale(values[CameraSettings.SCALES],1,2,1);
+            var updated=new CameraSettings(values);
+            var edited=plan.decide(updated,input,16000,0,200,1);
+            assertEquals(1,edited.fields.get("multiplierIndex"));
+            assertEquals(1.9,edited.fields.get("multiplier"));
+            assertTrue((Double)edited.fields.get("requestedOpticalZoom")>(Double)previous.fields.get("requestedOpticalZoom"));
+            assertEquals(23000L,edited.fields.get("nextSwitchMonoMs"));
+            assertEquals(1.0,plan.decide(updated,input,23000,0,200,1).fields.get("multiplier"));
+            assertFalse(plan.decide(updated,new ZoomPlan.Input(100,5000,false,3000,1,true),24000,0,200,1).enabled);
+        }
+    }
+
     @Test public void externalZoomScaleSurvivesConcurrentChangeToAnotherField() throws Exception {
         JSONObject fields=SettingsFile.settingsDocument(defaults).getJSONObject("settings");
         fields.put(scalesKey,new JSONArray("[1.2]"));

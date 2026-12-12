@@ -32,6 +32,42 @@ public class LtfSnapShutterTest {
         ()->new Gpf.AimOptions(1,true,10,0),ReplayMount.PAN,new Ltf.Speeds(800,9,1.1),
         20_000,1.5,1.5,1000,.1);
 
+    @Test public void startupTestPressesOnceForHalfASecondWithoutGpsOrARide() {
+        snap.queueStartupTest();
+        assertFalse(snap.zoomAllowed());
+        ltf.enableSnap(snap,()->{});
+        ltf.tick();
+        now+=499; ltf.tick();
+        assertEquals(List.of("O11"),commands);
+        now++; ltf.tick(); ltf.tick(); snap.finish();
+        assertEquals(List.of("O11","O10"),commands);
+        assertFalse(events.contains("ltf_burst_trigger"));
+        assertEquals(new Ltf.HsCounts(0,0),ltf.hsCounts());
+    }
+
+    @Test public void realBurstExtendsStartupContactWithoutRepressOrEarlyRelease() {
+        snap.queueStartupTest(); snap.pressIfDue();
+        now+=300; fast(); snap.pressIfDue();
+        now+=200; snap.releaseIfDue();
+        assertEquals(List.of("O11"),commands);
+        now+=5800; snap.releaseIfDue();
+        assertEquals(List.of("O11","O10"),commands);
+        assertTrue(snap.zoomAllowed());
+    }
+
+    @Test public void lostStartupAckRecoversOffWithoutRepeatingTheTest() {
+        failReplies("O11",1); snap.queueStartupTest(); snap.pressIfDue();
+        now+=500; snap.releaseIfDue(); snap.pressIfDue();
+        assertEquals(List.of("O11","O10"),commands);
+        fast(); snap.pressIfDue(); snap.finish();
+        assertEquals(List.of("O11","O10","O11","O10"),commands);
+    }
+
+    @Test public void stoppingDuringStartupPulseReleasesImmediately() {
+        snap.queueStartupTest(); snap.pressIfDue(); snap.finish();
+        assertEquals(List.of("O11","O10"),commands);
+    }
+
     private void arm() { commands.clear(); ltf.enableSnap(snap,()->{}); }
     private void fast(){demand.fix(now,now,++fixes,true,9,3,false);}
     private void gpsFix() {

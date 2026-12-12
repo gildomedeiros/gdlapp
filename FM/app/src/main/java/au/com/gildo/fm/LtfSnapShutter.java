@@ -16,7 +16,16 @@ final class LtfSnapShutter {
     private volatile boolean closing;
     private volatile ConnectionFlag status=ConnectionFlag.good("SNAP ON GTI · ready");
     private LtfBurstPolicy.Burst current;
+    static final long STARTUP_HOLD_MS=500;
+    private volatile boolean startupPending;
+    private volatile long startupUntil=-1;
+    private boolean startupHeld;
     private long retryAt;
+    void queueStartupTest() {
+        startupPending=true;
+        mount.trace.event("ltf_snap_startup_test","holdMs",STARTUP_HOLD_MS,"actionMs",mount.time(),
+            "wallTimeMs",System.currentTimeMillis());
+    }
     private int presses;
     private String warning="";
     private record ZoomEvent(boolean resumed,String reason,long at,long wall) {}
@@ -47,6 +56,8 @@ final class LtfSnapShutter {
         while(!closing) {
             synchronized(this) {
                 long remaining=end-System.nanoTime();
+                if(startupUntil>=0) remaining=Math.min(remaining,
+                    java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(startupUntil-mount.time()));
                 if(remaining<=0 || closing) return;
                 if(phoneTaps.isEmpty()) {
                     java.util.concurrent.TimeUnit.NANOSECONDS.timedWait(this,remaining);
@@ -74,7 +85,7 @@ final class LtfSnapShutter {
     static void receiverEvent(GoTo.Trace log,LtfSnapShutter shutter,Gpf gps,String line,long at,LoRaEvents.Event event,String outcome) {
         if(shutter!=null) shutter.drainPhoneTaps(at);
         boolean mapped="single_tap".equals(outcome) || "double_tap".equals(outcome);
-        String result=mapped?"takeoff":outcome;
+        String result=mapped?(at<gps.rideUntil()?"ride_already_open":"armed"):outcome;
         log.event("ltf_lora_event","wire",line,"receivedMs",at,"eventType",event==null?null:event.type(),
             "deviceId",event==null?null:event.key().device(),"bootId",event==null?null:event.key().boot(),
             "eventNumber",event==null?null:event.key().number(),"senderMs",event==null?null:event.senderMs(),
@@ -150,23 +161,31 @@ final class LtfSnapShutter {
 
     private boolean wanted() {
         var burst=policy.latest();
-        return !closing && burst!=null && mount.time()<burst.until();
+        long now=mount.time();
+        return !closing && (startupPending || now<startupUntil || (burst!=null && now<burst.until()));
     }
 
     void pressIfDue() {
         drainPhoneTaps(mount.time());
         drainZoom();
         if(!wanted() || state==State.UNKNOWN) return;
-        current=policy.latest();
-        if(state==State.OFF && mount.time()>=retryAt) send(true,current.trigger());
+        var demand=policy.latest();
+        if(demand!=null && mount.time()<demand.until()) current=demand;
+        if(state==State.OFF && mount.time()>=retryAt) {
+            if(startupPending) {
+                try { send(true,"startup_test"); }
+                finally { startupPending=false; }
+            } else if(current!=null) send(true,current.trigger());
+        }
     }
 
     void releaseIfDue() {
         drainPhoneTaps(mount.time());
         drainZoom();
+        if(startupUntil>=0 && mount.time()>=startupUntil) startupUntil=-1;
         if(state==State.OFF || mount.time()<retryAt) return;
         if(state==State.ON && wanted()) return;
-        send(false,closing?"session_end":state==State.UNKNOWN?"confirm_release":"hold_expired");
+        send(false,closing?"session_end":state==State.UNKNOWN?"confirm_release":startupHeld && current==null?"startup_test_complete":"hold_expired");
     }
 
     private void event(String name,String reason,long at) {
@@ -184,7 +203,14 @@ final class LtfSnapShutter {
             });
             state=on?State.ON:State.OFF;
             retryAt=0;
-            if(on) presses++;
+            if(on) {
+                presses++;
+                startupHeld="startup_test".equals(reason);
+                if(startupHeld) startupUntil=ack+STARTUP_HOLD_MS;
+            } else {
+                startupHeld=false;
+                startupUntil=-1;
+            }
             event(action+"_ack",reason,ack);
             status=ConnectionFlag.good(on?"SNAP ON GTI · shutter held":"SNAP ON GTI · ready");
             if(!on) {

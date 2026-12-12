@@ -81,9 +81,11 @@ public final class MainActivity extends Activity {
     private TextView sightComparison;
     private Button replayLtg2Button;
     private TextView replayLtg2Status;
-    private Button ltfDirection, ltfSnap;
+    private Button ltfDirection, ltfSnap, ltfMark;
     private CheckBox ltfLead,ltfAfterTakeoff,ltfDefaultLead;
-    private LinearLayout ltfLeadRow;
+    private LinearLayout ltfLeadRow, ltfZoomRows;
+    private record ZoomScaleRow(Button less,TextView value,Button more) {}
+    private final List<ZoomScaleRow> ltfZoomControls=new ArrayList<>();
     private Button ltfLess,ltfMore;
     private TextView ltfMetres,ltfPending,ltfTiltStatus;
     private LinearLayout ltfTiltRow;
@@ -147,6 +149,8 @@ public final class MainActivity extends Activity {
         setContentView(screen);
         TextView title=text(screen,"FM "+BuildConfig.VERSION_NAME,24);
         addConnectionFlags(screen);
+        dashboardTelemetry=text(screen,"",14);
+        dashboardTelemetry.setPadding(dp(3),dp(2),dp(3),dp(2));
         root.setPadding(0,0,0,padding);
         scroll.addView(root);
         screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -168,7 +172,6 @@ public final class MainActivity extends Activity {
         LinearLayout calibration=setup.body(Step.CALIBRATE);
         LinearLayout tracking=setup.body(Step.LTF);
         settingsVersion=text(root,"Settings version · —",14);
-        dashboardTelemetry=text(root,"",14);
         stopFm=button(root,"Stop FM",()->{ if(service!=null) service.requestStopFm(); });
         if(Build.VERSION.SDK_INT>=28) title.setAccessibilityHeading(true);
         landmarkRangeBanner=text(landmark,"",22);
@@ -178,14 +181,28 @@ public final class MainActivity extends Activity {
         landmarkRangeBanner.setPadding(padding,padding,padding,padding);
         landmarkRangeBanner.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE);
         landmarkRangeBanner.setVisibility(View.GONE);
+        button(calibration,"Calibrate here",()->afterSettings(()->service.calibrateHere(SettingsFile.cached(prefs),
+            mountCoordinates.getText().toString(),landmarkCoordinates.getText().toString())));
+        button(calibration,"Go to landmark",()->afterSettings(()->service.launch("Go to landmark",null,SettingsFile.cached(prefs))));
+        text(calibration,"Centre the landmark before tapping Calibrate here.",14);
+        calibrationStatus=text(calibration,"Checking calibration…",15);
+        calibrationStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        Button openMap=new Button(this);
+        openMap.setAllCaps(false);
+        openMap.setText("Live Map");
+        root.addView(openMap);
+        openMap.setOnClickListener(v->{
+            liveMap=new LiveMapDialog(this,()->service==null?null:service.liveMapFrame());
+            liveMap.show();
+        });
         cameraPreviewButton=new Button(this);
         cameraPreviewButton.setAllCaps(false);
         cameraPreviewButton.setText("Update camera preview");
-        calibration.addView(cameraPreviewButton);
+        root.addView(cameraPreviewButton);
         ImageView preview=new ImageView(this);
         preview.setAdjustViewBounds(true);
-        calibration.addView(preview);
-        TextView previewStatus=text(calibration,"",14);
+        root.addView(preview);
+        TextView previewStatus=text(root,"",14);
         cameraPreviewButton.setOnClickListener(v->{
             FmService connected=service;
             if(connected==null || cameraPreviewPending) return;
@@ -203,14 +220,6 @@ public final class MainActivity extends Activity {
                 if(bound) render();
             });
         });
-        Button openMap=new Button(this);
-        openMap.setAllCaps(false);
-        openMap.setText("Live Map");
-        root.addView(openMap);
-        openMap.setOnClickListener(v->{
-            liveMap=new LiveMapDialog(this,()->service==null?null:service.liveMapFrame());
-            liveMap.show();
-        });
         String[] values=SettingsFile.cached(prefs);
         text(root,"Move report",18);
         result=text(root,"Starting FM",16);
@@ -224,9 +233,6 @@ public final class MainActivity extends Activity {
         connectGti=button(mountLink,"Connect GTi",()->afterSettings(()->service.connectGti()));
         connectSx=button(sxLink,"Connect to SX",()->afterSettings(()->service.connectCanon()));
         savedStatus=text(root,"",15);
-        text(calibration,"Centre the landmark in the preview.",14);
-        button(calibration,"Calibrate here",()->afterSettings(()->service.calibrateHere(SettingsFile.cached(prefs),
-            mountCoordinates.getText().toString(),landmarkCoordinates.getText().toString())));
         if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addElevationSetup(setup.body(Step.TILT));
         liveStart=button(root,"Live Tracking",this::startLiveTracking);
         aimSurfer=button(root,"Aim at Surfer HS",()->afterSettings(()->service.launchAim(SettingsFile.cached(prefs))));
@@ -255,12 +261,9 @@ public final class MainActivity extends Activity {
         root.addView(hsCancel);
         calibrationPanel=collapsibleSection(root,"Landmark calibration",state!=null&&state.getBoolean(CALIBRATION_OPEN));
         landmarkCoordinates=addSetting(landmark,values,LandmarkCalibration.LANDMARK_LAT);
-        button(calibration,"Go to landmark",()->afterSettings(()->service.launch("Go to landmark",null,SettingsFile.cached(prefs))));
         addCaptureControls(landmark,GpsCoordinateCapture.Target.LANDMARK);
         addSetting(calibrationPanel,values,16);
         addSetting(calibrationPanel,values,17);
-        calibrationStatus=text(calibration,"Checking calibration…",15);
-        calibrationStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         settingsPanel=collapsibleSection(root,"Settings",state!=null&&state.getBoolean(SETTINGS_OPEN));
         mountCoordinates=addSetting(pivot,values,MountCoordinates.LATITUDE);
         addCaptureControls(pivot,GpsCoordinateCapture.Target.MOUNT);
@@ -356,6 +359,8 @@ public final class MainActivity extends Activity {
             }
         }
         addSetting(settingsPanel,values,FmService.LTF_HS_KICKOFF);
+        addSetting(settingsPanel,values,FmService.LTF_TAP_ARM);
+        addSetting(settingsPanel,values,FmService.LTF_TAP_DISTANCE);
         addSetting(settingsPanel,values,FmService.LTF_VIDEO_TAKEOFF);
         addSetting(settingsPanel,values,FmService.LTF_BURST_SPEED);
         addSetting(settingsPanel,values,FmService.LTF_BURST_HOLD);
@@ -386,6 +391,7 @@ public final class MainActivity extends Activity {
         ltfSnap=button(ltfControls,"SNAP_ON",()->{
             if(service!=null) service.requestLtfSnap();
         });
+        ltfMark=button(tracking,"Mark run test",this::markLtfRun);
         ltfLead=new CheckBox(this);
         ltfLead.setText("Use lead");
         ltfLeadRow=new LinearLayout(this);
@@ -419,6 +425,9 @@ public final class MainActivity extends Activity {
         ltfLess.setContentDescription("Decrease LTF lead by one metre");
         ltfMore.setContentDescription("Increase LTF lead by one metre");
         ltfPending=text(tracking,"",15);
+        ltfZoomRows=new LinearLayout(this);
+        ltfZoomRows.setOrientation(LinearLayout.VERTICAL);
+        tracking.addView(ltfZoomRows);
         ltfTiltRow=new LinearLayout(this);
         tracking.addView(ltfTiltRow);
         ltfUp=button(ltfTiltRow,"Tilt ↑",()->{if(service!=null)service.nudgeLtfTilt(1);render();});
@@ -707,6 +716,64 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void renderLtfZoomScales() {
+        var camera=service==null?null:service.liveLtfZoomSettings();
+        ltfZoomRows.setVisibility(camera==null?View.GONE:View.VISIBLE);
+        if(camera==null) return;
+        int count=camera.zoomMultipliers.length;
+        if(ltfZoomControls.size()!=count) {
+            ltfZoomRows.removeAllViews();
+            ltfZoomControls.clear();
+            for(int index=0;index<count;index++) {
+                final int slot=index;
+                String label=count==1?"Zoom scale":"Zoom scale "+(slot+1);
+                LinearLayout row=new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                ltfZoomRows.addView(row);
+                text(row,label,16);
+                Button less=zoomScaleButton(row,slot,count,-1,label);
+                TextView value=text(row,"",16);
+                value.setGravity(Gravity.CENTER);
+                value.setMinWidth(dp(52));
+                Button more=zoomScaleButton(row,slot,count,1,label);
+                ltfZoomControls.add(new ZoomScaleRow(less,value,more));
+            }
+        }
+        for(int i=0;i<count;i++) {
+            var row=ltfZoomControls.get(i);
+            double scale=camera.zoomMultipliers[i];
+            String display=Double.toString(scale);
+            if(!TextUtils.equals(row.value().getText(),display)) row.value().setText(display);
+            long tenths=Math.round(scale*10);
+            row.less().setEnabled(tenths>ZoomPlan.MIN_SCALE_TENTHS);
+            row.more().setEnabled(tenths<ZoomPlan.MAX_SCALE_TENTHS);
+        }
+    }
+
+    private Button zoomScaleButton(LinearLayout row,int slot,int count,int step,String label) {
+        Button button=new Button(this);
+        button.setText(step>0?"+":"−");
+        button.setContentDescription((step>0?"Increase ":"Decrease ")+label+" by 0.1");
+        button.setOnClickListener(v->{if(service!=null) service.stepLtfZoomScale(slot,count,step);});
+        row.addView(button,new LinearLayout.LayoutParams(dp(50),dp(48)));
+        return button;
+    }
+
+    private void markLtfRun() {
+        var marker=service==null?null:service.beginLtfMarker();
+        if(marker==null) return;
+        EditText description=new EditText(this);
+        description.setHint("Description");
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Mark run test").setView(description)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String note=description.getText().toString().trim();
+            if(note.isEmpty()) { description.setError("Enter a description"); return; }
+            if(!marker.save(note)) Toast.makeText(this,"This LTF run has ended.",Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+        });
+    }
+
     private void render() {
         if(videoPermissionReturned && service!=null) {
             videoPermissionReturned=false;
@@ -725,6 +792,8 @@ public final class MainActivity extends Activity {
         renderDiscovery();
         renderSettingsVersion();
         String telemetry=LiveMapFrame.dashboardStatus(service==null?null:service.liveMapFrame());
+        var counts=service==null?null:service.liveLtfHsCounts();
+        if(counts!=null) telemetry="Tap-triggered HS "+counts.tap()+" · Speed-triggered HS "+counts.speed()+"\n"+telemetry;
         if(!TextUtils.equals(dashboardTelemetry.getText(),telemetry)) dashboardTelemetry.setText(telemetry);
         if(cameraStatus!=null) cameraStatus.setText(service==null?"Canon waiting for FM":service.cameraStatus());
         boolean ready=service!=null && service.ready() && !autosave.waitingForAction();
@@ -783,6 +852,7 @@ public final class MainActivity extends Activity {
         boolean snapAvailable=runningLtf && service.canRequestLtfSnap();
         ltfSnap.setVisibility(snapAvailable?View.VISIBLE:View.GONE);
         ltfSnap.setEnabled(snapAvailable);
+        ltfMark.setVisibility(runningLtf && service.canMarkLtfRun()?View.VISIBLE:View.GONE);
         ltfDirection.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         ltfLead.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         var options=runningLtf?service.ltfOptions():null;
@@ -791,6 +861,7 @@ public final class MainActivity extends Activity {
         ltfLead.setEnabled(options!=null);
         ltfLess.setEnabled(options!=null && options.leadM()>0);
         ltfMore.setEnabled(options!=null);
+        renderLtfZoomScales();
         boolean liveTilt=options!=null && !service.ltfReplayRunning();
         ltfTiltRow.setVisibility(liveTilt?View.VISIBLE:View.GONE);
         ltfUp.setEnabled(liveTilt && service.ltfCanNudgeTilt());
@@ -1489,6 +1560,9 @@ public final class MainActivity extends Activity {
             ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN
             ||index==FmService.LIVE_GPS_REVERSAL_TOLERANCE||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.PR_WAVE_WINDOW||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        if(index==FmService.LTF_BURST_SPEED)
+            input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                |android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
         if(index==FmService.LIVE_GPS_HOLD||index==FmService.MANUAL_RECORDING_RESOLUTION||index==FmService.LTF_WAVE_LEAD)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         input.setText(displayValue(values,index));

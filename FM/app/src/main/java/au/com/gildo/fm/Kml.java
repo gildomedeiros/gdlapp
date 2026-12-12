@@ -35,17 +35,26 @@ final class Kml {
     }
 
     static void placemark(Writer out,String name,String style,GoTo.Point point,String details) throws IOException {
-        String coordinates=String.format(Locale.ROOT,"%.9f,%.9f",point.lon(),point.lat());
-        String position=String.format(Locale.ROOT,"Latitude %.9f · Longitude %.9f",point.lat(),point.lon());
-        if(Double.isFinite(point.elevation())) {
-            String elevation=String.format(Locale.ROOT,"%.3f",point.elevation());
-            coordinates+=","+elevation;
-            position+=" · Elevation "+elevation+" m";
+        placemark(out,name,style,point,details,null);
+    }
+
+    static void placemark(Writer out,String name,String style,GoTo.Point point,String details,java.time.Instant time) throws IOException {
+        String coordinates=null;
+        if(point!=null) {
+            coordinates=String.format(Locale.ROOT,"%.9f,%.9f",point.lon(),point.lat());
+            details+=String.format(Locale.ROOT,"\nLatitude %.9f · Longitude %.9f",point.lat(),point.lon());
+            if(Double.isFinite(point.elevation())) {
+                String elevation=String.format(Locale.ROOT,"%.3f",point.elevation());
+                coordinates+=","+elevation;
+                details+=" · Elevation "+elevation+" m";
+            }
         }
         out.write("<Placemark>\n<name>"+escape(name)+"</name>\n");
-        description(out,details+"\n"+position);
-        out.write("<styleUrl>#"+style+"</styleUrl>\n"+
-            "<Point><coordinates>"+coordinates+"</coordinates></Point>\n</Placemark>\n");
+        description(out,details);
+        if(time!=null) out.write("<TimeStamp><when>"+time+"</when></TimeStamp>\n");
+        out.write("<styleUrl>#"+style+"</styleUrl>\n");
+        if(coordinates!=null) out.write("<Point><coordinates>"+coordinates+"</coordinates></Point>\n");
+        out.write("</Placemark>\n");
     }
 
     static void style(Writer out,String id,String color) throws IOException {

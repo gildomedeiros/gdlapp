@@ -5,6 +5,8 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
@@ -32,6 +34,25 @@ public class LtfSetupControlsTest {
         var render=MainActivity.class.getDeclaredMethod("render");
         render.setAccessible(true);
         render.invoke(activity);
+    }
+
+    @Test public void readingsStayWithFlagsAndPreviewFollowsLiveMapOnMainScreen() throws Exception {
+        var activity=Robolectric.buildActivity(MainActivity.class).create().get();
+        var readings=(View)field(activity,"dashboardTelemetry").get(activity);
+        var screen=(LinearLayout)readings.getParent();
+        var flagRow=(View)field(activity,"videoInputFlagRow").get(activity);
+        assertSame(screen,flagRow.getParent());
+        assertTrue(screen.indexOfChild(flagRow)<screen.indexOfChild(readings));
+        var scroll=(ScrollView)screen.getChildAt(screen.indexOfChild(readings)+1);
+        var main=(LinearLayout)scroll.getChildAt(0);
+        var setup=(FieldSetupTimeline)field(activity,"setup").get(activity);
+        var calibration=setup.body(FieldSetupTimeline.Step.CALIBRATE);
+        assertEquals("Calibrate here",((Button)calibration.getChildAt(0)).getText().toString());
+        assertEquals("Go to landmark",((Button)calibration.getChildAt(1)).getText().toString());
+        var preview=(Button)field(activity,"cameraPreviewButton").get(activity);
+        assertSame(main,preview.getParent());
+        assertEquals("Live Map",((Button)main.getChildAt(main.indexOfChild(preview)-1)).getText().toString());
+        assertTrue(main.getChildAt(main.indexOfChild(preview)+1) instanceof android.widget.ImageView);
     }
 
     @Test public void liveSnapButtonSendsOnePressWithoutGpsOrCanon() throws Exception {
@@ -68,7 +89,86 @@ public class LtfSetupControlsTest {
         assertFalse(button.isEnabled());
     }
 
-    @Test public void lokoHelloAndMixedDatagramTriggerOneBurstAndHsOnCachedFix() throws Exception {
+    @Test public void liveZoomButtonsReadAndSaveTheCanonArrayInOrder() throws Exception {
+        var activity=Robolectric.buildActivity(MainActivity.class).create().get();
+        var service=Robolectric.buildService(FmService.class).create().get();
+        field(activity,"service").set(activity,service);
+        String[] initial=FmService.DEFAULTS.clone();
+        initial[CameraSettings.SCALES]="[1.8, 2.2]";
+        initial[FmService.MANUAL_CAMERA]="true";
+        var prefs=service.getSharedPreferences("fm",0);
+        SettingsFile.cache(prefs,initial);
+        SettingsFile.write(service,prefs,new SettingsFile.Snapshot(initial,"007",HotspotSettings.cached(prefs)));
+        field(service,"cameraSettings").set(service,new CameraSettings(initial));
+        field(service,"ltfRunning").set(service,true);
+        var errors=new ArrayList<String>();
+        var writer=new LtfLeadSaves((a,o)->fail("unexpected lead edit"),errors::add);
+        field(service,"ltfLeadSaves").set(service,writer);
+        render(activity);
+        var rows=(android.widget.LinearLayout)field(activity,"ltfZoomRows").get(activity);
+        assertEquals(View.VISIBLE,rows.getVisibility());
+        var first=(android.widget.LinearLayout)rows.getChildAt(0);
+        var second=(android.widget.LinearLayout)rows.getChildAt(1);
+        assertEquals("1.8",((android.widget.TextView)first.getChildAt(2)).getText().toString());
+        first.getChildAt(3).performClick(); first.getChildAt(3).performClick();
+        second.getChildAt(1).performClick();
+        var events=new ArrayList<String>();
+        writer.finish((e,v)->events.add(e));
+        assertEquals(List.of(),errors);
+        assertEquals(List.of("ltf_zoom_scale_saved","ltf_zoom_scale_saved","ltf_zoom_scale_saved"),events);
+        assertArrayEquals(new double[]{2.0,2.1},service.liveLtfZoomSettings().zoomMultipliers,0);
+        var reload=SettingsFile.read(service,prefs);
+        var disk=SettingsFile.parseDocument(SettingsFile.contents(service,prefs)).getJSONObject("settings");
+        var scales=disk.getJSONArray("Canon zoom scales");
+        assertEquals(2,scales.length());
+        assertEquals(2.0,scales.getDouble(0),0);
+        assertEquals(2.1,scales.getDouble(1),0);
+        assertEquals(initial[FmService.LTF_LEAD],SettingsFile.cached(prefs)[FmService.LTF_LEAD]);
+        assertNotNull(reload);
+        render(activity);
+        assertEquals("2.0",((android.widget.TextView)first.getChildAt(2)).getText().toString());
+        field(service,"ltfReplayRunning").set(service,true);
+        render(activity);
+        assertEquals(View.GONE,rows.getVisibility());
+    }
+
+    @Test public void liveDashboardAndMarkerWorkInVideoAndStayHiddenInReplay() throws Exception {
+        var activity=Robolectric.buildActivity(MainActivity.class).create().get();
+        var service=Robolectric.buildService(FmService.class).create().get();
+        field(activity,"service").set(activity,service);
+        field(service,"ltfRunning").set(service,true);
+        var markers=new LtfRunMarkers();
+        field(service,"ltfMarkers").set(service,markers);
+        GoTo.Trace log=(e,v)->{};
+        var gps=new Gpf(new GoTo.Point(-28,153,0),0,2000,5,90,12,()->1,log);
+        var pan=new Ltf(null,null,null,gps,()->true,()->new Gpf.AimOptions(1,false,0,0),null,
+            new Ltf.Speeds(800,9,1.1),20000,1.5,1.5,null,.5);
+        field(service,"ltfController").set(service,pan);
+        render(activity);
+        var box=(android.widget.TextView)field(activity,"dashboardTelemetry").get(activity);
+        String status=box.getText().toString();
+        for(String item:List.of("Tap-triggered HS 0","Speed-triggered HS 0","Surfer-to-mount","zoom"))
+            assertTrue(status,status.contains(item));
+        var button=(Button)field(activity,"ltfMark").get(activity);
+        assertEquals(View.VISIBLE,button.getVisibility());
+        button.performClick();
+        var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+        markers.drain((e,v)->fail("Cancel wrote "+e));
+        button.performClick();
+        dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        ((EditText)Shadows.shadowOf(dialog).getView()).setText("Board at the peak");
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        var entries=new ArrayList<String>();
+        markers.drain((e,v)->{entries.add(e); assertTrue(java.util.Arrays.asList(v).contains("Board at the peak"));});
+        assertEquals(List.of("ltf_test_marker"),entries);
+        field(service,"ltfReplayRunning").set(service,true);
+        render(activity);
+        assertEquals(View.GONE,button.getVisibility());
+        assertFalse(box.getText().toString().contains("triggered HS"));
+    }
+
+    @Test public void lokoHelloAndMixedDatagramArmHsAndTriggerOneBurst() throws Exception {
         var service=Robolectric.buildService(FmService.class).create().get();
         var loop=java.net.InetAddress.getLoopbackAddress();
         try(var ground=new java.net.DatagramSocket(0,loop); var phone=new java.net.DatagramSocket(0,loop)) {
@@ -114,10 +214,15 @@ public class LtfSetupControlsTest {
             };
             poll.invoke(service,GoTo.now(),feed);
             assertEquals(21,gps.fresh(GoTo.now()).packet());
-            assertEquals(1,events.stream().filter("ltf_takeoff"::equals).count());
+            assertEquals(1,events.stream().filter("ltf_tap_armed"::equals).count());
             shutter.syncRide(GoTo.now(),gps.rideUntil(),21L);
             pan.tick();
             assertEquals("O11",wire.get(0));
+            assertFalse(wire.contains("J1"));
+            gps.observe(LoRaTelemetry.parse("RX,GPS,22,184400,-27.999989,153.001,8,1,-80,8,0"),
+                GoTo.now(),null);
+            shutter.syncRide(GoTo.now(),gps.rideUntil(),22L);
+            pan.tick();
             assertTrue(wire.indexOf("J1")>0);
             assertTrue(events.contains("ltf_hs_kickoff_started"));
             shutter.finish(); assertEquals("O10",wire.get(wire.size()-1));

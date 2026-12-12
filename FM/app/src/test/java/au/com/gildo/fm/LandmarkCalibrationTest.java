@@ -48,6 +48,27 @@ public class LandmarkCalibrationTest {
         assertEquals("New FM session",next.reasonFor(original));
     }
 
+    @Test public void changingEitherCoordinatePairClearsCalibrationAndItsTiltConfirmation() {
+        for(int key:new int[]{8,9,18,19}) {
+            String[] values=FmService.DEFAULTS.clone();
+            values[8]="-28"; values[9]="153"; values[18]="-27.99"; values[19]="153.01";
+            new LandmarkCalibration(90,0).saveReference(values,new GoTo.Encoders(100,200));
+            var session=new LandmarkCalibration.Session(); session.captured(values);
+            values[FmService.MANUAL_CAMERA]="true";
+            var check=TargetElevationCheck.Confirmation.withoutSightCheck(Double.parseDouble(values[11]));
+            session.verifiedElevation(values,check);
+            String original=values[key];
+            values[key]=original+(original.contains(".")?"000":".000");
+            assertFalse(session.reconcile(values));
+            assertEquals(check,session.checkedElevation(values));
+            values[key]=Double.toString(Double.parseDouble(original)+.0001);
+            assertTrue(session.reconcile(values));
+            assertFalse(LandmarkCalibration.hasReference(values));
+            assertNull(session.checkedElevation(values));
+            assertEquals(key<=9?"Mount coordinates changed":"Landmark coordinates changed",session.reason());
+        }
+    }
+
     @Test public void savedReferenceIsTiedToTheCalibratedSetup() {
         assertEquals(FmService.KEYS.length,FmService.DEFAULTS.length);
         String[] calibrated=FmService.DEFAULTS.clone();

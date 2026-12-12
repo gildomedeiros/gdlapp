@@ -35,6 +35,37 @@ final class Gpf {
     private volatile long generation;
     long generation() { return generation; }
     void configureWindow(long durationMs) { windowDurationMs = durationMs; }
+    private String windowSource;
+    private long armDurationMs=5000, armUntil=-1, tapReceived=-1, armSerial, videoWindowId;
+    private double tapDistanceM=1.0;
+    private String tapType;
+    private int armSide;
+    private Fix armReference;
+
+    void configureTap(long durationMs,double distanceM) {
+        armDurationMs=durationMs;
+        tapDistanceM=distanceM;
+    }
+
+    long armSerial() { return armSerial; }
+
+    boolean tapArmed(long now) {
+        if(armUntil>=0 && now>=armUntil) {
+            log.event("ltf_tap_expired","tapReceivedMs",tapReceived,"untilMs",armUntil,"checkedMs",now);
+            clearArm();
+        }
+        return armUntil>=0;
+    }
+
+    // An armed tap and the ride it opens share one recording owner.
+    long videoWindowId() { return videoWindowId; }
+    long videoUntil(long now) { return tapArmed(now)?armUntil:rideUntil(); }
+
+    private void clearArm() {
+        armUntil=-1;
+        armReference=null;
+    }
+    String windowSource() { return windowSource; }
     long windowId() { return windowId; }
 
     Gpf(GoTo.Point pivot, double elevation, double maxAge, double minimumRange, double jumpKmh,
@@ -51,6 +82,7 @@ final class Gpf {
 
     void reset() {
         generation++;
+        clearArm();
         accepted = rejected = null;
         latest = null;
         lastSender = lastRide = lastMoveRide = lastOppositeRide = -1;
@@ -59,16 +91,51 @@ final class Gpf {
     long rideUntil() { return lastRide < 0 ? -1 : lastRide + windowDurationMs; }
 
     void tapTakeoff(long received,String type) {
-        boolean opening=!inWaveWindow(received,windowDurationMs);
-        if(opening) {
-            windowId++;
-            lastRide=received;
-            if(moveSide!=0) lastMoveRide=received;
-        }
         Fix fix=fresh(received);
-        log.event("ltf_takeoff","source",type,"opened",opening,"waveWindowId",windowId,
-            "receivedMs",received,"untilMs",rideUntil(),"packet",fix==null?null:fix.packet(),
-            "fixAgeMs",fix==null?null:received-fix.received(),"inRange",fix!=null && fix.inRange());
+        if(inWaveWindow(received,windowDurationMs)) {
+            log.event("ltf_takeoff","source",type,"opened",false,"waveWindowId",windowId,
+                "receivedMs",received,"untilMs",rideUntil(),"packet",fix==null?null:fix.packet());
+            return;
+        }
+        if(!tapArmed(received)) videoWindowId++;
+        armSerial++;
+        tapReceived=received;
+        armUntil=received+armDurationMs;
+        tapType=type;
+        armSide=selectedSide.getAsInt();
+        armReference=fix!=null && fix.inRange()?fix:null;
+        log.event("ltf_tap_armed","source",type,"receivedMs",received,"untilMs",armUntil,
+            "selectedSide",armSide,"thresholdM",tapDistanceM,"packet",armReference==null?null:armReference.packet());
+    }
+
+    private void evaluateArmedFix(Fix fix,Fix previous) {
+        if(!tapArmed(fix.received())) return;
+        if(!fix.inRange()) { armReference=null; return; }
+        int side=selectedSide.getAsInt();
+        if(armReference==null || side!=armSide || previous==null || fix.received()-previous.received()>maxAge) {
+            armReference=fix;
+            armSide=side;
+        }
+        var origin=armReference.raw();
+        var p=fix.raw();
+        double turn=Geo.delta(Geo.bearing(pivot.lat(),pivot.lon(),p.lat(),p.lon()),
+            Geo.bearing(pivot.lat(),pivot.lon(),origin.lat(),origin.lon()));
+        double range=Geo.distance(pivot.lat(),pivot.lon(),p.lat(),p.lon());
+        double distance=side*range*Math.sin(Math.toRadians(turn));
+        boolean qualifies=distance>=tapDistanceM;
+        log.event("ltf_tap_distance","packet",fix.packet(),"referencePacket",armReference.packet(),
+            "tapReceivedMs",tapReceived,"receivedMs",fix.received(),"selectedSide",side,"sidewaysM",distance,
+            "thresholdM",tapDistanceM,"decision",qualifies?"start HS":distance<0?"advance reference":"wait");
+        if(distance<0) armReference=fix;
+        if(!qualifies) return;
+        windowId++;
+        windowSource=tapType;
+        lastRide=fix.received();
+        if(moveSide==side) lastMoveRide=lastRide;
+        log.event("ltf_takeoff","source",tapType,"opened",true,"waveWindowId",windowId,
+            "tapReceivedMs",tapReceived,"receivedMs",lastRide,"untilMs",rideUntil(),"packet",fix.packet(),
+            "referencePacket",armReference.packet(),"sidewaysM",distance,"thresholdM",tapDistanceM);
+        clearArm();
     }
 
     void observe(LoRaTelemetry fix, long received, String rejection) {
@@ -140,9 +207,15 @@ final class Gpf {
             if (moveSide != 0 && direction == moveSide) lastMoveRide = received;
             if (direction == side) {
                 boolean opening=!inWaveWindow(received,windowDurationMs);
-                if (opening) windowId++;
+                Long armedTap=tapArmed(received)?tapReceived:null;
+                if (opening) {
+                    if(armedTap==null) videoWindowId++;
+                    windowId++;
+                    windowSource="speed";
+                }
+                clearArm();
                 lastRide = received;
-                log.event("ltf_takeoff","source","speed","opened",opening,"waveWindowId",windowId,
+                log.event("ltf_takeoff","source","speed","opened",opening,"waveWindowId",windowId,"armedTapReceivedMs",armedTap,
                     "receivedMs",received,"untilMs",rideUntil(),"packet",fix.sequence,"groundKmh",kmh,
                     "thresholdKmh",rideKmh,"selectedSide",side);
                 timer = "pan";
@@ -155,7 +228,9 @@ final class Gpf {
                 "selectedSide", side > 0 ? "CW" : "ACW", "groundKmh", kmh, "timer", timer,
                 "receivedMs", received, "activeMoveSide", moveSide, "extendsActivePan", direction != 0 && direction == moveSide);
         }
-        latest = new Fix(fix.sequence, received, point, inRange, riding);
+        Fix next = new Fix(fix.sequence, received, point, inRange, riding);
+        evaluateArmedFix(next,latest);
+        latest=next;
         log.event("gpf_accepted", "packet", fix.sequence, "groundKmh", kmh,
             "waveRide", riding, "insideMinimum", !latest.inRange(),
             "frozenFromPacket", freezeCoordinates && frozenPosition != null ? frozenPosition.sequence : null);

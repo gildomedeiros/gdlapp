@@ -154,7 +154,16 @@ final class CameraZoomReader {
             ? "Automatic zoom waiting for Live Tracking; reading zoom" : zoomStatus;
         return status+"\n"+controlStatus+"\n"+clockStatus+readback+"\n"+width+(source.get()==VideoInput.CANON?"\n"+recordingStatus:"");
     }
-    private void read(){
+    void refreshLtfZoom(long session,CameraSettings saved) {
+        if(session<0 || saved.manual || !saved.autoZoom || !source.get().usesCanonControls()) return;
+        execute(()->{
+            if(settings.get()!=saved || input.get().aimingSession!=session) return;
+            try { read(session); } finally { refreshDisplay(); }
+        });
+    }
+
+    private void read() { read(-1); }
+    private void read(long zoomOnlySession){
         if(closing || closed || settings.get().manual)return;
         if(source.get()==VideoInput.PHONE) {
             if(trackingStop.needed()) sendRecordingStop("Previous Canon session ended");
@@ -173,13 +182,13 @@ final class CameraZoomReader {
         LtfSnapShutter photos=photoCapture.get();
         // A previous Video Stop must still be serviced during photo setup.
         if(photos!=null && !photos.zoomAllowed() && !trackingStop.needed() && movies==null) return;
-        readRecording(wifi,s);
+        if(zoomOnlySession<0) readRecording(wifi,s);
         if(closing || closed || sxDisabled())return;
         photos=photoCapture.get();
-        if(photos==null || photos.zoomAllowed()) readZoom(wifi,s,url,photos);
+        if(photos==null || photos.zoomAllowed()) readZoom(wifi,s,url,photos,zoomOnlySession);
     }
 
-    private void readZoom(Network wifi,CameraSettings s,String url,LtfSnapShutter photos) {
+    private void readZoom(Network wifi,CameraSettings s,String url,LtfSnapShutter photos,long zoomOnlySession) {
         long began=SystemClock.elapsedRealtime();HttpURLConnection c=null;
         try{
             log.record("camera_zoom_request","url",url,"method","GET");status="Reading camera zoom";
@@ -203,6 +212,7 @@ final class CameraZoomReader {
             if(photos!=photoCapture.get() || (photos!=null && !photos.zoomAllowed())) return;
             if(ability!=null){
                 ZoomPlan.Input gps=input.get();
+                if(zoomOnlySession>=0 && gps.aimingSession!=zoomOnlySession) return;
                 controlZoom(wifi,s,url,zoom,ability,gps,()->{
                     ZoomPlan.Input latest=input.get();
                     return latest.canSendFor(gps.aimingSession) && latest.zoomFactor==gps.zoomFactor
@@ -212,7 +222,7 @@ final class CameraZoomReader {
             else {zoomStatus="Zoom waiting for camera limits";log.record("camera_zoom_skipped","reason","Camera ability missing");}
             String clockKey=url+"@"+wifi.toString();
             if(!clockKey.equals(clockConnection)){clockConnection=clockKey;clockDone=false;clockAttempt=0;clockStatus="Clock awaiting synchronisation";}
-            if(!closing&&!clockDone&&(clockAttempt==0||SystemClock.elapsedRealtime()-clockAttempt>=60000)
+            if(zoomOnlySession<0&&!closing&&!clockDone&&(clockAttempt==0||SystemClock.elapsedRealtime()-clockAttempt>=60000)
                     && (photos==null || photos.zoomAllowed()))syncClock(wifi,s,photos);
 
         }catch(Exception e){

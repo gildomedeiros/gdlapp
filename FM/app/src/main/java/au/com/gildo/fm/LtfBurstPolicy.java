@@ -55,12 +55,12 @@ final class LtfBurstPolicy {
     Burst fix(long now,long received,long packet,boolean inRange,double speed,double realGap,boolean wave) {
         if(now<received || now-received>maxAge || !inRange) return null;
         boolean entry=false;
-        if(Double.isFinite(realGap)) {
+        if(entryHoldMs>0 && Double.isFinite(realGap)) {
             boolean within=Math.abs(realGap)<=tolerance;
             entry=within && !inside && !wave;
             inside=within;
         }
-        boolean fast=Double.isFinite(speed) && speed>threshold;
+        boolean fast=threshold>0 && Double.isFinite(speed) && speed>threshold;
         if(!fast && !entry) return null;
         long hold=fast?speedHoldMs:entryHoldMs;
         if(received+hold<=now) return null;

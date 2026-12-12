@@ -1,14 +1,16 @@
 ```text
-FM 0.1.159 | LTF > SNAP ON GTI | Default settings
+FM 0.1.162 | LTF > SNAP ON GTI | Factory defaults
 
 Condition and exact setting name             | Triggers HS pan?                         | Triggers burst?
+---------------------------------------------+------------------------------------------+-----------------------------------------
+Start live LTF in SNAP ON GTI mode.          | No.                                      | One 0.5 s shutter cable test.
 ---------------------------------------------+------------------------------------------+-----------------------------------------
 Surfer is 20 m off the camera's aim line,    | No. GOTOF can pan to frame the surfer.   | No.
 paddling slowly. Ride window is closed.      |                                          |
 ---------------------------------------------+------------------------------------------+-----------------------------------------
-Before takeoff, surfer enters or re-enters   | No.                                      | Yes. One burst per entry.
-LTF pan aim tolerance (m) = 1.5              |                                          | LTF aim-entry burst hold (s) = 3
-Even slow drifting counts.                   |                                          | Staying inside gives no new burst.
+Before takeoff, the surfer drifts into or    | No. GOTOF still uses the 1.5 m setting   | No burst from entry or re-entry.
+re-enters the 1.5 m band around the aim line.| to check displacement from its saved     | LTF aim-entry burst hold (s) = 0
+LTF pan aim tolerance (m) = 1.5              | GPS reference.                           | Set a positive hold to enable it.
 ---------------------------------------------+------------------------------------------+-----------------------------------------
 Surfer moves in the CHOSEN direction above   | Yes. Opens the ride window. First HS     | Yes. Starts at takeoff, even at 13 km/h.
 LTF wave ride speed threshold (km/h) = 12    | can start even if the camera is already  | LTF wave window duration (s) = 60
@@ -51,6 +53,11 @@ moves ahead again in the SAME ride window.   | Stop-at-target applies immediatel
 Ride window expires without another          | HS stops. GOTOF can resume framing.      | Releases once the ride window and any
 qualifying fix.                              |                                          | independent shutter hold have expired.
 ---------------------------------------------+------------------------------------------+-----------------------------------------
+
+First HS speed follows the trigger that opened the ride window. A Heltec tap uses the
+current surfer-to-mount range with LTF HS restart speed (km/h at the surfer) and
+LTF HS restart speed multiplier. GPS speed uses LTF first HS pan speed (× sidereal).
+A later HS restart in either window uses the current range.
 
 The 3 s kickoff adds no wait before HS or burst. If GOTOF is already panning in the chosen
 direction, it can finish first. An opposing GOTOF must stop before HS starts. The shutter

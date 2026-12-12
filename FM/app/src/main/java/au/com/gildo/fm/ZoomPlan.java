@@ -11,14 +11,17 @@ final class ZoomPlan {
     static final class Input {
         final double distance;
         final long ageMs,aimingSession;
-        final boolean valid;
+        final boolean valid,liveLtf;
         final double zoomFactor;
         Input(double distance,long ageMs,boolean valid,long aimingSession) {
             this(distance,ageMs,valid,aimingSession,1);
         }
         Input(double distance,long ageMs,boolean valid,long aimingSession,double zoomFactor) {
+            this(distance,ageMs,valid,aimingSession,zoomFactor,false);
+        }
+        Input(double distance,long ageMs,boolean valid,long aimingSession,double zoomFactor,boolean liveLtf) {
             this.distance=distance;this.ageMs=ageMs;this.valid=valid;this.aimingSession=aimingSession;
-            this.zoomFactor=zoomFactor;
+            this.zoomFactor=zoomFactor;this.liveLtf=liveLtf;
         }
         boolean canSendFor(long session) {
             return session>=0&&aimingSession==session&&valid&&Double.isFinite(distance)&&distance>0;
@@ -33,13 +36,26 @@ final class ZoomPlan {
         for(int i=0;i<parts.length;i++){
             try{result[i]=Double.parseDouble(parts[i].trim());}catch(Exception e){throw new IllegalArgumentException("Enter comma-separated decimal zoom values");}
             double n=result[i];
-            if(!Double.isFinite(n)||n<(multipliers?.5:1)||n>(multipliers?7:65)||
+            if(!Double.isFinite(n)||n<(multipliers?MIN_SCALE_TENTHS/10.0:1)||n>(multipliers?MAX_SCALE_TENTHS/10.0:65)||
                 (multipliers&&Math.abs(n*10-Math.rint(n*10))>1e-8))
                 throw new IllegalArgumentException(multipliers?"Multipliers must be 0.5–7.0 in 0.1 increments":"Band zoom must be 1–65x");
             if(!multipliers&&i>0&&n<result[i-1])throw new IllegalArgumentException("Band zoom must not decrease with distance");
         }
         return result;
     }
+    static final int MIN_SCALE_TENTHS=5, MAX_SCALE_TENTHS=70;
+
+    static String stepScale(String saved,int slot,int slots,int direction) {
+        if(direction!=-1 && direction!=1) throw new IllegalArgumentException("Expected one zoom scale step");
+        double[] scales=parse(saved,true);
+        if(scales.length!=slots || slot<0 || slot>=slots)
+            throw new IllegalArgumentException("Canon zoom scale list changed. Try again.");
+        long next=Math.round(scales[slot]*10)+direction;
+        if(next<MIN_SCALE_TENTHS || next>MAX_SCALE_TENTHS) return saved;
+        scales[slot]=next/10.0;
+        return Arrays.toString(scales);
+    }
+
     static double raw(double optical){return new ZoomMapping(ZoomMapping.DEFAULT).raw(optical);}
     static double optical(double raw){return new ZoomMapping(ZoomMapping.DEFAULT).optical(raw);}
     static double width(double distance,double optical){return distance*1.648/optical;}
@@ -55,7 +71,9 @@ final class ZoomPlan {
         return Math.abs(gps.distance*s.wideFrameFactor/s.zoomMapping.optical(current)-desired)<=desired*.05;
     }
     Decision decide(CameraSettings s,Input input,long now,int min,int max,int step){
-        String next=input.aimingSession+"/"+s.zoomMode+"/"+s.values.get("zoomBands")+"/"+s.values.get("zoom_scales")+"/"+s.zoomSwitchSeconds+"/"+s.desiredFrameWidthMetres+"/"+s.wideFrameFactor+"/"+s.values.get("zoomMapping");
+        // In live LTF, editing a slot preserves the scale interval and the selected distance band.
+        String scaleKey=input.liveLtf?"slots="+s.zoomMultipliers.length:s.values.get("zoom_scales");
+        String next=input.aimingSession+"/"+s.zoomMode+"/"+s.values.get("zoomBands")+"/"+scaleKey+"/"+s.zoomSwitchSeconds+"/"+s.desiredFrameWidthMetres+"/"+s.wideFrameFactor+"/"+s.values.get("zoomMapping");
         if(!next.equals(key)){key=next;began=now;band=-1;}
         Map<String,Object> f=new LinkedHashMap<>();
         f.put("zoomMode",s.zoomMode);f.put("autoFit",s.zoomMode.equals("auto-fit"));f.put("settings",s.values);

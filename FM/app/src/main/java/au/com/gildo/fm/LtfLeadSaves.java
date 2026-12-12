@@ -6,9 +6,8 @@ import java.util.function.Consumer;
 /** Ordered settings-file writes off the mount and UI threads. Trace writes stay on the mount worker. */
 final class LtfLeadSaves {
     interface Store { void write(String action,Gpf.AimOptions selection) throws Exception; }
-    private record Result(String action,Gpf.AimOptions selection,String error) {}
     private final ExecutorService writer=Executors.newSingleThreadExecutor();
-    private final ConcurrentLinkedQueue<Result> results=new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<Consumer<GoTo.Trace>> results=new ConcurrentLinkedQueue<>();
     private final Store store;
     private final Consumer<String> show;
     LtfLeadSaves(Store store,Consumer<String> show) { this.store=store; this.show=show; }
@@ -25,14 +24,30 @@ final class LtfLeadSaves {
             String error=null;
             try { store.write(action,o); }
             catch(Exception ex) { error=ex.toString(); show.accept("LTF lead change not saved · "+error); }
-            results.add(new Result(action,o,error));
+            String reason=error;
+            results.add(log->log.event(reason==null?"ltf_lead_saved":"ltf_lead_not_saved",
+                "action",action,"selectionId",o.revision(),"selectedLeadM",o.leadM(),
+                "useLead",o.useLead(),"enableLeadAfterTakeoff",o.leadAfterTakeoff(),"reason",reason));
+        });
+    }
+    void submitZoom(int slot,int direction,long pressedMs,Callable<String> save) {
+        writer.execute(()->{
+            try {
+                String scales=save.call();
+                var array=scales==null?null:new org.json.JSONArray(scales);
+                results.add(log->log.event(array==null?"ltf_zoom_scale_limit":"ltf_zoom_scale_saved",
+                    "slot",slot+1,"step",direction/10.0,"pressedMs",pressedMs,"canonZoomScales",array));
+            } catch(Exception failure) {
+                String reason=failure.toString();
+                show.accept("LTF zoom scale could not be saved · "+reason);
+                results.add(log->log.event("ltf_zoom_scale_not_saved","slot",slot+1,"step",direction/10.0,
+                    "pressedMs",pressedMs,"reason",reason));
+            }
         });
     }
     void drain(GoTo.Trace log) {
-        Result r;
-        while((r=results.poll())!=null) log.event(r.error==null?"ltf_lead_saved":"ltf_lead_not_saved",
-            "action",r.action,"selectionId",r.selection.revision(),"selectedLeadM",r.selection.leadM(),
-            "useLead",r.selection.useLead(),"enableLeadAfterTakeoff",r.selection.leadAfterTakeoff(),"reason",r.error);
+        Consumer<GoTo.Trace> event;
+        while((event=results.poll())!=null) event.accept(log);
     }
     void finish(GoTo.Trace log) throws InterruptedException {
         writer.shutdown();

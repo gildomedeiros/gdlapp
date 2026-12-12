@@ -43,7 +43,27 @@ public class LtfBurstTest {
         assertNotNull(policy.fix(5000,5000,4,true,15,Double.NaN,false));
         policy.reset();assertNull(policy.latest());
     }
-    private List<String> motorTrace(boolean photos,int side) {
+    @Test public void zeroEntryHoldSkipsEntriesWhileSpeedTapAndRideStillRequestBursts() {
+        var burst=new LtfBurstPolicy(8,6000,2000,0,1.5,2000);
+        assertNull(burst.fix(0,0,1,true,0,1.5,false));
+        assertNull(burst.fix(500,500,2,true,0,2,false));
+        assertNull(burst.fix(1000,1000,3,true,8,1,false));
+        assertNull(burst.latest());
+        var tap=burst.tap(1100,1100);
+        assertEquals("tap",tap.trigger()); assertEquals(3100,tap.until());
+        burst.fix(1500,1500,4,true,0,3,false);
+        assertNull(burst.fix(2000,2000,5,true,0,1,false));
+        assertSame(tap,burst.latest());
+        burst.fix(2500,2500,6,true,0,3,false);
+        var speed=burst.fix(3000,3000,7,true,9,1,false);
+        assertEquals("speed",speed.trigger()); assertEquals(9000,speed.until());
+        assertEquals(tap.id(),speed.id());
+        burst.ride(3300,23300,7L);
+        assertEquals("wave",burst.latest().trigger()); assertEquals(23300,burst.latest().until());
+        assertEquals(speed.id(),burst.latest().id());
+    }
+
+    private List<String> motorTrace(boolean photos,int side,long entryHoldMs) {
         var commands=new ArrayList<String>();
         long[] t={1000}; int mid=0x800000;
         var sim=new ReplayMount(()->t[0],mid,mid);
@@ -59,7 +79,7 @@ public class LtfBurstTest {
         var lt=new Ltf(motor,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
             new GoTo.Reference(pivot,0,0,mid,mid,1,-1),g,()->true,()->options,ReplayMount.PAN,
             new Ltf.Speeds(800,9,1.1),20_000,1.5,1.5,1000,.5);
-        var burst=new LtfBurstPolicy(8,6000,6000,3000,1.5,2000);
+        var burst=new LtfBurstPolicy(8,6000,6000,entryHoldMs,1.5,2000);
         if(photos) {
             var snap=new LtfSnapShutter(motor,burst,owner->{});
             lt.enableSnap(snap,()->{});
@@ -81,7 +101,11 @@ public class LtfBurstTest {
         return commands;
     }
     @Test public void cameraObserverLeavesEveryMountCommandIdenticalCwAndAcw(){
-        for(int side:new int[]{1,-1}) assertEquals(motorTrace(false,side),motorTrace(true,side));
+        for(int side:new int[]{1,-1}) {
+            var video=motorTrace(false,side,0);
+            assertEquals(video,motorTrace(true,side,0));
+            assertEquals(video,motorTrace(true,side,3000));
+        }
     }
     @Test public void videoAndSnapModeCalculateSameZoomTarget(){
         for(String mode:new String[]{"bands","auto-fit","off"}){
@@ -126,11 +150,25 @@ public class LtfBurstTest {
 
     @Test public void oldSettingsMigrateAndPhotoOnlyFieldsDoNotBlockVideoLtOrLtg2() throws Exception {
         var values=FmService.DEFAULTS.clone();values[FmService.LTF_BURST_SPEED]="3";values[FmService.LTF_BURST_HOLD]="1";
+        values[FmService.LTF_ENTRY_HOLD]="3";
         var migrated=SettingsFile.decode(new JSONObject(),values);
-        assertEquals("20",migrated[FmService.LTF_BURST_SPEED]);assertEquals("6",migrated[FmService.LTF_BURST_HOLD]);
+        assertEquals("-1",migrated[FmService.LTF_BURST_SPEED]);assertEquals("6",migrated[FmService.LTF_BURST_HOLD]);
         assertEquals("6",migrated[FmService.LTF_SNAP_HOLD]);
-        assertEquals("3",migrated[FmService.LTF_ENTRY_HOLD]);
-        for(int i:new int[]{FmService.LTF_ENTRY_HOLD,FmService.LTF_SNAP_HOLD}) {
+        assertEquals("0",FmService.DEFAULTS[FmService.LTF_ENTRY_HOLD]);
+        assertEquals("0",migrated[FmService.LTF_ENTRY_HOLD]);
+        for(String hold:new String[]{"0","2","3","0.001"}) {
+            String key=FmService.KEYS[FmService.LTF_ENTRY_HOLD];
+            var loaded=SettingsFile.readSnapshot(new JSONObject().put(key,hold),values);
+            assertEquals(hold,loaded.values()[FmService.LTF_ENTRY_HOLD]);
+            assertEquals(hold,loaded.document().getJSONObject("settings").getString(key));
+            FmService.validateEditedField(loaded.values(),FmService.LTF_ENTRY_HOLD);
+            assertEquals("",FmService.burstSettingsBlock(loaded.values()));
+        }
+        for(String hold:new String[]{"-1","0.0001","NaN","2147484"}) {
+            var invalid=migrated.clone();invalid[FmService.LTF_ENTRY_HOLD]=hold;
+            assertFalse(FmService.burstSettingsBlock(invalid).isEmpty());
+        }
+        for(int i:new int[]{FmService.LTF_BURST_HOLD,FmService.LTF_SNAP_HOLD}) {
             var invalid=migrated.clone();invalid[i]="0";
             assertEquals("",FmService.ltfSettingsBlock(invalid));
             assertTrue(FmService.burstSettingsBlock(invalid).contains(FmService.KEYS[i]));

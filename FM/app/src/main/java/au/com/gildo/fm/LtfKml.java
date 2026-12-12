@@ -12,9 +12,12 @@ final class LtfKml {
         Kml.open(out,name,"LTF GPS inputs, commanded pan targets and measured camera headings. A heading line reaches the surfer's range.");
         Kml.style(out,"raw","ffffaf40");
         Kml.style(out,"event","ff0099ff");
+        Kml.style(out,"heltecTap","ff00cc33");
+        Kml.style(out,"hsConfirmed","ffff6600");
         Kml.lineStyle(out,"route","ff228855");
         Kml.lineStyle(out,"heading","ffff5500");
         Kml.lineStyle(out,"aim","ff0077cc");
+        var takeoffs=new LtfKmlTakeoffs();
         for (Layer layer:Layer.values()) {
             out.write("<Folder><name>"+switch(layer) {
                 case ROUTE -> "Mount, landmark and accepted GPS path";
@@ -22,16 +25,17 @@ final class LtfKml {
                 case MOTOR -> "Pan starts, aim targets and encoder headings";
                 case EVENTS -> "GPS bounces and opposite-direction zoom triggers";
             }+"</name>\n");
-            renderLayer(source,out,layer);
+            renderLayer(source,out,layer,layer==Layer.EVENTS?takeoffs:null);
             out.write("</Folder>\n");
         }
+        takeoffs.write(out);
         Kml.close(out);
     }
 
-    private static void renderLayer(File file,Writer out,Layer layer) throws IOException {
+    private static void renderLayer(File file,Writer out,Layer layer,LtfKmlTakeoffs takeoffs) throws IOException {
         boolean path=false;
         GoTo.Point pivot=null,raw=null,previous=null,before=null;
-        long rawId=-1,rawTime=0,previousTime=0,beforeTime=0;
+        long rawId=-1,acceptedId=-1,rawTime=0,previousTime=0,beforeTime=0;
         String segment="";
         try(var in=Files.newBufferedReader(file.toPath(),StandardCharsets.UTF_8)) {
             String line;
@@ -42,10 +46,11 @@ final class LtfKml {
                 try { j=new JSONObject(line); } catch(JSONException malformed) { continue; }
                 String e=j.optString("event");
                 if(e.equals("ltf_replay_source")) segment=" ["+j.optString("sourceRun")+"]";
-                if(e.equals("ltf_start")||e.equals("ltf_replay_start")||e.equals("gpf_reset")) {
+                if(takeoffs!=null) takeoffs.observe(e,j,segment,acceptedId,previous);
+                if(e.equals("ltf_start")||e.equals("ltf_replay_start")||e.equals("gpf_reset")||e.equals("ltf_replay_source")) {
                     if(path) { endPath(out); path=false; }
-                    raw=previous=before=null; rawId=-1;
-                    if(e.equals("gpf_reset")) continue;
+                    raw=previous=before=null; rawId=acceptedId=-1;
+                    if(e.equals("gpf_reset")||e.equals("ltf_replay_source")) continue;
                     JSONArray s=j.optJSONArray("settings");
                     pivot=point(j,"mountLatitude","mountLongitude");
                     if(pivot==null) pivot=point(s,8,9);
@@ -75,7 +80,7 @@ final class LtfKml {
                             mark(out,"GPS bounce #"+id+segment,raw,"Returned to an earlier coordinate within 5 s");
                         before=previous;beforeTime=previousTime;
                     }
-                    previous=raw;previousTime=rawTime;
+                    previous=raw;previousTime=rawTime;acceptedId=id;
                 } else if(layer==Layer.EVENTS && e.equals("gpf_fast_direction") && "zoom".equals(j.optString("timer")) && id==rawId) {
                     mark(out,"Zoom trigger #"+id+segment,raw,"Opposite "+j.optString("direction")+" at "+j.optDouble("groundKmh")+" km/h. Optical change is not confirmed by this event.");
                 } else if(layer==Layer.MOTOR && pivot!=null) {
@@ -101,7 +106,7 @@ final class LtfKml {
         if(path) endPath(out);
     }
 
-    private static GoTo.Point point(JSONObject j,String lat,String lon) {
+    static GoTo.Point point(JSONObject j,String lat,String lon) {
         return point(j.optDouble(lat),j.optDouble(lon));
     }
     private static GoTo.Point point(JSONArray a,int lat,int lon) {
