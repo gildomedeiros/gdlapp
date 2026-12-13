@@ -47,9 +47,9 @@ final class Ltf {
     private final Speeds speeds;
     private GoTo.PanTiming timing;
     private long lastStartedHsWindow = -1;
-    record HsCounts(int tap,int speed) {}
-    private volatile HsCounts hsCounts=new HsCounts(0,0);
-    HsCounts hsCounts() { return hsCounts; }
+    record HsCounts(int tapStarts,int receivedTaps,int speedStarts) {}
+    private volatile int tapHsStarts, speedHsStarts;
+    HsCounts hsCounts() { return new HsCounts(tapHsStarts,gps.receivedTaps(),speedHsStarts); }
     private long kickoffMs, kickoffUntil = -1;
     void setKickoffMs(long duration) { kickoffMs=duration; }
     private Gpf.Fix idleLogged, activeTargetFix;
@@ -426,8 +426,10 @@ final class Ltf {
             "aimLatitude", aim.lat(), "aimLongitude", aim.lon(), "gotoToleranceM", gotoTolerance));
         if (wave) {
             lastStartedHsWindow=windowId;
-            if (!restart) hsCounts=tapOpened ? new HsCounts(hsCounts.tap()+1,hsCounts.speed())
-                : new HsCounts(hsCounts.tap(),hsCounts.speed()+1);
+            if (!restart) {
+                if (tapOpened) tapHsStarts++;
+                else speedHsStarts++;
+            }
         }
         kickoffUntil=kickoff?ack+kickoffMs:-1;
         if(kickoff) mount.trace.event("ltf_hs_kickoff_started","waveWindowId",windowId,"packet",fix.packet(),
@@ -435,7 +437,7 @@ final class Ltf {
         mount.trace.event("ltf_pan_start_ack","mode",pan.name(),"packet",source.packet(),"decisionPacket",fix.packet(),
             "aimSourcePacket",source.packet(),"selectionId",options.revision(),"signedLeadM",gps.signedLead(applied),"replyMs",ack,
             "waveWindowId",wave?windowId:null,"takeoffSource",wave?opener:null,"firstHsInWindow",wave && !restart,
-            "tapHsStarts",hsCounts.tap(),"speedHsStarts",hsCounts.speed());
+            "tapHsStarts",tapHsStarts,"speedHsStarts",speedHsStarts);
         if (check != null) acceptReference(fix,source,options,check,"GoTo Start acknowledged");
     }
 

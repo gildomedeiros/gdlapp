@@ -39,6 +39,8 @@ final class Gpf {
     private long armDurationMs=5000, armUntil=-1, tapReceived=-1, armSerial, videoWindowId;
     private double tapDistanceM=1.0;
     private String tapType;
+    private volatile int receivedTaps;
+    int receivedTaps() { return receivedTaps; }
     private int armSide;
     private Fix armReference;
 
@@ -91,6 +93,7 @@ final class Gpf {
     long rideUntil() { return lastRide < 0 ? -1 : lastRide + windowDurationMs; }
 
     void tapTakeoff(long received,String type) {
+        receivedTaps++;
         Fix fix=fresh(received);
         if(inWaveWindow(received,windowDurationMs)) {
             log.event("ltf_takeoff","source",type,"opened",false,"waveWindowId",windowId,
@@ -123,10 +126,14 @@ final class Gpf {
         double range=Geo.distance(pivot.lat(),pivot.lon(),p.lat(),p.lon());
         double distance=side*range*Math.sin(Math.toRadians(turn));
         boolean qualifies=distance>=tapDistanceM;
+        boolean updateReference=armReference!=fix && distance<=0;
+        String decision=qualifies?"start HS":"wait";
+        if(updateReference) decision=distance==0?"refresh reference":"advance reference";
         log.event("ltf_tap_distance","packet",fix.packet(),"referencePacket",armReference.packet(),
+            "referenceReceivedMs",armReference.received(),
             "tapReceivedMs",tapReceived,"receivedMs",fix.received(),"selectedSide",side,"sidewaysM",distance,
-            "thresholdM",tapDistanceM,"decision",qualifies?"start HS":distance<0?"advance reference":"wait");
-        if(distance<0) armReference=fix;
+            "thresholdM",tapDistanceM,"decision",decision);
+        if(updateReference) armReference=fix;
         if(!qualifies) return;
         windowId++;
         windowSource=tapType;
@@ -134,7 +141,8 @@ final class Gpf {
         if(moveSide==side) lastMoveRide=lastRide;
         log.event("ltf_takeoff","source",tapType,"opened",true,"waveWindowId",windowId,
             "tapReceivedMs",tapReceived,"receivedMs",lastRide,"untilMs",rideUntil(),"packet",fix.packet(),
-            "referencePacket",armReference.packet(),"sidewaysM",distance,"thresholdM",tapDistanceM);
+            "referencePacket",armReference.packet(),"referenceReceivedMs",armReference.received(),
+            "sidewaysM",distance,"thresholdM",tapDistanceM);
         clearArm();
     }
 

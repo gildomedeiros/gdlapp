@@ -19,6 +19,8 @@
 .paddle-explanations p{margin:0;padding:.7rem 1rem;border-left:4px solid #28794a;background:#eaf7ee}
 .paddle-explanations .paddle-risk{border-color:#b42318;background:#fff1f1}
 .vt-movement-report{display:block;width:100%;height:76vh;min-height:28rem;border:1px solid #d9e3e0;border-radius:8px;background:white;box-sizing:border-box}
+.ltf-tap-replay{display:block;width:100%;height:38rem;border:1px solid #c7dad3;border-radius:8px;box-sizing:border-box}
+@media(max-width:620px){.ltf-tap-replay{height:53rem}}
 .surf-session-table{font-size:.94rem;line-height:1.4}
 .surf-session-table :is(th,td){padding:.55rem;overflow-wrap:break-word}
 @media screen and (max-width:800px){
@@ -30,6 +32,16 @@
 </style>
 <style>body{font:16px/1.55 system-ui;color:#172827;background:#f5f8f7;margin:24px}main{max-width:1100px;margin:auto}h1{margin-bottom:0}h2{margin-top:32px}table{width:100%;border-collapse:collapse;background:white}th,td{padding:10px 13px;border:1px solid #d9e3e0;text-align:left;vertical-align:top}th{background:#e6efed}tr:nth-child(even) td{background:#f7faf9}.flow{overflow:auto}.flow table{min-width:690px}.flow td:nth-child(4){width:45%;background:#edf5f2}.axis-flow table{min-width:1070px}.axis-flow td:nth-child(4),.axis-flow td:nth-child(5){width:26%;background:#edf5f2}li+li{margin-top:6px}.gti-commands{margin:8px 0;padding-left:24px}.gti-commands code{white-space:nowrap}.ref{font:600 .78rem system-ui;color:#245b52;white-space:nowrap;margin-right:.4em}.component-figure{margin:1rem 0;background:#fff;border:1px solid #d9e3e0;border-radius:8px;overflow:hidden}.component-figure figcaption{padding:.65rem .9rem;border-bottom:1px solid #e6efed;color:#304d46}.component-scroll{overflow:auto}.component-scroll svg{display:block;width:100%;min-width:56rem;height:auto}.component-scroll svg a:hover text,.component-scroll svg a:focus text{text-decoration:underline}.gp-rules table{min-width:1080px;table-layout:fixed}.gp-rules th:nth-child(1){width:4%}.gp-rules th:nth-child(2){width:20%}.gp-rules th:nth-child(3){width:31%}.gp-rules th:nth-child(4){width:21%}.gp-rules td:nth-child(4){width:auto;background:inherit}.gp-rules code{overflow-wrap:anywhere}</style></head>
 <body><main><h1>FM Design</h1>
+<section aria-labelledby="ltf-167">
+<h2 id="ltf-167">FM 0.1.167 · Latest tap reference at the same bearing</h2>
+<p>While a Heltec tap is armed, LTF keeps one reference fix. With CW selected, a fix farther ACW or exactly on the current reference bearing becomes the reference for the next check. With ACW selected the directions swap. A small move toward the selected side keeps the reference in place so later movement can reach <strong>LTF tap HS start distance (m)</strong>.</p>
+<p>In the tap replay’s <strong>Fix-by-fix displacement</strong> table, <strong>Ref fix</strong> identifies the fix used for that row’s measurement. <strong>Ref time in session</strong> and <strong>Since Ref (s)</strong> use its GPS receipt time. For example, replaying fixes #20823–20825 under this rule, #20824 repeats #20823’s bearing. Fix #20825 triggers HS at 1.32 m CW of #20824, 0.457 s after that fix. Reports for older builds show the reference recorded by those builds.</p>
+</section>
+<section aria-labelledby="ltf-166">
+<h2 id="ltf-166">FM 0.1.166 · Live LTF tap counter and run markers</h2>
+<p>The live header shows <strong>Tap-triggered HS [starts, taps]</strong>. The first number counts rides opened by a Heltec tap whose first HS pan Start the GTi acknowledged. The second counts distinct single- and double-tap events FM received during this session, including taps while stationary or already riding. Radio retries count once. For example, <strong>[0, 4]</strong> means four tap events and zero confirmed tap-triggered HS starts. Speed-triggered HS starts keep their own count.</p>
+<p>In Step 8, <strong>Mark run test</strong> is enabled during live Video and SNAP ON GTI. Press it, enter a description and tap <strong>Save</strong> to record the button-press time and note in the session log. Tracking continues while the dialog is open.</p>
+</section>
 <section aria-labelledby="dashboard-165">
 <h2 id="dashboard-165">FM 0.1.165 · Dashboard and calibration controls</h2>
 <p>The fixed header shows applied zoom and surfer-to-mount distance directly under the connection flags. During live LTF it also shows the session’s tap-triggered and speed-triggered HS counts. The readings stay visible while the main screen scrolls.</p>
@@ -45,7 +57,12 @@
 </tbody></table>
 <p><strong>Canon video.</strong> With Canon control enabled, <code>LTF start recording only at takeoff or tap</code> defaults to <code>0</code> for session recording. Set <code>1</code> to request recording as soon as a tap arms HS or GPS triggers a ride. A ride starting during that tap clip continues the same recording through the ride window. If the armed period expires without takeoff, the tap clip ends then. FM copies the old <code>LTF start recording only at takeoff</code> value when adding the new key and leaves the old entry in the file until manually removed. When both exist the new key controls recording.</p>
 <p><strong>Independent speed burst.</strong> <code>LTF burst start speed (km/h)</code> now defaults to <code>-1</code> (off). A saved positive threshold still starts or extends an independent burst above that speed in either direction. A Heltec tap, a phone press, a ride, or an enabled aim-entry burst can still request the shutter when the independent speed trigger is off.</p>
-<p><strong>Session log and KML.</strong> Follow <code>ltf_tap_armed</code>, <code>ltf_tap_distance</code> and <code>ltf_tap_expired</code> for the reference fix, signed sideways movement, threshold and deadline. <code>ltf_takeoff</code> identifies the qualifying fix and source. Compare these with the pan Start acknowledgement. The tap marker retains the original fix and receipt time when the qualifying fix arrives later.</p>
+<p><strong>Session log and KML.</strong> Follow <code>ltf_tap_armed</code>, <code>ltf_tap_distance</code> and <code>ltf_tap_expired</code> for the reference fix, signed sideways movement, threshold and deadline. From <a href="#ltf-167">0.1.167</a>, an equal bearing refreshes the reference. Each distance check and tap-distance takeoff records the reference used in <code>referencePacket</code> and its receipt time in <code>referenceReceivedMs</code>. <code>ltf_takeoff</code> identifies the qualifying fix and source. Compare these with the pan Start acknowledgement. The tap marker retains the original fix and receipt time when the qualifying fix arrives later.</p>
+<h3 id="ltf-tap-14">Double-tap #14 · Why HS stayed idle</h3>
+<p>The surfer tapped at fix <strong>#7271</strong> with CW selected. The <strong>5 s</strong> window set by <code>LTF tap armed duration (s)</code> expired before the surfer moved <strong>1.0 m CW</strong> from the furthest ACW point. HS did not start.</p>
+<p>At fix <strong>#7299</strong>, <strong>13.81 s after the tap</strong>, the surfer had moved <strong>1.86 m CW</strong> from the furthest ACW point (<strong>#7292</strong>) and was still <strong>4.31 m ACW</strong> of the camera’s recorded aim. Drag the slider back to the tap to see how the surfer and aim line moved. The replay continues measuring displacement after expiry so you can see when the surfer crossed the threshold.</p>
+<iframe class="ltf-tap-replay" src="docs/ltf-tap-14-mount-aim.html" title="Double-tap 14 replay of GPS fixes and camera aim" loading="lazy"></iframe>
+<p><a href="docs/ltf-tap-14-mount-aim.html">Open the tap replay on its own</a></p>
 </section>
 <section aria-labelledby="ltf-163">
 <h2 id="ltf-163">FM 0.1.163 · Live LTF zoom scale</h2>
@@ -288,8 +305,10 @@
 </section>
 <section aria-labelledby="release-history">
 <h2 id="release-history">Release history</h2>
-<p><strong>Latest local build · FM 0.1.165</strong> (Android version code 166). <a href="FM-0.1.165-debug.apk">FM-0.1.165-debug.apk</a>.</p>
+<p><strong>Latest local build · FM 0.1.167</strong> (Android version code 168). <a href="FM-0.1.167-debug.apk">FM-0.1.167-debug.apk</a>.</p>
 <table><thead><tr><th scope="col">FM version</th><th scope="col">What changed</th></tr></thead><tbody>
+<tr id="release-0-1-167"><th scope="row">0.1.167</th><td><a href="#ltf-167">Refresh the armed tap reference at equal bearing and show its time in the LTF report</a>.</td></tr>
+<tr id="release-0-1-166"><th scope="row">0.1.166</th><td><a href="#ltf-166">Session tap totals alongside confirmed HS starts and an enabled live run marker</a>.</td></tr>
 <tr id="release-0-1-165"><th scope="row">0.1.165</th><td><a href="#dashboard-165">Pinned LTF readings, calibration action order and camera preview below Live Map</a>.</td></tr>
 <tr id="release-0-1-164"><th scope="row">0.1.164</th><td><a href="#ltf-164">Tap-armed HS, tap-or-takeoff Canon recording and optional independent speed bursts</a>.</td></tr>
 <tr id="release-0-1-163"><th scope="row">0.1.163</th><td><a href="#ltf-163">Live LTF zoom scale controls with settings-file persistence</a>.</td></tr>

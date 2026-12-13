@@ -82,7 +82,7 @@ final class LtfSnapShutter {
         }
     }
 
-    static void receiverEvent(GoTo.Trace log,LtfSnapShutter shutter,Gpf gps,String line,long at,LoRaEvents.Event event,String outcome) {
+    static boolean receiverEvent(GoTo.Trace log,LtfSnapShutter shutter,Gpf gps,String line,long at,LoRaEvents.Event event,String outcome) {
         if(shutter!=null) shutter.drainPhoneTaps(at);
         boolean mapped="single_tap".equals(outcome) || "double_tap".equals(outcome);
         String result=mapped?(at<gps.rideUntil()?"ride_already_open":"armed"):outcome;
@@ -94,6 +94,7 @@ final class LtfSnapShutter {
             gps.tapTakeoff(at,event.type());
             if(shutter!=null) shutter.tap("remote_"+outcome,at,event);
         }
+        return mapped;
     }
 
     private void tap(String source,long at,LoRaEvents.Event event) {

@@ -132,25 +132,45 @@ public class LtfSetupControlsTest {
         assertEquals(View.GONE,rows.getVisibility());
     }
 
-    @Test public void liveDashboardAndMarkerWorkInVideoAndStayHiddenInReplay() throws Exception {
+    @Test public void liveVideoShowsReceivedTapsAndEnablesMarker() throws Exception {
+        checkLiveDashboardAndMarker(false);
+    }
+
+    @Test public void liveSnapShowsReceivedTapsAndEnablesMarker() throws Exception {
+        checkLiveDashboardAndMarker(true);
+    }
+
+    private void checkLiveDashboardAndMarker(boolean photos) throws Exception {
         var activity=Robolectric.buildActivity(MainActivity.class).create().get();
         var service=Robolectric.buildService(FmService.class).create().get();
         field(activity,"service").set(activity,service);
         field(service,"ltfRunning").set(service,true);
+        field(service,"busy").set(service,true);
         var markers=new LtfRunMarkers();
         field(service,"ltfMarkers").set(service,markers);
         GoTo.Trace log=(e,v)->{};
         var gps=new Gpf(new GoTo.Point(-28,153,0),0,2000,5,90,12,()->1,log);
-        var pan=new Ltf(null,null,null,gps,()->true,()->new Gpf.AimOptions(1,false,0,0),null,
+        var mount=new GoTo(new ReplayMount(GoTo::now,0x800000,0x800000),log);
+        var pan=new Ltf(mount,null,null,gps,()->true,()->new Gpf.AimOptions(1,false,0,0),null,
             new Ltf.Speeds(800,9,1.1),20000,1.5,1.5,null,.5);
+        var shutter=photos?new LtfSnapShutter(mount,new LtfBurstPolicy(-1,6000,2000,0,1.5,2000),s->{}):null;
+        field(service,"ltfPhotos").set(service,shutter);
         field(service,"ltfController").set(service,pan);
         render(activity);
         var box=(android.widget.TextView)field(activity,"dashboardTelemetry").get(activity);
         String status=box.getText().toString();
-        for(String item:List.of("Tap-triggered HS 0","Speed-triggered HS 0","Surfer-to-mount","zoom"))
+        for(String item:List.of("Tap-triggered HS [0, 0]","Speed-triggered HS 0","Surfer-to-mount","zoom"))
             assertTrue(status,status.contains(item));
+        var receiver=new LoRaEvents();
+        LoRaEvents.Listener listener=(line,at,event,outcome)->LtfSnapShutter.receiverEvent(log,shutter,gps,line,at,event,outcome);
+        for(int i=0;i<6;i++) receiver.dispatch("RX,EVENT,SINGLE_TAP,1,7,42,183450",GoTo.now(),listener);
+        receiver.dispatch("RX,EVENT,DOUBLE_TAP,1,7,43,184450",GoTo.now(),listener);
+        render(activity);
+        assertTrue(box.getText().toString().contains("Tap-triggered HS [0, 2]"));
         var button=(Button)field(activity,"ltfMark").get(activity);
         assertEquals(View.VISIBLE,button.getVisibility());
+        assertFalse(service.ready());
+        assertTrue(button.isEnabled());
         button.performClick();
         var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
         dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
@@ -165,6 +185,7 @@ public class LtfSetupControlsTest {
         field(service,"ltfReplayRunning").set(service,true);
         render(activity);
         assertEquals(View.GONE,button.getVisibility());
+        assertFalse(button.isEnabled());
         assertFalse(box.getText().toString().contains("triggered HS"));
     }
 
@@ -225,6 +246,7 @@ public class LtfSetupControlsTest {
             pan.tick();
             assertTrue(wire.indexOf("J1")>0);
             assertTrue(events.contains("ltf_hs_kickoff_started"));
+            assertEquals(new Ltf.HsCounts(1,1,0),pan.hsCounts());
             shutter.finish(); assertEquals("O10",wire.get(wire.size()-1));
         }
     }

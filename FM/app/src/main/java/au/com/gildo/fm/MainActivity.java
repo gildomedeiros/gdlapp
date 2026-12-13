@@ -793,7 +793,8 @@ public final class MainActivity extends Activity {
         renderSettingsVersion();
         String telemetry=LiveMapFrame.dashboardStatus(service==null?null:service.liveMapFrame());
         var counts=service==null?null:service.liveLtfHsCounts();
-        if(counts!=null) telemetry="Tap-triggered HS "+counts.tap()+" · Speed-triggered HS "+counts.speed()+"\n"+telemetry;
+        if(counts!=null) telemetry="Tap-triggered HS ["+counts.tapStarts()+", "+counts.receivedTaps()
+            +"] · Speed-triggered HS "+counts.speedStarts()+"\n"+telemetry;
         if(!TextUtils.equals(dashboardTelemetry.getText(),telemetry)) dashboardTelemetry.setText(telemetry);
         if(cameraStatus!=null) cameraStatus.setText(service==null?"Canon waiting for FM":service.cameraStatus());
         boolean ready=service!=null && service.ready() && !autosave.waitingForAction();
@@ -852,7 +853,9 @@ public final class MainActivity extends Activity {
         boolean snapAvailable=runningLtf && service.canRequestLtfSnap();
         ltfSnap.setVisibility(snapAvailable?View.VISIBLE:View.GONE);
         ltfSnap.setEnabled(snapAvailable);
-        ltfMark.setVisibility(runningLtf && service.canMarkLtfRun()?View.VISIBLE:View.GONE);
+        boolean canMark=runningLtf && service.canMarkLtfRun();
+        ltfMark.setVisibility(canMark?View.VISIBLE:View.GONE);
+        ltfMark.setEnabled(canMark);
         ltfDirection.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         ltfLead.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         var options=runningLtf?service.ltfOptions():null;

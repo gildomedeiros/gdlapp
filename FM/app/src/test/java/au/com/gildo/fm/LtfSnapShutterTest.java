@@ -42,7 +42,7 @@ public class LtfSnapShutterTest {
         now++; ltf.tick(); ltf.tick(); snap.finish();
         assertEquals(List.of("O11","O10"),commands);
         assertFalse(events.contains("ltf_burst_trigger"));
-        assertEquals(new Ltf.HsCounts(0,0),ltf.hsCounts());
+        assertEquals(new Ltf.HsCounts(0,0,0),ltf.hsCounts());
     }
 
     @Test public void realBurstExtendsStartupContactWithoutRepressOrEarlyRelease() {

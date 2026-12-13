@@ -374,14 +374,14 @@ public class LtfTest {
         shutter.fix(now,gps.fresh(now),10,5,false,trace);
         shutter.pressIfDue();
         assertTrue(commands.contains("O11"));
-        assertEquals(new Ltf.HsCounts(0,0),ltf.hsCounts());
+        assertEquals(new Ltf.HsCounts(0,0,0),ltf.hsCounts());
         gps.tapTakeoff(now,"DOUBLE_TAP");
         now+=500; fix(24,200); // Qualifying speed after the tap, before motor Start.
         ltf.tick();
         var start=last.get("ltf_pan_start_sent");
         assertEquals("speed",start.get("takeoffSource"));
         assertEquals(800.0,(double)start.get("hsSidereal"),0);
-        assertEquals(new Ltf.HsCounts(0,1),ltf.hsCounts());
+        assertEquals(new Ltf.HsCounts(0,1,1),ltf.hsCounts());
     }
 
     @Test public void tapStopsMatchingGotoEvenWhenDistanceQualifiesInSamePoll() {
@@ -409,16 +409,42 @@ public class LtfTest {
         assertEquals("DOUBLE_TAP",last.get("ltf_pan_start_sent").get("takeoffSource"));
     }
 
+    @Test public void latestEqualBearingFixBecomesReferenceForEitherRideDirection() {
+        for(int side : new int[]{1,-1}) {
+            gps.reset();
+            options=new Gpf.AimOptions(side,false,0,0);
+            fix(side*0.4,100);
+            gps.tapTakeoff(now,"DOUBLE_TAP");
+            now+=500; fix(0,100);
+            assertEquals("advance reference",last.get("ltf_tap_distance").get("decision"));
+            now+=500; fix(0,100);
+            assertEquals("refresh reference",last.get("ltf_tap_distance").get("decision"));
+            // The same bearing can also have a different range.
+            now+=500; fix(0,100.25);
+            assertEquals("refresh reference",last.get("ltf_tap_distance").get("decision"));
+            long reference=sequence,referenceTime=now;
+            now+=500; fix(side*0.3,100.25);
+            assertEquals("wait",last.get("ltf_tap_distance").get("decision"));
+            now+=500; fix(side*0.6,100.25);
+            var takeoff=last.get("ltf_takeoff");
+            assertEquals("start HS",last.get("ltf_tap_distance").get("decision"));
+            assertEquals((long)sequence,takeoff.get("packet"));
+            assertEquals(reference,takeoff.get("referencePacket"));
+            assertEquals(referenceTime,takeoff.get("referenceReceivedMs"));
+            assertEquals(1.05,(double)takeoff.get("sidewaysM"),0.01);
+        }
+    }
+
     @Test public void laterTapCannotSwitchASpeedOpenedWindowOrCountAFailedStart() {
         fix(30,100); now+=500; fix(28,100);
         gps.tapTakeoff(now,"SINGLE_TAP");
         ltf.setKickoffMs(3000); loseStartReply=true; ltf.tick();
         assertEquals("speed",last.get("ltf_pan_start_sent").get("takeoffSource"));
         assertEquals(800.0,last.get("ltf_pan_start_sent").get("hsSidereal"));
-        assertEquals(new Ltf.HsCounts(0,0),ltf.hsCounts());
+        assertEquals(new Ltf.HsCounts(0,1,0),ltf.hsCounts());
         now+=150; ltf.tick();
         now+=500; fix(26,100); ltf.tick();
-        assertEquals(new Ltf.HsCounts(0,1),ltf.hsCounts());
+        assertEquals(new Ltf.HsCounts(0,1,1),ltf.hsCounts());
     }
 
     private void fix(double bearing, double range) {
@@ -440,9 +466,10 @@ public class LtfTest {
         assertEquals(now+3000,last.get("ltf_hs_kickoff_started").get("untilMs"));
         assertEquals(AimAtSurfer.siderealForRange(100)*1.1,(double)last.get("ltf_pan_start_sent").get("hsSidereal"),0.001);
         assertEquals("SINGLE_TAP",last.get("ltf_pan_start_ack").get("takeoffSource"));
-        assertEquals(new Ltf.HsCounts(1,0),ltf.hsCounts());
+        assertEquals(new Ltf.HsCounts(1,1,0),ltf.hsCounts());
         long start=now;
         now+=1500; fix(24.3,100); gps.tapTakeoff(now,"DOUBLE_TAP"); ltf.tick();
+        assertEquals(new Ltf.HsCounts(1,2,0),ltf.hsCounts());
         now=start+2999; fix(25,100); ltf.tick();
         assertFalse(commands.contains("K1"));
         now++; ltf.tick();
@@ -876,7 +903,7 @@ public class LtfTest {
         now+=150; ltf.tick(); now+=500;fix(353,100);ltf.tick();
         var start=last.get("ltf_pan_start_sent");
         assertEquals("range restart",start.get("speedReason"));
-        assertEquals(new Ltf.HsCounts(0,1),ltf.hsCounts());
+        assertEquals(new Ltf.HsCounts(0,0,1),ltf.hsCounts());
         assertEquals(false,last.get("ltf_pan_start_ack").get("firstHsInWindow"));
         assertEquals(AimAtSurfer.siderealForRange(100)*1.1,(double)start.get("hsSidereal"),0.001);
         assertTrue((int)start.get("period")>firstPeriod);
@@ -885,7 +912,7 @@ public class LtfTest {
         now+=61_000;fix(352,100);now+=500;fix(350,100);ltf.tick();
         assertEquals("first HS in wave window",last.get("ltf_pan_start_sent").get("speedReason"));
         assertEquals(800.0,last.get("ltf_pan_start_sent").get("hsSidereal"));
-        assertEquals(new Ltf.HsCounts(0,2),ltf.hsCounts());
+        assertEquals(new Ltf.HsCounts(0,0,2),ltf.hsCounts());
     }
 
     @Test public void speedBoundsAndIndependentSettingsMatchLtAtDefaults() {

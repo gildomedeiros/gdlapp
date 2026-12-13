@@ -2506,7 +2506,8 @@ public final class FmService extends Service {
                 }
             },()->gpsPad==null && ltfActive(),()->main.post(this::publish),saves.executor()));
             if(run==null) liveLtfEvents=(line,at,event,outcome)->{
-                if(ltfActive()) LtfSnapShutter.receiverEvent(log,burst,gps,line,at,event,outcome);
+                if(ltfActive() && LtfSnapShutter.receiverEvent(log,burst,gps,line,at,event,outcome))
+                    main.post(this::publish);
             };
             synchronized(this) { ltfController=controller; ltfControls=controls; ltfLeadSaves=saves; ltfMarkers=markers; }
             main.post(this::publish);
