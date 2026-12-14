@@ -32,7 +32,7 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 @media(max-width:900px){#sessionResults .wrap tr[data-key]{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:600px){#sessionResults .wrap tr[data-key]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:380px){#sessionResults .wrap tr[data-key]{grid-template-columns:repeat(2,minmax(0,1fr))}#sessionResults[data-view="events"] td:nth-child(5),#sessionResults[data-view="fixes"] td:nth-child(13){grid-column:span 2}}
-#tapPanel[hidden]{display:none}
+#tapPanel[hidden],#tapMountRow[hidden]{display:none}
 #tapPlot{display:block;width:100%;height:auto;background:var(--surface)}
 #tapPlot:empty{display:none}
 #tapPlot text{font-family:inherit;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
@@ -78,7 +78,8 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 <section id="tapPanel" class="panel stack" hidden aria-labelledby="tapHeading"><div class="row"><h2 id="tapHeading">Surfer fixes and mount aim</h2><span id="tapCounts" class="note subtle"></span><button type="button" id="tapNewestPhone">Load newest LTF log from phone</button><span id="tapPhoneNotice" role="status" class="file"></span></div>
 <div class="row" id="tapList" aria-label="Jump to a recorded Heltec tap"></div>
 <div class="row"><label>Seconds before first armed fix <input type="number" id="tapBefore" min="0" step="any" value="2" style="width:6em" title="Measured back from the first GPS fix GPF checked while armed"></label><label>Seconds after last armed fix <input type="number" id="tapAfter" min="0" step="any" value="5" style="width:6em"></label></div>
-<p id="tapSubtitle" class="subtle"></p><svg id="tapPlot" role="group" tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight" aria-labelledby="tapHeading tapSubtitle" aria-describedby="tapNotes"></svg><p id="tapNotes" class="note subtle"></p>
+<div class="row" id="tapMountRow" hidden><strong>Mount reference</strong><span id="tapMountInfo" class="mono"></span><label><input id="tapIncludeMount" type="checkbox" checked> Fit mount and fixes on map</label></div>
+<p id="tapSubtitle" class="subtle"></p><svg id="tapPlot" role="group" tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight" aria-labelledby="tapHeading tapSubtitle" aria-describedby="tapNotes tapMountInfo"></svg><p id="tapNotes" class="note subtle"></p>
 <details id="tapSteps" hidden><summary>Fix-by-fix displacement</summary><div class="wrap"><table><thead><tr><th>GPS fix</th><th>Previous fix</th><th>From last armed fix (s)</th><th>From previous fix (m)</th><th>Ref fix</th><th>Ref time in session</th><th>Since Ref (s)</th><th>From Ref (m)</th><th>Tap phase</th></tr></thead><tbody id="tapStepsBody"></tbody></table></div></details></section>
 <section id="sessionResults" class="panel stack"><h2 id="tableTitle">Recent GPS fixes</h2><div class="tabs" id="tabs"><label><input id="follow" type="checkbox" checked> Follow playback</label><button data-tab="moves" aria-pressed="false">Pan moves</button><button data-tab="events" aria-pressed="false">Event trace</button><button data-tab="fixes" aria-pressed="false">GPS fixes</button><label id="filterLabel">Mode <select id="filter"><option value="">All modes</option><option value="HS">HS</option><option value="GOTOF">GoTo</option></select></label></div>
 <div class="row" id="canonControls" hidden><button type="button" id="canonOpen">Add individual Canon log files</button><input type="file" id="canonFiles" accept=".jsonl" multiple hidden><span id="canonStatus" class="note subtle" role="status">Use Open Canon zoom logs folder at the top, or select individual FM-Canon files here.</span></div>
@@ -326,8 +327,8 @@ async function indexVideoFiles(files) {
 const num=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
 const point=(a,b)=>num(a)!==null&&num(b)!==null&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null;
 function geometry(s,i){if(!Array.isArray(s)||[s[i],s[i+1]].some(v=>v==null||String(v).trim()===''))return null;return point(Number(s[i]),Number(s[i+1]));}
-const safeFields=('packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal speedReason waveWindowId encoderCount encoderReadMs headingDeg aimBearingDeg surferRangeM appliedMultiplier referencePacket displacementM displacementSide eligibility decision aimSourcePacket remainingM action selectionId decisionPacket tapMs changeElapsedMs previousLeadM selectedLeadM previousUseLead enableLeadAfterTakeoff previousEnableLeadAfterTakeoff previousSide previousSignedLeadM panUnderway activeSignedLeadM heightM previousM tapPacket rangeM readMs targetCount fromCount confirmedAtMs cooldownRemainingMs elapsedSinceStopMs gotoCooldownMs').split(' ');
-const tapFields=['receivedMs','referenceReceivedMs','tapReceivedMs','armedTapReceivedMs','source','eventType','eventNumber','bootId','deviceId','outcome','opened','thresholdM','sidewaysM'];
+const safeFields=('packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal speedReason waveWindowId encoderCount encoderReadMs headingDeg aimBearingDeg surferRangeM appliedMultiplier referencePacket displacementM displacementSide eligibility decision aimSourcePacket remainingM action selectionId decisionPacket tapMs changeElapsedMs previousLeadM selectedLeadM previousUseLead enableLeadAfterTakeoff previousEnableLeadAfterTakeoff previousSide previousSignedLeadM panUnderway activeSignedLeadM heightM previousM tapPacket rangeM readMs targetCount fromCount branch ridePan oppositeGoto gotoOpposite effectiveSide confirmedAtMs cooldownRemainingMs elapsedSinceStopMs gotoCooldownMs').split(' ');
+const tapFields=['receivedMs','referenceReceivedMs','tapReceivedMs','armedTapReceivedMs','source','eventType','eventNumber','bootId','deviceId','outcome','opened','thresholdM','sidewaysM','previousRangeM','referenceRangeM','inward'];
 const pick=(o,ks)=>Object.fromEntries(ks.filter(k=>o[k]!=null && ['number','boolean','string'].includes(typeof o[k])).map(k=>[k,o[k]]));
 // FM derives counts/second from pan CPR, HS rate and the sidereal day.
 function encoderCpr(rate,hs){if(!(rate>0&&hs>0))return null;const v=rate*86164.09065/hs,n=Math.round(v);return Math.abs(v-n)<0.001&&n>0?n:null}
@@ -743,6 +744,7 @@ function idleAssessment(f,t,opt){
 }
 const tapName=tap=>tap.kind+(tap.number==null?'':' #'+tap.number);
 let tapButtons=[],displayedTap=null,lastMapTap=null,highlightedTapFix=null;
+$('tapIncludeMount').onchange=()=>showTap(displayedTap,{redraw:true});
 for(const input of [$('tapBefore'),$('tapAfter')]){
  input.oninput=()=>{if(displayedTap&&Number.isFinite(input.valueAsNumber)&&input.validity.valid)showTap(displayedTap,{redraw:true})};
  input.onchange=()=>{if(!Number.isFinite(input.valueAsNumber)||!input.validity.valid){input.value=input.defaultValue;if(displayedTap)showTap(displayedTap,{redraw:true})}};
@@ -782,6 +784,8 @@ function prepareTapView(){
  const doubles=entries.length-singles;
  put('tapCounts',singles+' single tap'+(singles===1?'':'s')+' · '+doubles+' double tap'+(doubles===1?'':'s'));
  tapButtons=[];displayedTap=null;lastMapTap=null;highlightedTapFix=null;
+ $('tapMountRow').hidden=true;
+ put('tapMountInfo','');
  for(const entry of entries){
   const b=document.createElement('button');
   b.type='button';b.textContent='◆ '+tapName(entry.tap);
@@ -805,6 +809,9 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const orientation=heading==null?'North up · mount heading unavailable':'Mount aim up';
  put('tapSubtitle',[tapName(tap),armed,tap.state,tap.reference?'Original tap fix '+fix(tap.reference.id):'','Times from tap',orientation].filter(Boolean).join(' · '));
  const svg=$('tapPlot');svg.replaceChildren();svg.classList.remove('has-selection');svg.onkeydown=null;$('tapSteps').hidden=true;$('tapStepsBody').replaceChildren();
+ $('tapMountRow').hidden=false;
+ $('tapIncludeMount').disabled=!s.mount||!tap.reference?.xy;
+ put('tapMountInfo',s.mount?xy(s.mount):'Position unavailable in this log');
  if(!tap.reference?.xy){
   put('tapNotes','The receiver logged this tap without a GPS reference position.');return;
  }
@@ -818,7 +825,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const checks=new Map(tap.checks.filter(c=>c.fix).map(c=>[c.fix,c]));
  const firstArmed=tap.checks[0]?.fix;
  const finalCheck=tap.checks.at(-1),lastArmed=finalCheck?.fix??null;
- const advancedAtEnd=['advance reference','refresh reference'].includes(finalCheck?.e.decision);
+ const advancedAtEnd=['advance reference','refresh reference','furthest from pivot'].includes(finalCheck?.e.decision);
  const finalRef=advancedAtEnd?lastArmed:finalCheck?.ref;
  const finalRefId=advancedAtEnd?lastArmed?.id:finalCheck?.e.referencePacket;
  const finalRefTime=advancedAtEnd?finalCheck.e.receivedMs:(num(finalCheck?.e.referenceReceivedMs)??finalRef?.t);
@@ -846,6 +853,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   else if(f===tap.reference){ref=f;refId=f.id}
   const fromPrevious=tapDisplacement(previous,f),fromRef=tapDisplacement(ref,f,loggedSideways);
   let phase=pre?'Before arming':post?'After arming':f===tap.reference?'Tap reference':f===lastArmed?'Last armed fix':e?'Armed check':'GPS fix';
+  if(e?.decision==='furthest from pivot')phase+=' · new maximum range from mount';
   if(e?.decision==='refresh reference')phase+=' · refreshed at equal bearing';
   const refTime=post?finalRefTime:(num(e?.referenceReceivedMs)??ref?.t);
   const hsStarts=(a.fixMoves.get(f.line)??[]).filter(move=>move.ack?.mode==='HS').map(move=>move.ack);
@@ -856,7 +864,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   g.fixes.push(f);if(post)postCount++;
   steps.push({f,prev:previous,fromPrevious,refId,refTime,fromRef,phase,group:g});
   if(f===tap.reference)g.note='Tap reference';
-  else if(e?.decision==='advance reference'&&!g.note)g.note='New reference';
+  else if(['advance reference','furthest from pivot'].includes(e?.decision)&&!g.note)g.note='New reference';
   if(f===lastArmed){g.lastArmed=true;g.note=g.note==='Tap reference'?'Tap reference · last armed':'Last armed fix'}
   previous=f;
  }
@@ -874,11 +882,15 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const mount=s.mount?local(s.mount):null;
  // The forward aim ray runs along +y from the mount in these coordinates.
  const foot=mount&&heading!=null?[mount[0],Math.max(0,mount[1])]:null;
- const mountRange=foot?Math.hypot(...mount):null;
+ const mountRange=mount?Math.hypot(...mount):null;
  const W=Math.max(470,Math.min(1060,Math.round(svg.clientWidth)||930)),H=groups.length>4?530:390;
  svg.setAttribute('viewBox','0 0 '+W+' '+H);
  const left=58,right=W-28,top=44,bottom=H-53;
  const points=groups.map(g=>g.p);if(foot)points.push(foot);
+ if(mount){
+  put('tapMountInfo',xy(s.mount)+' · '+mountRange.toFixed(1)+' m from tap '+fix(tap.reference.id));
+  if($('tapIncludeMount').checked)points.push(mount);
+ }
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  const xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);
  const scale=Math.min((right-left-90)/Math.max(xmax-xmin,2),(bottom-top-112)/Math.max(ymax-ymin,1.2),100);
@@ -961,10 +973,11 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const step=highlightedTapFix&&steps.find(row=>row.f===highlightedTapFix.f);
   svg.classList.toggle('has-selection',!!step);
   if(selectedGroup&&selectedGroup!==step?.group){
-   const {wrapper,heading,prevLine,timeLine,target,title}=selectedGroup.annotation;
+   const {wrapper,heading,prevLine,timeLine,videoLine,target,title}=selectedGroup.annotation;
    wrapper.classList.remove('selected-label');
    heading.textContent=title;prevLine.textContent='Prev '+selectedGroup.fromPrevious;
    timeLine.textContent=timingText(selectedGroup.fixes[0],selectedGroup);
+   videoLine.textContent=getFixVideo(selectedGroup.fixes[0]).tapLabel;
    target.setAttribute('aria-label','Highlight '+title);linkFixes.set(target,selectedGroup.fixes[0]);
    if(!selectedGroup.alwaysLabel)wrapper.setAttribute('display','none');
    selectedGroup=null;
@@ -972,10 +985,11 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   if(!step)return;
   const {f,group}=step,caption=highlightedTapFix.caption,[x,y]=screen(local(f.xy));
   if(!group.annotation)drawFixLabel(group,groups.indexOf(group));
-  const {wrapper,heading,prevLine,timeLine,target}=group.annotation;
+  const {wrapper,heading,prevLine,timeLine,videoLine,target}=group.annotation;
   wrapper.removeAttribute('display');wrapper.classList.add('selected-label');
   heading.textContent=fix(f.id);prevLine.textContent='Prev '+step.fromPrevious;
   timeLine.textContent=timingText(f,group);
+  videoLine.textContent=getFixVideo(f).tapLabel;
   target.setAttribute('aria-label','Highlight '+fix(f.id));linkFixes.set(target,f);
   if(selectedGroup!==group)svg.append(wrapper);
   selectedGroup=group;
@@ -989,9 +1003,11 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  }
  function annotate(point,text,detail,color,prefs,leader=false,pairs=[],group=null){
   const timing=group?timingText(group.fixes[0],group):'';
-  const lines=[detail,timing,...pairs].filter(Boolean);
+  const video=group?getFixVideo(group.fixes[0]).tapLabel:'';
+  const lines=[detail,timing,video,...pairs].filter(Boolean);
   const badgeWidth=group?.hsStarts.length?72:0,titleWidth=text.length*7.4;
-  const width=Math.max(titleWidth+badgeWidth,...lines.map(line=>line.length*6.6))+12,h=20+lines.length*15;
+  const videoWidth=group?group.fixes.reduce((w,f)=>Math.max(w,getFixVideo(f).tapLabel.length*6.6),0):0;
+  const width=Math.max(titleWidth+badgeWidth,videoWidth,...lines.map(line=>line.length*6.6))+12,h=20+lines.length*15;
   const [px,py]=point;
   let best,penalty=Infinity;
   for(const [dx,dy] of prefs.concat([[0,-76],[0,65],[65,-48],[-65,45],[95,22],[-95,-25],[95,85],[-95,-95],[0,110],[0,-120]],labelOffsets)){
@@ -1016,15 +1032,37 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
    add('rect',{x:badgeX-32,y:y-12,width:64,height:15,rx:4,fill:'#ffbf35',stroke:'#492d08'},badge);
    label(badgeX,y,'HS START',{'font-weight':800,style:'fill:#312007;stroke:none;font-size:11px'},badge);
   }
-  let prevLine,timeLine;
+  let prevLine,timeLine,videoLine;
   lines.forEach((line,i)=>{
    const lineY=y+(1+i)*15;
    const parent=group&&i===lines.length-1?linkFix(group.ref,'Ref '+fix(group.refId),x,lineY,width,16,wrapper):target;
    const el=label(x,lineY,line,{fill:color,'font-size':12},parent);
    if(group&&line===timing)timeLine=el;
+   if(group&&line===video)videoLine=el;
    if(group&&i===lines.length-2)prevLine=el;
   });
-  if(group)group.annotation={wrapper,heading,prevLine,timeLine,target,title:text};
+  if(group)group.annotation={wrapper,heading,prevLine,timeLine,videoLine,target,title:text};
+ }
+ if(mount){
+  const [mx,my]=screen(mount);
+  const visible=mx>=left&&mx<=right&&my>=top&&my<=bottom;
+  const title=visible?'Mount reference':'Mount off map';
+  const distance=mountRange.toFixed(1)+' m from tap';
+  const mark=add('g',{class:'mount-position',role:'img','aria-label':title+' · '+distance});
+  add('title',{},mark).textContent=title+' · '+distance;
+  let point=[mx,my];
+  if(visible){
+   add('circle',{cx:mx,cy:my,r:5,fill:'var(--ink)',stroke:'var(--surface)','stroke-width':2},mark);
+  }else{
+   // Follow the blue aim line back to the mount. Without a heading, point from the tap.
+   const [x,y]=foot?screen(foot):pin,dx=mx-x,dy=my-y;
+   const tx=dx>0?(right-x)/dx:dx<0?(left-x)/dx:Infinity;
+   const ty=dy>0?(bottom-y)/dy:dy<0?(top-y)/dy:Infinity;
+   const t=Math.min(tx,ty);
+   point=[x+t*dx,y+t*dy];
+   add('path',{d:'M 0 0 L -6 12 L 6 12 Z',transform:'translate('+point.join(' ')+') rotate('+(Math.atan2(dx,-dy)/rad)+')',fill:'var(--ink)',stroke:'var(--surface)','stroke-width':1},mark);
+  }
+  annotate(point,title,distance,'var(--ink)',[[0,-29],[-55,-18],[55,-18],[0,30]],true);
  }
  if(foot){
   const fp=screen(foot),m=screen(mount);
@@ -1091,8 +1129,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  if(firstArmed&&beforeSeconds>0)info.push('Gray dotted track · earlier fixes within '+beforeSeconds+' s of the first armed check ('+fix(firstArmed.id)+'). The diamond marks the original tap reference.');
  if(lastArmed)info.push('Purple dashed track · '+postCount+' accepted '+(postCount===1?'fix':'fixes')+' in the next '+afterSeconds+' s from '+fix(lastArmed.id)+'.');
  else info.push('No matched last armed fix was recorded for this tap.');
- if(mountRange!=null)info.push('Mount '+mountRange.toFixed(1)+' m from the tap. Aim uses the encoder reading '+Math.round(age)+' ms before receipt.');
- else info.push('Mount aim unavailable at this tap.');
+ info.push(foot?'Aim uses the encoder reading '+Math.round(age)+' ms before receipt.':'Mount aim unavailable at this tap.');
  if(tap.checks.length&&!tap.checks.every(c=>c.fix))info.push('Some armed fixes have no matching recorded coordinates.');
  put('tapNotes',info.join(' '));
 }
@@ -1530,17 +1567,20 @@ function originalVideoFix(f){
  return candidates.length===1?candidates[0]:null;
 }
 function getFixVideo(f){
- if(!f||f.id==null)return {short:dash,full:'',title:'No GPS fix ID.'};
+ if(!f||f.id==null)return {short:dash,full:'',title:'No GPS fix ID.',tapLabel:'MP4 '+dash};
  if(videoCache.has(f))return videoCache.get(f);
  const origin=originalVideoFix(f),z=origin?.session,g=origin?.f;
  const utc=origin?.embeddedOnly?null:num(g?.utc)??(num(z?.wallTimeMs)!=null&&num(z.origin)!=null&&num(g?.t)!=null?z.wallTimeMs+(g.t-z.origin):null);
  const hit=findFixVideo({utc,video:g?.video});
- const result={short:dash,full:'',title:''};
+ const result={short:dash,full:'',title:'',tapLabel:'MP4 '+dash};
  if(hit?.overlapping){
   result.short='Multiple matches';result.full='Multiple videos cover '+fix(f.id)+' · '+hit.overlapping.join(', ');result.title=result.full;
+  result.tapLabel='MP4 · multiple matches';
  }else if(hit){
   const name=hit.filename, digits=/(\d+)\.mp4$/i.exec(name)?.[1],play=formatVideoPlayTime(hit.seconds);
-  result.short=(/^MVI_(\d+)\.mp4$/i.exec(name)?.[1]??name)+' · ≈'+play;
+  const canonNumber=/^MVI_(\d+)\.mp4$/i.exec(name)?.[1];
+  result.short=(canonNumber??name)+' · ≈'+play;
+  result.tapLabel='['+(canonNumber?Number(canonNumber):name)+','+play+']';
   result.full=name+' · ≈'+play+(digits?' ('+Number(digits)+'_'+play.replace(':','_')+')':'');
   result.title=name+' · '+(hit.mp4Clock?'Estimated from the MP4 recording timestamp.':g?.video?'Playback reference from the log.':'Matched using timestamped subtitles.');
  }else{
@@ -1605,7 +1645,7 @@ async function useVideoSource(name,handle,index){
   const found=await index();linkedVideos.clear();for(const [key,value] of found)linkedVideos.set(key,value);
   videoCache=new WeakMap();videoFolderLabel=name;
   put('videoStatus',found.size?found.size+' video'+(found.size===1?'':'s')+' found in '+name:'No videos with recording timestamps found in '+name);
-  if(a){tableKey=null;setClock(clock);drawTable()}
+  if(a){tableKey=null;setClock(clock);drawTable();if(displayedTap)showTap(displayedTap,{redraw:true})}
   await rememberVideoSource(name,handle);
  }catch(e){put('videoStatus','Could not read '+name+'. '+(e.message||''))}
  finally{videoBusy=false;$('videoFolder').disabled=false;$('videoRecentPanel').inert=false}

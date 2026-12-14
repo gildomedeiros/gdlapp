@@ -6,6 +6,21 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class CameraSettingsFileTest {
+    @Test public void legacyMasterOffMigratesOnceAndIndependentRideLeadSurvivesReload() throws Exception {
+        var fields=new JSONObject().put("LTF use lead","false").put("LTF enable lead after takeoff","1");
+        var values=SettingsFile.decode(fields,FmService.DEFAULTS);
+        assertEquals("0",values[FmService.LTF_WAVE_LEAD]);
+        assertEquals("HS_SAME",values[FmService.LTF_RIDE_PAN]);
+        SettingsFile.upgradeSettingsFields(fields,values);
+        assertEquals("0",SettingsFile.decode(fields,FmService.DEFAULTS)[FmService.LTF_WAVE_LEAD]);
+        fields.put("LTF enable lead after takeoff","1").put("LTF pan after takeoff","GOTOF").put("LTF GOTOF opposite direction","1");
+        var saved=SettingsFile.decode(fields,FmService.DEFAULTS);
+        assertEquals("false",saved[FmService.LTF_USE_LEAD]);
+        assertEquals("1",saved[FmService.LTF_WAVE_LEAD]);
+        assertEquals("GOTOF",saved[FmService.LTF_RIDE_PAN]);
+        assertEquals("1",saved[FmService.LTF_GOTO_OPPOSITE]);
+    }
+
     @org.junit.Test public void manualRecordingResolutionDefaultsToAutoAndRoundTripsAsNumber() throws Exception {
         String key="Manual recording resolution";
         String[] values=SettingsFile.decode(new org.json.JSONObject(),FmService.DEFAULTS.clone());

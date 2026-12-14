@@ -159,14 +159,14 @@ public class LtfSetupControlsTest {
         render(activity);
         var box=(android.widget.TextView)field(activity,"dashboardTelemetry").get(activity);
         String status=box.getText().toString();
-        for(String item:List.of("Tap-triggered HS [0, 0]","Speed-triggered HS 0","Surfer-to-mount","zoom"))
+        for(String item:List.of("Tap takeoffs [0, 0]","Speed takeoffs 0","Confirmed HS starts 0","Surfer-to-mount","zoom"))
             assertTrue(status,status.contains(item));
         var receiver=new LoRaEvents();
         LoRaEvents.Listener listener=(line,at,event,outcome)->LtfSnapShutter.receiverEvent(log,shutter,gps,line,at,event,outcome);
         for(int i=0;i<6;i++) receiver.dispatch("RX,EVENT,SINGLE_TAP,1,7,42,183450",GoTo.now(),listener);
         receiver.dispatch("RX,EVENT,DOUBLE_TAP,1,7,43,184450",GoTo.now(),listener);
         render(activity);
-        assertTrue(box.getText().toString().contains("Tap-triggered HS [0, 2]"));
+        assertTrue(box.getText().toString().contains("Tap takeoffs [0, 2]"));
         var button=(Button)field(activity,"ltfMark").get(activity);
         assertEquals(View.VISIBLE,button.getVisibility());
         assertFalse(service.ready());
@@ -240,7 +240,7 @@ public class LtfSetupControlsTest {
             pan.tick();
             assertEquals("O11",wire.get(0));
             assertFalse(wire.contains("J1"));
-            gps.observe(LoRaTelemetry.parse("RX,GPS,22,184400,-27.999989,153.001,8,1,-80,8,0"),
+            gps.observe(LoRaTelemetry.parse("RX,GPS,22,184400,-27.999989,153.000998,8,1,-80,8,0"),
                 GoTo.now(),null);
             shutter.syncRide(GoTo.now(),gps.rideUntil(),22L);
             pan.tick();

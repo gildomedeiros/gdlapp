@@ -82,6 +82,7 @@ public final class MainActivity extends Activity {
     private Button replayLtg2Button;
     private TextView replayLtg2Status;
     private Button ltfDirection, ltfSnap, ltfMark;
+    private Button ltfRidePan,ltfGotoSide;
     private CheckBox ltfLead,ltfAfterTakeoff,ltfDefaultLead;
     private LinearLayout ltfLeadRow, ltfZoomRows;
     private record ZoomScaleRow(Button less,TextView value,Button more) {}
@@ -347,7 +348,7 @@ public final class MainActivity extends Activity {
             if(index==FmService.LTF_TOLERANCE) addSetting(settingsPanel,values,FmService.LTF_GOTOF_COOLDOWN);
             if(index==FmService.LTF_LEAD) {
                 ltfDefaultLead=new CheckBox(this);
-                ltfDefaultLead.setText(FmService.KEYS[FmService.LTF_USE_LEAD]);
+                ltfDefaultLead.setText(settingLabel(FmService.LTF_USE_LEAD));
                 ltfDefaultLead.setChecked(Boolean.parseBoolean(values[FmService.LTF_USE_LEAD]));
                 settingsPanel.addView(ltfDefaultLead);
                 ltfDefaultLead.setOnClickListener(v->{
@@ -366,9 +367,11 @@ public final class MainActivity extends Activity {
         addSetting(settingsPanel,values,FmService.LTF_BURST_HOLD);
         addSetting(settingsPanel,values,FmService.LTF_SNAP_HOLD);
         addSetting(settingsPanel,values,FmService.LTF_ENTRY_HOLD);
+        ltfRidePan=button(tracking,"Pan after takeoff",()->chooseRidePan());
+        ltfGotoSide=button(tracking,"GOTOF ride direction",()->chooseGotoSide());
         ltfStart=button(tracking,"LTF",()->{
             if(service!=null && service.ltfRunning()) service.toggleLtf(null,0,0);
-            else afterSettings(()->new AlertDialog.Builder(this).setTitle("LTF ride direction")
+            else afterSettings(()->new AlertDialog.Builder(this).setTitle("LTF direction before takeoff")
                 .setItems(new String[]{"CW","ACW"},(dialog,which)->{
                     final int side=which==0?1:-1;
                     new AlertDialog.Builder(this).setTitle("LTF capture")
@@ -393,7 +396,7 @@ public final class MainActivity extends Activity {
         });
         ltfMark=button(tracking,"Mark run test",this::markLtfRun);
         ltfLead=new CheckBox(this);
-        ltfLead.setText("Use lead");
+        ltfLead.setText("Lead before takeoff");
         ltfLeadRow=new LinearLayout(this);
         ltfLeadRow.setOrientation(LinearLayout.VERTICAL);
         tracking.addView(ltfLeadRow);
@@ -792,9 +795,9 @@ public final class MainActivity extends Activity {
         renderDiscovery();
         renderSettingsVersion();
         String telemetry=LiveMapFrame.dashboardStatus(service==null?null:service.liveMapFrame());
-        var counts=service==null?null:service.liveLtfHsCounts();
-        if(counts!=null) telemetry="Tap-triggered HS ["+counts.tapStarts()+", "+counts.receivedTaps()
-            +"] · Speed-triggered HS "+counts.speedStarts()+"\n"+telemetry;
+        var counts=service==null?null:service.liveLtfCounts();
+        if(counts!=null) telemetry="Tap takeoffs ["+counts.tapTakeoffs()+", "+counts.receivedTaps()
+            +"] · Speed takeoffs "+counts.speedTakeoffs()+" · Confirmed HS starts "+counts.confirmedHs()+"\n"+telemetry;
         if(!TextUtils.equals(dashboardTelemetry.getText(),telemetry)) dashboardTelemetry.setText(telemetry);
         if(cameraStatus!=null) cameraStatus.setText(service==null?"Canon waiting for FM":service.cameraStatus());
         boolean ready=service!=null && service.ready() && !autosave.waitingForAction();
@@ -859,6 +862,18 @@ public final class MainActivity extends Activity {
         ltfDirection.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         ltfLead.setVisibility(runningLtf?View.VISIBLE:View.GONE);
         var options=runningLtf?service.ltfOptions():null;
+        boolean live=options!=null && !service.ltfReplayRunning();
+        String rideMode=options!=null?options.ridePan().name():
+            prefs.getString(FmService.KEYS[FmService.LTF_RIDE_PAN],Gpf.RidePan.HS_SAME.name());
+        String modeLabel=rideMode;
+        for(var value:Gpf.RidePan.values()) if(value.name().equals(rideMode)) modeLabel=value.label;
+        boolean opposite=options!=null?options.oppositeGoto():
+            "1".equals(prefs.getString(FmService.KEYS[FmService.LTF_GOTO_OPPOSITE],"0"));
+        ltfRidePan.setText("Pan after takeoff · "+modeLabel);
+        ltfRidePan.setEnabled(live || (ready && !runningLtf));
+        ltfGotoSide.setVisibility("GOTOF".equals(rideMode)?View.VISIBLE:View.GONE);
+        ltfGotoSide.setEnabled(ltfRidePan.isEnabled());
+        ltfGotoSide.setText("GOTOF ride direction · "+(opposite?"Opposite":"Same"));
         ltfLeadRow.setVisibility(options!=null?View.VISIBLE:View.GONE);
         ltfDirection.setEnabled(options!=null);
         ltfLead.setEnabled(options!=null);
@@ -876,7 +891,7 @@ public final class MainActivity extends Activity {
         if(options!=null) {
             var active=service.ltfActiveOptions();
             ltfDirection.setText("LTF direction · "+(options.side()>0?"CW":"ACW")
-                +(active!=null && active.side()!=options.side()?" pending for next move":""));
+                +(active!=null && active.side()!=options.forMove(service.ltfWaveWindowOpen()).side()?" pending for next move":""));
             ltfLead.setChecked(options.useLead());
             ltfAfterTakeoff.setChecked(options.leadAfterTakeoff());
             ltfMetres.setText(leadMetres(options.leadM()));
@@ -1595,7 +1610,39 @@ public final class MainActivity extends Activity {
         return input;
     }
 
+    private void chooseRidePan() {
+        var modes=Gpf.RidePan.values();
+        String[] labels=new String[modes.length];
+        for(int i=0;i<modes.length;i++) labels[i]=modes[i].label;
+        new AlertDialog.Builder(this).setTitle("Pan after takeoff").setItems(labels,(d,i)->
+            setRideOption(FmService.LTF_RIDE_PAN,modes[i].name(),modes[i].name())).show();
+    }
+
+    private void chooseGotoSide() {
+        new AlertDialog.Builder(this).setTitle("GOTOF ride direction")
+            .setItems(new String[]{"Same as before takeoff","Opposite"},(d,i)->
+                setRideOption(FmService.LTF_GOTO_OPPOSITE,i==0?"0":"1",i==0?"GOTOF same":"GOTOF opposite")).show();
+    }
+
+    private void setRideOption(int index,String value,String action) {
+        if(service==null) return;
+        if(service.ltfRunning()) service.editLtfLead(action);
+        else {
+            autosave.edit(index,value);
+            autosave.finishField(index);
+        }
+        render();
+    }
+
     private static String settingLabel(int index) {
+        switch(index) {
+            case FmService.LTF_USE_LEAD: return "LTF enable lead before takeoff";
+            case FmService.LTF_TAP_DISTANCE: return "LTF tap takeoff distance (m)";
+            case FmService.LTF_FIRST_HS: return "LTF first HS pan speed on speed takeoff (× sidereal)";
+            case FmService.LTF_RESTART_KMH: return "LTF range-based HS speed (km/h at the surfer)";
+            case FmService.LTF_RESTART_MULT: return "LTF range-based HS speed multiplier";
+            case FmService.LTF_BURST_HOLD: return "LTF speed-triggered burst hold (s)";
+        }
         if(index==FmService.MANUAL_RECORDING_RESOLUTION) return "Manual recording resolution (0 = Auto, 1 = Manual)";
         if(index==CameraSettings.FIRST) return "Video clip limit (minutes, 0 = continuous)";
         if(index==CameraSettings.FIRST+1) return "Canon zoom mode (off / bands / auto-fit)";

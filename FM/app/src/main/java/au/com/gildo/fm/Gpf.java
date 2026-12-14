@@ -5,10 +5,37 @@ import java.util.function.IntSupplier;
 /** GPS and fixed signed lead for one LTF session. */
 final class Gpf {
     record Fix(long packet, long received, GoTo.Point raw, boolean inRange, boolean riding) {}
-    record AimOptions(int side, boolean useLead, double leadM, long revision, boolean leadAfterTakeoff) {
-        AimOptions(int side,boolean useLead,double leadM,long revision) { this(side,useLead,leadM,revision,true); }
+    enum RidePan {
+        HS_SAME("HS same"), HS_OPPOSITE("HS opposite"), GOTOF("GOTOF"), HOLD("Hold pan");
+        final String label;
+        RidePan(String label) { this.label=label; }
+        boolean hs() { return this==HS_SAME || this==HS_OPPOSITE; }
+    }
+
+    record AimOptions(int side, boolean useLead, double leadM, long revision, boolean leadAfterTakeoff,
+                      RidePan ridePan, boolean oppositeGoto) {
+        AimOptions(int side,boolean useLead,double leadM,long revision,boolean after) {
+            this(side,useLead,leadM,revision,after,RidePan.HS_SAME,false);
+        }
+        int rideSide() {
+            return ridePan==RidePan.HS_OPPOSITE || (ridePan==RidePan.GOTOF && oppositeGoto) ? -side : side;
+        }
+        String branch() {
+            int first=switch(ridePan) {
+                case HS_SAME -> 1;
+                case HS_OPPOSITE -> 3;
+                case GOTOF -> oppositeGoto?9:5;
+                case HOLD -> 7;
+            };
+            int id=first+(side<0?1:0);
+            return id==10?"S05-10":"S05-0"+id;
+        }
+        AimOptions(int side,boolean useLead,double leadM,long revision) { this(side,useLead,leadM,revision,useLead); }
         AimOptions forMove(boolean wave) {
-            return wave && useLead && !leadAfterTakeoff ? new AimOptions(side,false,leadM,revision,false) : this;
+            if (!wave) return this;
+            boolean lead=leadAfterTakeoff && ridePan!=RidePan.HOLD;
+            return side==rideSide() && useLead==lead ? this :
+                new AimOptions(rideSide(),lead,leadM,revision,leadAfterTakeoff,ridePan,oppositeGoto);
         }
         double appliedM() { return useLead ? leadM : 0; }
         boolean sameAim(AimOptions other) { return other!=null && side==other.side && appliedM()==other.appliedM(); }
@@ -39,7 +66,11 @@ final class Gpf {
     private long armDurationMs=5000, armUntil=-1, tapReceived=-1, armSerial, videoWindowId;
     private double tapDistanceM=1.0;
     private String tapType;
-    private volatile int receivedTaps;
+    private volatile int receivedTaps,tapTakeoffs,speedTakeoffs;
+    int tapTakeoffs() { return tapTakeoffs; }
+    int speedTakeoffs() { return speedTakeoffs; }
+    private java.util.function.Supplier<AimOptions> rideOptions;
+    void useRideOptions(java.util.function.Supplier<AimOptions> supplier) { rideOptions=supplier; }
     int receivedTaps() { return receivedTaps; }
     private int armSide;
     private Fix armReference;
@@ -125,17 +156,23 @@ final class Gpf {
             Geo.bearing(pivot.lat(),pivot.lon(),origin.lat(),origin.lon()));
         double range=Geo.distance(pivot.lat(),pivot.lon(),p.lat(),p.lon());
         double distance=side*range*Math.sin(Math.toRadians(turn));
-        boolean qualifies=distance>=tapDistanceM;
-        boolean updateReference=armReference!=fix && distance<=0;
-        String decision=qualifies?"start HS":"wait";
-        if(updateReference) decision=distance==0?"refresh reference":"advance reference";
+        double previousRange=rangeOf(previous);
+        double referenceRange=rangeOf(armReference);
+        // A sub-micrometre difference can arise when projecting an equal-range GPS fixture.
+        boolean inward=range<previousRange-1e-6;
+        boolean qualifies=inward && distance>=tapDistanceM;
+        boolean updateReference=range>referenceRange+1e-6;
+        String decision=qualifies?"takeoff":"wait";
+        if(updateReference) decision="furthest from pivot";
         log.event("ltf_tap_distance","packet",fix.packet(),"referencePacket",armReference.packet(),
             "referenceReceivedMs",armReference.received(),
             "tapReceivedMs",tapReceived,"receivedMs",fix.received(),"selectedSide",side,"sidewaysM",distance,
-            "thresholdM",tapDistanceM,"decision",decision);
+            "rangeM",range,"previousRangeM",previous==null?null:previousRange,"referenceRangeM",referenceRange,
+            "inward",inward,"thresholdM",tapDistanceM,"decision",decision);
         if(updateReference) armReference=fix;
         if(!qualifies) return;
         windowId++;
+        tapTakeoffs++;
         windowSource=tapType;
         lastRide=fix.received();
         if(moveSide==side) lastMoveRide=lastRide;
@@ -144,6 +181,10 @@ final class Gpf {
             "referencePacket",armReference.packet(),"referenceReceivedMs",armReference.received(),
             "sidewaysM",distance,"thresholdM",tapDistanceM);
         clearArm();
+    }
+
+    private double rangeOf(Fix fix) {
+        return fix==null?Double.NaN:Geo.distance(pivot.lat(),pivot.lon(),fix.raw().lat(),fix.raw().lon());
     }
 
     void observe(LoRaTelemetry fix, long received, String rejection) {
@@ -209,16 +250,18 @@ final class Gpf {
                 Geo.bearing(pivot.lat(), pivot.lon(), fix.lat, fix.lon),
                 Geo.bearing(pivot.lat(), pivot.lon(), previous.lat, previous.lon));
             int direction = Math.abs(turn) < 1e-7 ? 0 : (int)Math.signum(turn);
-            int side = selectedSide.getAsInt();
+            boolean opening=!inWaveWindow(received,windowDurationMs);
+            AimOptions selected=rideOptions==null?null:rideOptions.get();
+            int side=selected==null?selectedSide.getAsInt():(opening?selected.side():selected.rideSide());
             String timer = "none";
             // The next move and the in-flight move can have different selections.
             if (moveSide != 0 && direction == moveSide) lastMoveRide = received;
             if (direction == side) {
-                boolean opening=!inWaveWindow(received,windowDurationMs);
                 Long armedTap=tapArmed(received)?tapReceived:null;
                 if (opening) {
                     if(armedTap==null) videoWindowId++;
                     windowId++;
+                    speedTakeoffs++;
                     windowSource="speed";
                 }
                 clearArm();
@@ -274,7 +317,8 @@ final class Gpf {
     void finishMove() { moveSide = 0; lastMoveRide = -1; }
 
     boolean effectivePanWindow(long now, long durationMs) {
-        if (moveSide == 0) return inWaveWindow(now, durationMs);
+        if (moveSide == 0 || (rideOptions!=null && rideOptions.get().ridePan()!=RidePan.HS_SAME))
+            return inWaveWindow(now, durationMs);
         return lastMoveRide >= 0 && now - lastMoveRide < durationMs;
     }
 

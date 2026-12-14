@@ -301,8 +301,8 @@ public class LtfTest {
         assertEquals("Target behind selected HS direction",last.get("ltf_pan_idle").get("reason"));
     }
 
-    @Test public void masterUseLeadOffKeepsBothPhasesAtZero() {
-        var c=new LtfLeadControls(-1,15,false,now);var l=shortWindow(c);
+    @Test public void bothPhaseSwitchesOffKeepLeadAtZero() {
+        var c=new LtfLeadControls(-1,15,false,false,now);var l=shortWindow(c);
         fix(358,100);l.tick();assertEquals(0.0,l.activeOptions().appliedM(),0);
         now+=500;fix(354.5,100);l.tick();
         for(int i=0;i<8;i++){now+=150;fix(354.5,100);l.tick();}
@@ -389,7 +389,7 @@ public class LtfTest {
         fix(340,100); ltf.tick();
         assertEquals("GOTOF",last.get("ltf_pan_start_sent").get("mode"));
         gps.tapTakeoff(now,"SINGLE_TAP");
-        now+=1000; fix(339.3,100); // ACW takeoff confirmed before the next motor poll.
+        now+=1000; fix(339.3,99.9); // ACW takeoff confirmed before the next motor poll.
         ltf.tick();
         assertTrue(commands.contains("K1"));
         assertEquals(1,commands.stream().filter("J1"::equals).count());
@@ -398,40 +398,35 @@ public class LtfTest {
         assertEquals("SINGLE_TAP",last.get("ltf_pan_start_sent").get("takeoffSource"));
     }
 
-    @Test public void oppositeStepsMoveReferenceAndSidewaysStepsAccumulate() {
+    @Test public void outwardStepsMoveReferenceAndInwardSidewaysStepsAccumulate() {
         gps.configureTap(5000,1.5);
         fix(10,100); gps.tapTakeoff(now,"DOUBLE_TAP");
-        now+=500; fix(10.5,100); now+=500; fix(11,100);
+        now+=500; fix(10.5,100.1); now+=500; fix(11,100.2);
         now+=500; fix(10.5,100); ltf.tick();
         assertTrue(gps.tapArmed(now)); assertFalse(commands.contains("J1"));
-        now+=500; fix(10.1,100); ltf.setKickoffMs(3000); ltf.tick();
+        now+=500; fix(10.1,99.9); ltf.setKickoffMs(3000); ltf.tick();
         assertEquals(3L,last.get("ltf_takeoff").get("referencePacket"));
         assertEquals("DOUBLE_TAP",last.get("ltf_pan_start_sent").get("takeoffSource"));
     }
 
-    @Test public void latestEqualBearingFixBecomesReferenceForEitherRideDirection() {
+    @Test public void onlyNewMaximumPivotRangeReplacesReferenceForEitherRideDirection() {
         for(int side : new int[]{1,-1}) {
             gps.reset();
             options=new Gpf.AimOptions(side,false,0,0);
-            fix(side*0.4,100);
+            fix(0,100);
             gps.tapTakeoff(now,"DOUBLE_TAP");
-            now+=500; fix(0,100);
-            assertEquals("advance reference",last.get("ltf_tap_distance").get("decision"));
-            now+=500; fix(0,100);
-            assertEquals("refresh reference",last.get("ltf_tap_distance").get("decision"));
-            // The same bearing can also have a different range.
-            now+=500; fix(0,100.25);
-            assertEquals("refresh reference",last.get("ltf_tap_distance").get("decision"));
+            now+=1000; fix(side*0.7,100.1); // Crosses 1 m sideways while paddling out.
+            assertEquals("furthest from pivot",last.get("ltf_tap_distance").get("decision"));
             long reference=sequence,referenceTime=now;
-            now+=500; fix(side*0.3,100.25);
+            now+=1000; fix(side*1.4,100.1); // Equal range, also beyond 1 m sideways.
             assertEquals("wait",last.get("ltf_tap_distance").get("decision"));
-            now+=500; fix(side*0.6,100.25);
+            now+=1000; fix(side*1.5,99.9);
             var takeoff=last.get("ltf_takeoff");
-            assertEquals("start HS",last.get("ltf_tap_distance").get("decision"));
+            assertEquals("takeoff",last.get("ltf_tap_distance").get("decision"));
             assertEquals((long)sequence,takeoff.get("packet"));
             assertEquals(reference,takeoff.get("referencePacket"));
             assertEquals(referenceTime,takeoff.get("referenceReceivedMs"));
-            assertEquals(1.05,(double)takeoff.get("sidewaysM"),0.01);
+            assertEquals(1.39,(double)takeoff.get("sidewaysM"),.02);
         }
     }
 
@@ -447,6 +442,95 @@ public class LtfTest {
         assertEquals(new Ltf.HsCounts(0,1,1),ltf.hsCounts());
     }
 
+    @Test public void allTenBranchesUseTheirOwnDirectionAndEachPhaseLead() {
+        var ids=new java.util.HashSet<String>();
+        for(int side:new int[]{1,-1}) for(var pan:Gpf.RidePan.values())
+            for(boolean opposite:pan==Gpf.RidePan.GOTOF?new boolean[]{false,true}:new boolean[]{false})
+                for(boolean before:new boolean[]{false,true}) for(boolean after:new boolean[]{false,true}) {
+                    var o=new Gpf.AimOptions(side,before,15,0,after,pan,opposite);
+                    int during=(pan==Gpf.RidePan.HS_OPPOSITE || opposite)?-side:side;
+                    ids.add(o.branch());
+                    assertEquals(before?15*side:0,gps.signedLead(o.forMove(false)),0);
+                    assertEquals(after && pan!=Gpf.RidePan.HOLD?15*during:0,gps.signedLead(o.forMove(true)),0);
+                    assertEquals(during,o.rideSide());
+                }
+        for(int i=1;i<=10;i++) assertTrue(ids.contains(String.format(Locale.ROOT,"S05-%02d",i)));
+    }
+
+    @Test public void oppositeHsUsesBeforeDirectionToOpenAndRideDirectionToRenew() {
+        options=new Gpf.AimOptions(1,false,15,1,true,Gpf.RidePan.HS_OPPOSITE,false);
+        ltf.setKickoffMs(3000);
+        fix(20,100); now+=500; fix(22,100); ltf.tick();
+        var sent=last.get("ltf_pan_start_sent");
+        assertEquals("S05-03",sent.get("branch"));
+        assertEquals(-1,sent.get("rideSide"));
+        assertEquals(-15.0,sent.get("signedLeadM"));
+        assertEquals(800.0,sent.get("hsSidereal"));
+        long open=gps.rideUntil();
+        now+=500; fix(24,100);
+        assertEquals(open,gps.rideUntil());
+        now+=500; fix(22,100);
+        assertEquals(open+1000,gps.rideUntil());
+        assertEquals(new Ltf.Dashboard(0,0,1,1),ltf.dashboard());
+    }
+
+    @Test public void holdCapturesTakeoffWithoutPanAndReturnsToNormalGotoAtExpiry() {
+        options=new Gpf.AimOptions(1,true,15,1,true,Gpf.RidePan.HOLD,false);
+        fix(10,100); gps.tapTakeoff(now,"SINGLE_TAP");
+        now+=1000; fix(10.8,99.8); ltf.tick();
+        assertEquals(new Ltf.Dashboard(1,1,0,0),ltf.dashboard());
+        assertFalse(commands.contains("J1"));
+        now=gps.rideUntil(); fix(10.8,99.8); ltf.tick();
+        assertEquals("S01",last.get("ltf_pan_start_ack").get("branch"));
+        assertEquals(15.0,last.get("ltf_pan_start_sent").get("signedLeadM"));
+    }
+
+    @Test public void firstRideGotoBypassesCooldownOnceThenWaitsAfterNextStop() {
+        var c=cooldownController();
+        options=new Gpf.AimOptions(1,false,12,0,true,Gpf.RidePan.GOTOF,true);
+        firstGotoAndStandstill(c);
+        now+=500; fix(5,100); c.tick();
+        var sent=last.get("ltf_pan_start_sent");
+        assertEquals("S05-09",sent.get("branch"));
+        assertEquals("GOTOF",sent.get("mode"));
+        assertEquals(-12.0,sent.get("signedLeadM"));
+        assertEquals(1500L,last.get("ltf_first_ride_gotof").get("cooldownRemainingMs"));
+        now+=2500; fix(5,100); c.tick();
+        now+=500; fix(3,100); c.tick();
+        assertEquals(2,commands.stream().filter("J1"::equals).count());
+        assertEquals(1,events.stream().filter("ltf_first_ride_gotof"::equals).count());
+        assertEquals(new Ltf.Dashboard(0,0,1,0),c.dashboard());
+    }
+
+    @Test public void liveChangeFromHsToOppositeHsWaitsForStandstillAndKeepsWindow() {
+        options=new Gpf.AimOptions(-1,false,0,0,false,Gpf.RidePan.HS_SAME,false);
+        ltf.setKickoffMs(3000);
+        fix(10,100); now+=500; fix(8,100); ltf.tick();
+        assertEquals("S05-02",last.get("ltf_pan_start_ack").get("branch"));
+        long until=gps.rideUntil();
+        options=new Gpf.AimOptions(-1,false,0,1,false,Gpf.RidePan.HS_OPPOSITE,false);
+        ltf.tick();
+        assertTrue(commands.contains("K1"));
+        reportsMoving=true; now+=150; ltf.tick();
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        reportsMoving=false; ltf.tick(); ltf.tick();
+        assertEquals("S05-04",last.get("ltf_pan_start_ack").get("branch"));
+        assertEquals(1,events.stream().filter("ltf_hs_kickoff_started"::equals).count());
+        assertEquals(until,gps.rideUntil());
+    }
+
+    @Test public void alreadyFramedAtTakeoffConsumesOnlyCooldownBypass() {
+        var c=cooldownController();
+        options=new Gpf.AimOptions(1,false,0,0,false,Gpf.RidePan.GOTOF,false);
+        firstGotoAndStandstill(c);
+        gps.tapTakeoff(now,"SINGLE_TAP");
+        now+=1000; fix(3.65,99.9); c.tick();
+        assertEquals("already framed",last.get("ltf_first_ride_gotof").get("decision"));
+        now+=300; fix(5,100); c.tick();
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        assertEquals(1,events.stream().filter("ltf_first_ride_gotof"::equals).count());
+    }
+
     private void fix(double bearing, double range) {
         var p = Geo.destination(pivot, bearing, range);
         gps.observe(LoRaTelemetry.parse(String.format(Locale.ROOT,
@@ -455,7 +539,7 @@ public class LtfTest {
 
     @Test public void armedDisplacementStartsOnceBehindTargetAndChecksCrossingAtDeadline() {
         ltf.setKickoffMs(3000);
-        fix(25,100); // Selected ACW. The target lies clockwise of the idle camera.
+        fix(25,100.1); // Selected ACW. The target lies clockwise of the idle camera.
         now+=250;
         gps.tapTakeoff(now,"SINGLE_TAP");
         ltf.tick();

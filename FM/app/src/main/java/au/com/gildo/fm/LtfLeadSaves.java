@@ -15,7 +15,9 @@ final class LtfLeadSaves {
         if(action.equals("enable") || action.equals("disable")) v[FmService.LTF_USE_LEAD]=Boolean.toString(o.useLead());
         else if(action.equals("enable after takeoff") || action.equals("disable after takeoff")) v[FmService.LTF_WAVE_LEAD]=o.leadAfterTakeoff()?"1":"0";
         else if(action.equals("increase") || action.equals("decrease")) v[FmService.LTF_LEAD]=LiveGpsSource.formatMetres(o.leadM());
-        else throw new IllegalArgumentException(action);
+        else if(action.equals("GOTOF opposite") || action.equals("GOTOF same"))
+            v[FmService.LTF_GOTO_OPPOSITE]=o.oppositeGoto()?"1":"0";
+        else v[FmService.LTF_RIDE_PAN]=Gpf.RidePan.valueOf(action).name();
     }
     Executor executor() { return writer; }
     void submit(String action,Gpf.AimOptions o) {

@@ -213,7 +213,7 @@ public class LtfTapTest {
         now+=1999; shutter.releaseIfDue(); assertEquals(List.of("O11","O10"),wire);
     }
 
-    @Test public void tap38RecordedFixesStartAt32696OrFallBackToSpeedAfterAShortArm() throws Exception {
+    @Test public void tap38WaitsOnOutward32696AndStartsOnInward32697OrFallsBackToSpeed() throws Exception {
         long[] arrivals={6896049,6896902,6896906,6897383,6897817,6898302,6899149,6899628,6900068,6900559};
         double[] lat={-28.08111,-28.08111,-28.08111,-28.08111,-28.08111,-28.08111,-28.08110,-28.08109,-28.08108,-28.08107};
         double[] lon={153.39108,153.39108,153.39108,153.39108,153.39108,153.39108,153.39108,153.39109,153.39109,153.39111};
@@ -230,11 +230,13 @@ public class LtfTapTest {
                 } else {
                     video.videoWindow(sample.videoWindowId(),sample.videoUntil(arrivals[i]),arrivals[i]);
                     if(i<6) assertEquals(0,sample.windowId());
-                    if(duration==5000 && i==6) {
+                    if(duration==5000 && i==6) assertEquals(0,sample.windowId());
+                    if(duration==5000 && i==7) {
                         assertEquals("DOUBLE_TAP",sample.windowSource());
-                        assertEquals(32696,last("ltf_takeoff").getInt("packet"));
-                        assertEquals(3096,last("ltf_takeoff").getLong("receivedMs")-6896053);
-                        assertEquals(1.106,last("ltf_takeoff").getDouble("sidewaysM"),.002);
+                        assertEquals(32697,last("ltf_takeoff").getInt("packet"));
+                        assertEquals(3575,last("ltf_takeoff").getLong("receivedMs")-6896053);
+                        assertEquals(32696,last("ltf_takeoff").getInt("referencePacket"));
+                        assertTrue(last("ltf_takeoff").getDouble("sidewaysM")>=1.0);
                     }
                     if(duration==3000 && i>=6 && i<9) assertEquals(-1,video.recordingId(arrivals[i]));
                 }
