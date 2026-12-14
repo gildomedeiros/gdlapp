@@ -1,6 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FM Design</title>
 <style>
+.ltf-intro .intro-status{padding:.8rem 1rem;border-left:4px solid #99500f;background:#fff4db}
+.ltf-intro a{color:#105c52;text-underline-offset:.16em}
+.ltf-intro th[scope="col"]{color:#fff;background:#284c47}
+.ltf-intro tr:target>*{background:#fff1b9}
+.ltf-intro tr{scroll-margin-top:1rem;break-inside:avoid}
+.ltf-intro tr .ref{margin-right:0}
+.ride-flow-phone{display:none}
+@media screen and (max-width:42rem){.ride-flow-phone{display:inline}.ride-flow-wide{display:none}}
+@media(min-width:801px){.ltf-intro thead th:nth-child(2){width:29%}.ltf-intro thead th:nth-child(3){width:19%}}
 .flow.pan-patterns table{min-width:1100px;table-layout:fixed}
 .flow.pan-patterns td:nth-child(4){width:auto}
 .pan-stop-callout{padding:.8rem 1rem;border-left:5px solid #b42318;background:#fff1f1;color:#861d1d}
@@ -32,6 +41,63 @@
 </style>
 <style>body{font:16px/1.55 system-ui;color:#172827;background:#f5f8f7;margin:24px}main{max-width:1100px;margin:auto}h1{margin-bottom:0}h2{margin-top:32px}table{width:100%;border-collapse:collapse;background:white}th,td{padding:10px 13px;border:1px solid #d9e3e0;text-align:left;vertical-align:top}th{background:#e6efed}tr:nth-child(even) td{background:#f7faf9}.flow{overflow:auto}.flow table{min-width:690px}.flow td:nth-child(4){width:45%;background:#edf5f2}.axis-flow table{min-width:1070px}.axis-flow td:nth-child(4),.axis-flow td:nth-child(5){width:26%;background:#edf5f2}li+li{margin-top:6px}.gti-commands{margin:8px 0;padding-left:24px}.gti-commands code{white-space:nowrap}.ref{font:600 .78rem system-ui;color:#245b52;white-space:nowrap;margin-right:.4em}.component-figure{margin:1rem 0;background:#fff;border:1px solid #d9e3e0;border-radius:8px;overflow:hidden}.component-figure figcaption{padding:.65rem .9rem;border-bottom:1px solid #e6efed;color:#304d46}.component-scroll{overflow:auto}.component-scroll svg{display:block;width:100%;min-width:56rem;height:auto}.component-scroll svg a:hover text,.component-scroll svg a:focus text{text-decoration:underline}.gp-rules table{min-width:1080px;table-layout:fixed}.gp-rules th:nth-child(1){width:4%}.gp-rules th:nth-child(2){width:20%}.gp-rules th:nth-child(3){width:31%}.gp-rules th:nth-child(4){width:21%}.gp-rules td:nth-child(4){width:auto;background:inherit}.gp-rules code{overflow-wrap:anywhere}</style></head>
 <body><main><h1>FM Design</h1>
+<section class="ltf-intro" aria-labelledby="ltf-intro">
+<h2 id="ltf-intro">S00 · LTF intro and Skip intro</h2>
+<p class="intro-status"><strong>Proposed for the next build.</strong> FM 0.1.169 starts in S01. The proposed intro starts live LTF with GOTOF aimed at the surfer with <strong>0 m lead</strong>. It leaves the saved direction and both lead settings intact.</p>
+<p><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-stage-flow"><strong>View the S00–S06 flow diagram →</strong></a> · <a href="#ltf-post-ride">S06 post-ride rules</a></p>
+<h3 id="ltf-intro-distance">Where the 50 m starts</h3>
+<p><code>LTF intro distance (m)</code> defaults to <strong>50</strong>. Set it to <strong>0</strong> to bypass S00 and start in <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#normal-tracking">S01</a>. The distance is the straight line from the <strong>surfer’s first fresh, accepted GPS position</strong> at or after LTF start to the current accepted position, in any direction. Keep that starting point fixed through GPS gaps and GOTOF corrections.</p>
+<p>Walking 30 m out and 30 m back leaves you at 0 m from the start. The mount’s location, the camera’s aim line and the distance travelled along the path have no part in this check.</p>
+<h3 id="ltf-intro-exits">Four ways to leave the intro</h3>
+<p>The first qualifying event ends S00 for the rest of the run. FM then hides <strong>Skip intro</strong> and removes the zero-lead override. A tap or takeoff goes straight to its normal stage, even when the distance threshold is reached at the same time.</p>
+<table class="surf-session-table" aria-labelledby="ltf-intro-exits">
+<thead><tr><th scope="col">ID</th><th scope="col">Exit condition</th><th scope="col">Next stage</th><th scope="col">What FM does</th></tr></thead>
+<tbody>
+<tr id="S00-01"><th scope="row"><a class="ref" href="#S00-01">S00-01</a></th><td data-label="Exit condition">A fresh fix reaches or exceeds the configured distance from the starting fix.</td><td data-label="Next stage"><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#normal-tracking">S01 · Normal tracking</a></td><td data-label="What FM does">Use the selected before-takeoff direction and lead for normal GOTOF framing. Lead stays at 0 m if disabled.</td></tr>
+<tr id="S00-02"><th scope="row"><a class="ref" href="#S00-02">S00-02</a></th><td data-label="Exit condition">First distinct Heltec single or double tap, even during NOFIX.</td><td data-label="Next stage"><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#TAP-01">S02 · Tap armed</a></td><td data-label="What FM does">Use that same tap to request pan Stop, hold GOTOF, arm takeoff and apply normal capture rules. Ignore duplicate packets. If no position is usable yet, take the first usable fix while armed.</td></tr>
+<tr id="S00-03"><th scope="row"><a class="ref" href="#S00-03">S00-03</a></th><td data-label="Exit condition">First wave ride opens, including a <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#SPEED-GO">qualifying speed takeoff</a> without a tap.</td><td data-label="Next stage"><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-pan-after-takeoff">S04 · Takeoff</a> → <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ride-window">S05 · Ride</a></td><td data-label="What FM does">Apply the selected ride pan, ride lead and capture rules immediately, even inside 50 m. A speed-only takeoff must pass the normal S03 speed and direction checks.</td></tr>
+<tr id="S00-04"><th scope="row"><a class="ref" href="#S00-04">S00-04</a></th><td data-label="Exit condition">Press <strong>Skip intro</strong> on the live LTF screen, even before the first fix.</td><td data-label="Next stage"><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#normal-tracking">S01 · Normal tracking</a></td><td data-label="What FM does">Resume the configured framing as soon as a usable fix and the mount are ready. Keep any recording or shutter hold intact.</td></tr>
+</tbody></table>
+<h3 id="ltf-intro-first-tap">The first tap is a normal tap</h3>
+<p><strong>Example with 9 m CW lead selected.</strong> You tap 12 m from your starting point. The camera was aiming at you with 0 m lead. FM enters S02 immediately, without first commanding a 9 m CW move. If arming expires, S01 resumes with 9 m CW lead. If takeoff occurs, the ride uses its own lead setting. When the ride ends, <a href="#ltf-post-ride">S06</a> centres you again for up to 30 s by default. Coming back inside 50 m never restarts S00.</p>
+<p><strong>Capture stays independent.</strong> In SNAP ON GTI, the tap requests the usual burst immediately. In Video, session recording continues or the tap requests a clip if <code>LTF start recording only at takeoff or tap = 1</code> with Canon control. The intro adds no clip, burst or timer. The phone’s SNAP_ON button and the existing cable test remain shutter-only. Complete any in-flight GTi command sequence before the next motor command.</p>
+</section>
+<section class="ltf-intro ltf-post-ride" aria-labelledby="ltf-post-ride">
+<h2 id="ltf-post-ride">S06 · Post-ride tracking</h2>
+<p class="intro-status"><strong>Proposed for the next build.</strong> When a ride ends, GOTOF keeps the surfer centred with <strong>0 m lead for up to 30 seconds</strong>. A Heltec tap or a new speed takeoff ends S06 immediately. FM 0.1.169 returns directly to S01.</p>
+<p><code>LTF post wave ride no lead duration (s)</code> defaults to <strong>30</strong>. Set it to <strong>0</strong> to disable S06. The intro distance applies only to S00. S06 can run after every completed ride.</p>
+<p><a class="ride-flow-wide" href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#S06"><strong>View S06 in the flow diagram →</strong></a><a class="ride-flow-phone" href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#post-ride-mobile"><strong>View the S06 exits →</strong></a> · <a href="LTF%20Wave%20Ride%20Logic.html#effects">What happens to capture when a ride ends</a></p>
+<table class="surf-session-table" aria-labelledby="ltf-post-ride">
+<thead><tr><th scope="col">ID</th><th scope="col">When</th><th scope="col">Stage</th><th scope="col">What FM does</th></tr></thead>
+<tbody>
+<tr id="S06-01"><th scope="row"><a class="ref" href="#S06-01">S06-01</a></th><td data-label="When">S05 ends</td><td data-label="Stage">Start S06</td><td data-label="What FM does">Start a fresh timer at the end of every ride, whether the normal window expires or the proposed <a href="LTF%20Wave%20Ride%20Logic.html#early">early end</a> is confirmed. A pan stop or a shutter release alone does not end a ride.</td></tr>
+<tr id="S06-02"><th scope="row"><a class="ref" href="#S06-02">S06-02</a></th><td data-label="When">Timer running</td><td data-label="Stage">S06 · Post-ride</td><td data-label="What FM does">Use normal GOTOF corrections with <strong>0 m lead</strong> on fresh, in-range fixes. Keep the selected direction and saved lead settings. All ten ride pan branches share this stage.</td></tr>
+<tr id="S06-03"><th scope="row"><a class="ref" href="#S06-03">S06-03</a></th><td data-label="When">Timer expires</td><td data-label="Stage"><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#normal-tracking">S01 · Normal tracking</a></td><td data-label="What FM does">Resume the configured before-takeoff lead, including OFF. If lead is enabled, the next GOTOF correction may move the camera ahead of the surfer.</td></tr>
+<tr id="S06-04"><th scope="row"><a class="ref" href="#S06-04">S06-04</a></th><td data-label="When">New Heltec single or double tap</td><td data-label="Stage"><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#TAP-01">S02 · Tap armed</a></td><td data-label="What FM does">Cancel the post-ride timer. Use this same tap for normal pan Stop, arming and capture, even during NOFIX. Ignore retries. If arming expires without takeoff, go to <strong>S01</strong>. Discard the remaining S06 time.</td></tr>
+<tr id="S06-05"><th scope="row"><a class="ref" href="#S06-05">S06-05</a></th><td data-label="When">New qualifying speed takeoff</td><td data-label="Stage"><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#SPEED-GO">S03</a> → S04 → S05</td><td data-label="What FM does">Cancel the timer and apply the new ride’s pan, lead and capture rules immediately. Check speed and bearing in the selected before-takeoff direction.</td></tr>
+<tr id="S06-06"><th scope="row"><a class="ref" href="#S06-06">S06-06</a></th><td data-label="When">Duration set to 0 s</td><td data-label="Stage"><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#normal-tracking">S01 · Normal tracking</a></td><td data-label="What FM does">Bypass S06 after every ride. Keep the usual return from ride tracking to the configured framing.</td></tr>
+</tbody></table>
+<h3 id="ltf-post-ride-example">Example · A tap 10 seconds after the ride ends</h3>
+<p>You select 9 m CW lead before takeoff and ACW GOTOF with ride lead OFF. When the ride ends, GOTOF keeps you centred. At +10 s you tap. FM cancels the remaining 20 s and arms directly from zero lead, without commanding a 9 m move first. If the 5 s armed timer expires without takeoff, normal 9 m CW framing resumes at +15 s. If you catch another wave, a fresh 30 s starts when that ride ends.</p>
+<p><strong>Capture and motor timing.</strong> S06 changes framing only. Normal burst and video end rules still apply at the end of S05. An independent shutter hold may continue. The phone’s SNAP_ON button remains shutter-only. Tilt and zoom keep their existing rules. Finish any in-flight GTi command sequence and confirm standstill before reversing.</p>
+</section>
+<section aria-labelledby="ltf-169">
+<h2 id="ltf-169">FM 0.1.169 · Preserve the camera heading at GOTOF takeoff</h2>
+<p>When a tap-distance takeoff occurs between the tap line and the actual camera aim line, GOTOF holds the existing pre-takeoff lead. The surfer can use that space before the next correction. This applies with positive lead before takeoff and either ride lead choice. Speed takeoffs, HS, Hold pan, capture, tilt and zoom retain their existing behaviour.</p>
+<p>Set <code>LTF preserve lead across GOTOF resets</code> before the run. Both values hold the initial heading. After the surfer passes it by more than the pan aim tolerance, <strong>0 (default)</strong> aims at the latest usable fix. <strong>1</strong> adds the original pre-takeoff lead to that fix. Each new hold uses the measured heading after standstill.</p>
+<p>Once the surfer moves back by at least <code>LTF pan aim tolerance (m)</code> from the furthest forward bearing (default 1.5 m), normal ride GOTOF resumes with the selected ride direction and ride lead. Radial movement alone cannot trigger the release. The original tap fix remains in the log.</p>
+<h3 id="ltf-distance-settings">LTF distance settings · Worked example</h3>
+<p>This example uses <strong>CW before takeoff → ACW GOTOF during the ride</strong>. The distances below use the example settings. The factory defaults are 1.0 m for tap takeoff and 1.5 m for pan aim tolerance.</p>
+<table class="surf-session-table" aria-labelledby="ltf-distance-settings">
+<thead><tr><th scope="col">Distance</th><th scope="col">Setting or calculation</th><th scope="col">When FM acts</th></tr></thead>
+<tbody>
+<tr id="ltf-tap-distance"><th scope="row">1.1&nbsp;m</th><td data-label="Setting or calculation"><strong>LTF tap takeoff distance (m)</strong> = 1.1<br>File key <code>LTF tap HS start distance (m)</code></td><td data-label="When FM acts"><strong>Detect takeoff after a tap.</strong> While armed, the surfer must move at least 1.1 m CW from the line through the mount pivot and the furthest saved fix. The surfer must also be closer to the pivot than at the previous fix. Speed can trigger takeoff independently.</td></tr>
+<tr id="ltf-pan-distance"><th scope="row">1.9&nbsp;m</th><td data-label="Setting or calculation"><strong>LTF pan aim tolerance (m)</strong> = 1.9</td><td data-label="When FM acts"><strong>Normal GOTOF</strong> checks for a correction after more than 1.9 m of displacement from the saved fix on the selected side or along the same bearing.<br><a href="LTF SNAP ON GTI - Proposed Logic.html#F07">F07</a> resets the frozen area after more than 1.9 m CW beyond the virtual tap line.<br><a href="LTF SNAP ON GTI - Proposed Logic.html#F05">F05</a> resumes normal ride GOTOF after at least 1.9 m ACW from the furthest CW bearing.</td></tr>
+<tr id="ltf-away-distance"><th scope="row">2.85&nbsp;m</th><td data-label="Setting or calculation"><strong>LTF away-side tolerance factor</strong> = 1.5<br>1.9 m × 1.5 = <strong>2.85 m</strong></td><td data-label="When FM acts"><strong>Ignore smaller opposite-direction movements.</strong> Normal GOTOF requires more than 2.85 m of displacement from the saved fix on the ACW side before takeoff or the CW side after F05. The multiplier never applies to F05 or F07.</td></tr>
+</tbody>
+</table>
+<p><a href="LTF SNAP ON GTI - Proposed Logic.html#gotof-resets">F01–F08 rules, lead settings, #17702 simulation and log fields</a></p>
+</section>
 <section aria-labelledby="ltf-168">
 <h2 id="ltf-168">FM 0.1.168 · LTF takeoff detection and ride pan</h2>
 <p><a href="LTF SNAP ON GTI - Proposed Logic.html">LTF stages, ten pan branches and lead examples</a>. Choose Pan after takeoff in the tracking controls, before a run or live. The factory selection follows the before-takeoff direction in HS. Choose HS opposite, GOTOF or Hold pan for other mount angles. GOTOF can use the same or opposite ride side for lead, displacement tolerance and ride renewal. The motor turns whichever way reaches its target. Hold keeps the heading reached at standstill. All four pan options end their ride behavior when <a href="LTF SNAP ON GTI - Proposed Logic.html#ride-window">the ride window expires</a>. <strong>LTF wave window duration (s)</strong> defaults to <strong>60 s</strong>, starting at detected takeoff. Each accepted, in-range GPS fix above <strong>LTF wave ride speed threshold (km/h)</strong> (default 12) restarts the full timer if the surfer's bearing changes in the qualifying direction. HS same and Hold use the before-takeoff direction, HS opposite uses the opposite direction, and GOTOF uses its selected ride direction. At expiry, LTF returns to S01 normal GOTOF tracking with the before-takeoff lead setting and reframes as needed when a usable fix is available.</p>
@@ -348,8 +414,9 @@
 </section>
 <section aria-labelledby="release-history">
 <h2 id="release-history">Release history</h2>
-<p><strong>Latest local build · FM 0.1.168</strong> (Android version code 169). <a href="FM-0.1.168-debug.apk">FM-0.1.168-debug.apk</a>.</p>
+<p><strong>Latest local build · FM 0.1.169</strong> (Android version code 170). <a href="FM-0.1.169-debug.apk">FM-0.1.169-debug.apk</a>.</p>
 <table><thead><tr><th scope="col">FM version</th><th scope="col">What changed</th></tr></thead><tbody>
+<tr id="release-0-1-169"><th scope="row">0.1.169</th><td><a href="#ltf-169">GOTOF hold at tap takeoff, repeatable lead resets and release on reversal</a>.</td></tr>
 <tr id="release-0-1-168"><th scope="row">0.1.168</th><td><a href="#ltf-168">LTF takeoff detection, ride pan selection and independent stage lead</a>.</td></tr>
 <tr id="release-0-1-167"><th scope="row">0.1.167</th><td><a href="#ltf-167">Refresh the armed tap reference at equal bearing and show its time in the LTF report</a>.</td></tr>
 <tr id="release-0-1-166"><th scope="row">0.1.166</th><td><a href="#ltf-166">Session tap totals alongside confirmed HS starts and an enabled live run marker</a>.</td></tr>

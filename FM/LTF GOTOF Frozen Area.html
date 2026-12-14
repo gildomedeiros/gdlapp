@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FM | LTF GOTOF frozen area | Annotation 1</title>
+<style>
+* { box-sizing: border-box }
+html { background: #f5f8f7; color: #172f2e; font: 16px/1.55 "Segoe UI", system-ui, sans-serif }
+body { margin: 0 }
+main { max-width: 58rem; margin: 0 auto; padding: 2.5rem clamp(.85rem, 4vw, 2rem) 3rem }
+header { border-top: 4px solid #285b53; padding-top: 1.15rem }
+.kicker { font-size: .8rem; color: #396a61; font-weight: 650; letter-spacing: .09em; text-transform: uppercase }
+h1, h2 { line-height: 1.25; color: #163e38 }
+h1 { font-size: clamp(1.7rem, 4vw, 2.15rem); letter-spacing: -.025em; margin: .4rem 0 .8rem }
+h2 { font-size: clamp(1.08rem, 3.4vw, 1.3rem); margin: 1.6rem 0 .75rem }
+p { margin: .9rem 0 }
+pre {
+  margin: 0; padding: 1.2em 0; overflow-x: auto; background: white;
+  border: 1px solid #cbdad6; border-radius: .5rem; color: #426b65;
+  font: clamp(10px, 3.08vw, 19px)/1.16 Consolas, "Liberation Mono", monospace;
+  font-variant-ligatures: none; white-space: pre
+}
+pre code { display: block; width: 48ch; margin: auto; font: inherit }
+.direction { color: #4b6661 }
+.label { color: #143c36; font-weight: bold }
+.span-line { color: #006b58; font-weight: bold }
+.motion { font-weight: bold; color: #a34612 }
+.rider { display: inline-block; width: 2ch; text-align: center; line-height: 0 }
+table { width: 100%; border-collapse: collapse; background: white; font-size: .96rem; line-height: 1.45 }
+th, td { border: 1px solid #cad9d5; text-align: left; vertical-align: top; padding: .65rem .85rem }
+thead th { color: white; background: #284c47; border-color: #44665f }
+thead th:nth-child(2) { width: 47% }
+tbody th { font: bold .93em/1.5 Consolas, monospace; white-space: nowrap }
+tbody tr:nth-child(even) { background: #f2f7f6 }
+tbody tr:target > * { background: #fff1b9 }
+tbody tr { scroll-margin-top: 1rem }
+tbody a { color: #115d53; text-underline-offset: .17em }
+.hold { color: #006351; font-weight: 650 }
+footer { color: #4a625e; margin-top: 1rem; font-size: .95em }
+@media (max-width: 34rem) {
+  main { padding-top: 1rem }
+  table { font-size: .875rem }
+  td,th { padding: .5rem .38rem; overflow-wrap: anywhere }
+  thead th:nth-child(2) { width: 42% }
+}
+@page { size: A4; margin: 12mm }
+@media print {
+  html { background: white; font-size: 10pt; line-height: 1.32; print-color-adjust: exact }
+  main { padding: 0; max-width: none }
+  header { padding-top: .45rem }
+  h1 { margin: .2rem 0; font-size: 1.55rem }
+  h2 { font-size: 1.12rem; margin: .55rem 0 .25rem; break-after: avoid }
+  p,footer { margin: .38rem 0 }
+  pre { font-size: 9.5pt; padding: .3em 0; overflow: visible }
+  th,td { padding: .18rem .45rem }
+  pre,tr { break-inside: avoid }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="kicker">FM · LTF &nbsp; / &nbsp; Annotation 1 · Original proposal</div>
+<h1>GOTOF frozen area</h1>
+<p>Yes. We could make the <strong>GOTOF frozen area advance with the surfer</strong> while they continue moving CW, away from the original tap line.</p>
+</header>
+
+<section aria-labelledby="stage-1">
+<h2 id="stage-1">Stage 1 — Original frozen area</h2>
+<pre role="img" aria-label="The surfer moves CW between the tap line and the aim line. GOTOF holds the camera heading."><code><span class="direction">ACW                                           CW</span>
+<span class="direction"> ←                                             →</span>
+
+<span class="label"> TAP LINE                              AIM LINE</span>
+    │                                      │
+    │           <span class="rider">🏄</span> <span class="motion">→</span>                       │
+    │                                      │
+<span class="span-line">    ├──────── GOTOF FROZEN ────────────────┤</span></code></pre>
+</section>
+
+<section aria-labelledby="stage-2">
+<h2 id="stage-2">Stage 2 — Surfer crosses the aim line CW</h2>
+<pre role="img" aria-label="The surfer has moved clockwise past the aim line. That line now becomes the virtual tap line. The original tap remains on the left."><code><span class="label"> ORIGINAL TAP LINE                  AIM LINE</span>
+    │                                  │
+    │                                  │   <span class="rider">🏄</span> <span class="motion">→</span>
+    │                                  │
+    ├──────────────────────────────────┤
+<span class="label">                                       ↑</span>
+<span class="label">                                 NEW TAP LINE</span></code></pre>
+<p>The previous aim line becomes the new virtual tap line. Allow a CW GOTOF correction once the surfer exceeds the existing 1.5 m tolerance.</p>
+</section>
+
+<section aria-labelledby="stage-3">
+<h2 id="stage-3">Stage 3 — New frozen area after GOTOF settles</h2>
+<pre role="img" aria-label="The new frozen area runs from the virtual tap line to the new aim line. The original tap remains to the left for logging."><code><span class="direction">ACW                                           CW</span>
+<span class="direction"> ←                                             →</span>
+
+<span class="label"> ORIGINAL TAP          NEW TAP           NEW AIM</span>
+    │                     │                  │
+    │                     │         <span class="rider">🏄</span> <span class="motion">→</span>     │
+    │                     │                  │
+<span class="span-line">                          ├── GOTOF FROZEN ──┤</span></code></pre>
+</section>
+
+<section aria-labelledby="rules">
+<h2 id="rules">Revised rules</h2>
+<table aria-labelledby="rules">
+<thead><tr><th scope="col">ID</th><th scope="col">Condition</th><th scope="col">Action</th></tr></thead>
+<tbody>
+<tr id="F01"><th scope="row"><a href="#F01">F01</a></th><td>Takeoff detected between both lines</td><td class="hold">HOLD</td></tr>
+<tr id="F02"><th scope="row"><a href="#F02">F02</a></th><td>Surfer moving CW towards aim line</td><td class="hold">HOLD</td></tr>
+<tr id="F03"><th scope="row"><a href="#F03">F03</a></th><td>Surfer stationary</td><td class="hold">HOLD</td></tr>
+<tr id="F04"><th scope="row"><a href="#F04">F04</a></th><td>Movement directly towards or away from mount pivot</td><td class="hold">HOLD</td></tr>
+<tr id="F05"><th scope="row"><a href="#F05">F05</a></th><td>Surfer reverses ACW towards current tap line</td><td>Resume normal GOTOF</td></tr>
+<tr id="F06"><th scope="row"><a href="#F06">F06</a></th><td>Surfer crosses aim line CW</td><td>Reset virtual tap line</td></tr>
+<tr id="F07"><th scope="row"><a href="#F07">F07</a></th><td>Surfer continues CW beyond tolerance</td><td>GOTOF to latest fix, establish new frozen area</td></tr>
+<tr id="F08"><th scope="row"><a href="#F08">F08</a></th><td>Ride window expires</td><td>Return to S01</td></tr>
+</tbody>
+</table>
+<p><strong>The important distinction:</strong> we preserve the original tap fix for logging and introduce a separate, movable virtual tap line.</p>
+<p>One consideration remains. With ride lead OFF, each subsequent frozen area will generally be narrower than the original 10 m lead, because GOTOF aims directly at the latest surfer fix.</p>
+<p>I would keep it that way initially.</p>
+</section>
+<footer>No code changes yet.</footer>
+</main>
+</body>
+</html>

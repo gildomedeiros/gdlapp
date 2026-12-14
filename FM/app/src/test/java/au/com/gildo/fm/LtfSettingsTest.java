@@ -5,6 +5,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LtfSettingsTest {
+    @Test public void preserveGotoLeadDefaultsOffAndAcceptsOnlyZeroOrOne() throws Exception {
+        int i=FmService.LTF_PRESERVE_GOTO_LEAD;
+        String key="LTF preserve lead across GOTOF resets";
+        assertEquals(key,FmService.KEYS[i]);
+        assertEquals("0",FmService.DEFAULTS[i]);
+        assertTrue(FmService.ltfSetting(i));
+        String[] previous=FmService.DEFAULTS.clone();
+        previous[i]="1";
+        assertEquals("0",SettingsFile.readSnapshot(new JSONObject(),previous).values()[i]);
+        for(Object value:new Object[]{"0",1,"1",true,-1,"2","bad"}) {
+            var loaded=SettingsFile.readSnapshot(new JSONObject().put(key,value),previous);
+            String v=value.toString();
+            assertEquals(v,loaded.values()[i]);
+            assertEquals(v,loaded.document().getJSONObject("settings").getString(key));
+            assertEquals("0".equals(v)||"1".equals(v),FmService.ltfSettingsBlock(loaded.values()).isEmpty());
+        }
+    }
+
     @Test public void gpsFreezeIsOptInAndSurvivesUnrelatedSaves() throws Exception {
         int index=FmService.LTF_FREEZE_GPS;
         String key="LTF freeze GPS coordinates";

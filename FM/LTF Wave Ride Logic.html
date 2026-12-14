@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FM | LTF Wave Ride Logic</title>
+<style>
+* { box-sizing:border-box }
+:root { --ink:#173532; --muted:#46615d; --line:#c9d9d5; --green:#006c5c; --dark:#214d47; --soft:#e4f2ed; --amber:#924511; --cream:#fff4dc; color-scheme:light }
+html { font:16px/1.5 "Segoe UI",system-ui,sans-serif; color:var(--ink); background:#f5f8f7; scroll-padding-top:1rem }
+body { margin:0 }
+main { max-width:73rem; margin:auto; padding:2rem clamp(.85rem,3vw,2.1rem) 3rem }
+h1,h2,h3,p,figure { margin:0 }
+h1,h2,h3 { line-height:1.23; letter-spacing:-.02em; text-wrap:balance }
+h1 { font-size:clamp(1.95rem,4.25vw,2.8rem); margin:.55rem 0 .65rem }
+h2 { font-size:clamp(1.35rem,3vw,1.7rem); margin:.35rem 0 .72rem }
+h3 { font-size:1.13rem; margin:1.25rem 0 .55rem }
+p { margin:.5rem 0 .9rem; max-width:98ch }
+header { border-top:5px solid var(--dark); padding-top:1rem }
+.eyebrow { font-size:.78rem; letter-spacing:.098em; font-weight:700; color:var(--muted); text-transform:uppercase }
+.intro { font-size:1.12rem; max-width:82ch }
+a { color:#075f58; text-underline-offset:.18em; text-decoration-thickness:1px }
+a:hover { color:#863e0d }
+:focus-visible { outline:3px solid #a75522; outline-offset:3px }
+nav { display:flex; gap:.4rem 1.4rem; flex-wrap:wrap; padding:.75rem 0; border-block:1px solid var(--line); font-weight:600; font-size:.94rem }
+section { margin-top:2.05rem }
+strong { font-weight:660 }
+.proposal { color:var(--amber) }
+.flow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:0; margin:.95rem 0 .65rem; list-style:none; border:1px solid #c8dad4; border-radius:8px; overflow:hidden; background:white }
+.flow li { position:relative; padding:1.06rem 1.38rem 1.15rem; border-left:1px solid var(--line); font-size:.94rem }
+.flow li:first-child { border:0 }
+.flow li:last-child { background:var(--soft) }
+.flow li+li:before { content:"→"; position:absolute; left:0; top:50%; transform:translate(-50%,-50%); font:bold 1.12rem/1.1 system-ui; background:#fff; color:var(--green); border:1px solid var(--line); border-radius:50%; padding:.12rem .23rem .22rem }
+.flow span { display:block; color:var(--muted); font-size:.8rem; font-weight:650; letter-spacing:.04em }
+.flow strong { display:block; font-size:1.18rem; margin:.18rem 0 .38rem; color:var(--dark) }
+.flow .rule span,.flow .rule strong { color:var(--amber) }
+.note { border-left:4px solid var(--green); padding:.8rem 1rem; margin:1rem 0 0; background:#e8f3ef; max-width:none }
+.warn { border-color:#ae621e; background:var(--cream) }
+table { width:100%; border-collapse:collapse; background:white; font-size:.955rem; line-height:1.44; margin-top:.85rem; font-variant-numeric:tabular-nums }
+th,td { border:1px solid var(--line); padding:.7rem .9rem; vertical-align:top; text-align:left; overflow-wrap:anywhere }
+thead th { background:#284c47; color:white; border-color:#456962; font-weight:600 }
+tbody tr:nth-child(even) { background:#f3f8f6 }
+tbody th { font-weight:640 }
+tbody tr:target>* { background:#fff1b9 }
+.row { font:650 .855rem/1.45 Consolas,monospace; white-space:nowrap }
+th:first-child { width:1%; white-space:nowrap }
+.rules thead th:nth-child(2) { width:31% }
+section[aria-labelledby="early"] thead th:nth-child(3) { width:15% }
+.deps thead th:nth-child(2) { width:21% }
+.deps thead th:nth-child(3) { width:39% }
+.modes thead th:nth-child(2) { width:25% }
+.modes thead th:nth-child(3) { width:24% }
+code { font:.93em/1.35 Consolas,"Liberation Mono",monospace; overflow-wrap:anywhere; color:#214c46 }
+small,.sub { color:var(--muted); font-size:.9rem }
+.new { color:var(--amber); font-weight:650 }
+tbody tr.added { background:#fffaee }
+.example { border:1px solid var(--line); border-radius:8px; padding:1.15rem 1.25rem .8rem; background:white; margin:1.2rem 0 }
+.charthead { display:flex; flex-wrap:wrap; gap:.8rem; justify-content:space-between; align-items:center }
+.charthead h3 { margin:0 }
+label { display:flex; align-items:center; font-size:.9rem; color:var(--muted); font-weight:650; gap:.55rem; flex-wrap:wrap }
+select { background:white; max-width:100%; padding:.48rem .6rem; border:1px solid #809e98; border-radius:5px; font:inherit; color:var(--dark) }
+#plot { display:block; width:100%; overflow:visible; user-select:none; cursor:crosshair }
+#plot text { font-family:"Segoe UI",system-ui,sans-serif; font-size:12px; font-variant-numeric:tabular-nums }
+#slider { accent-color:var(--green); width:100%; margin:0; cursor:pointer }
+#readout { padding:.65rem .8rem; background:#edf5f2; font-size:.94rem; display:block; margin-top:.45rem; font-variant-numeric:tabular-nums }
+#comparison { color:var(--dark); font-size:1rem; font-weight:650; margin-top:.9rem }
+#explanation { margin:.25rem 0 .55rem; font-size:.95rem }
+#logtable :is(td,th):nth-child(n+3) { text-align:right }
+.fine { margin-top:.65rem; font-size:.9rem; color:var(--muted) }
+.legend { display:flex; gap:.4rem 1rem; flex-wrap:wrap; font-size:.86rem; color:var(--muted); margin-top:.75rem }
+.legend span { display:flex; align-items:center; gap:.35rem }
+.legend i { width:.7rem; height:.7rem; display:inline-block; background:var(--green); border-radius:100% }
+.legend .qual { background:#a34b0e; border-radius:1px }
+.legend .rest { background:#889b98 }
+footer { margin-top:2.1rem; padding-top:1rem; border-top:1px solid var(--line); font-size:.9rem; color:var(--muted) }
+footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
+[hidden] { display:none!important }
+@media screen and (max-width:50rem) {
+ main { padding-top:1.1rem }
+ .flow { grid-template-columns:1fr }
+ .flow li { border:0; border-top:1px solid var(--line); padding:.85rem 1rem .95rem 2.1rem }
+ .flow li+li:before { content:"↓"; left:1rem; top:0 }
+ .flow strong { display:block; margin:0 0 .15rem; font-size:1.04rem }
+ .flow span { margin-bottom:.12rem }
+ .example { padding:.9rem .7rem .65rem }
+ nav { gap:.4rem 1rem }
+ table,tbody,tr,th,td { display:block }
+ table { background:transparent; border:0 }
+ thead { position:absolute; height:1px; width:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap }
+ tbody tr { padding:.72rem .85rem; background:white; border:1px solid var(--line); margin-bottom:.62rem; border-radius:5px }
+ tbody tr:nth-child(even) { background:white }
+ th,td { padding:0; border:0 }
+ tbody th:first-child { width:auto; white-space:normal }
+ tbody td { margin-top:.45rem }
+ tbody th:nth-child(2) { margin:.26rem 0 .45rem; font-size:1rem }
+ td[data-name]:before { content:attr(data-name); display:block; font-size:.78rem; font-weight:650; letter-spacing:.02em; color:var(--muted); margin-bottom:.08rem }
+ #logtable :is(td,th):nth-child(n+3) { text-align:left }
+ #logtable tr { display:grid; grid-template-columns:1fr 1fr; gap:.35rem .7rem }
+ #logtable td { margin:0 }
+ #logtable td:nth-child(2) { text-align:right }
+ #logtable td:nth-child(2):before { content:none }
+}
+@page { size:A4; margin:13mm }
+@media print {
+ html { font-size:9.8pt; line-height:1.32; background:white; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+ main { max-width:none; padding:0 }
+ h1 { font-size:1.9rem }
+ h2,h3,.eyebrow,thead { break-after:avoid }
+ nav,select,#slider,.charthead label,.screen { display:none }
+ section { margin-top:1.25rem }
+ table { display:table; border-collapse:collapse; font-size:.91rem }
+ thead { display:table-header-group; position:static; height:auto; width:auto; clip-path:none }
+ tbody { display:table-row-group }
+ table tr,#logtable tr { display:table-row }
+ table th,table td { display:table-cell; border:1px solid var(--line); padding:.35rem .45rem }
+ td[data-name]:before { display:none }
+ .flow { grid-template-columns:repeat(4,1fr) }
+ .flow li { padding:.5rem .65rem }
+ .flow li+li:before { display:none }
+ .flow strong { display:block; font-size:1.02rem }
+ .flow,.note,tr,.example { break-inside:avoid }
+ section+section { break-before:page; margin-top:0 }
+ section:not([aria-labelledby="runs"]) table { font-size:.99rem }
+ section:not([aria-labelledby="runs"]) :is(th,td) { padding:.48rem .5rem }
+ .example { margin-top:.7rem }
+ a { text-decoration:none }
+ #plot { max-height:54mm }
+}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<div class="eyebrow">FM 0.1.169 &nbsp; / &nbsp; Live LTF &nbsp; / &nbsp; S05</div>
+<h1>LTF Wave Ride Logic</h1>
+<p class="intro">The ride window is the time FM spends in <strong>S05</strong> after takeoff. It controls pan, lead and ride capture. The mount can stop moving while the ride stays open.</p>
+<nav aria-label="On this page"><a href="#early">Proposed end rule</a><a href="#effects">What changes</a><a href="#lifecycle">Start &amp; renewal</a><a href="#pan">Pan modes</a><a href="#capture">Other timers</a><a href="#runs">Run comparison</a><a href="#logs">Log guide</a></nav>
+</header>
+<section aria-labelledby="early">
+<div class="eyebrow proposal">Proposal only · FM 0.1.169 still uses the ride deadline</div>
+<h2 id="early">When should a ride end early?</h2>
+<p>After takeoff, the surfer must first exceed <strong>12 km/h</strong> on this ride. Then <strong>2 continuous seconds below 4 km/h</strong> would end the ride. Both checks use GPS ground speed in <strong>any direction</strong>, including straight towards or away from the mount.</p>
+<ol class="flow">
+<li><span>01 &nbsp; S04 → S05</span><strong>Takeoff</strong>Tap distance or speed opens a ride. A slow start is protected.</li>
+<li class="rule"><span>02 &nbsp; Enable early end</span><strong>Above 12 km/h</strong>One valid fix is enough. A speed takeoff counts immediately.</li>
+<li class="rule"><span>03 &nbsp; Confirm slowdown</span><strong>Below 4 km/h for 2 s</strong>At 4 km/h or faster, restart the count on the next slow fix. No second sprint needed.</li>
+<li><span>04 &nbsp; S05 → S06</span><strong>Post-ride tracking</strong>End ride capture. GOTOF follows the surfer with 0 m lead for up to 30 s.</li>
+</ol>
+<p class="note"><strong>Whichever comes first wins.</strong> FM would end S05 at the normal deadline or on the fix confirming the slowdown. For example, a tap-distance ride that starts at 6 km/h and drops to 2 km/h stays open until the deadline if it never exceeds 12 km/h. Each ride starts with both speed checks cleared.</p>
+<table class="rules" aria-label="Settings for the wave ride window">
+<thead><tr><th scope="col">ID</th><th scope="col">Settings file key</th><th scope="col">Value</th><th scope="col">Purpose</th></tr></thead>
+<tbody>
+<tr id="SET-01"><td><a class="row" href="#SET-01">SET-01</a></td><th scope="row">LTF wave ride speed threshold (km/h)</th><td data-name="Value">12</td><td data-name="Purpose">Existing speed threshold. The proposed rule reuses it. Exactly 12 does not qualify.</td></tr>
+<tr id="NEW-01" class="added"><td><a class="row" href="#NEW-01">NEW-01</a></td><th scope="row">LTF end of wave ride speed threshold (km/h)</th><td data-name="Value"><span class="new">4 · proposed</span></td><td data-name="Purpose">Below this speed the slow timer can run. Exactly 4 resets that timer.</td></tr>
+<tr id="NEW-02" class="added"><td><a class="row" href="#NEW-02">NEW-02</a></td><th scope="row">LTF end of wave ride hold (s)</th><td data-name="Value"><span class="new">2 · proposed</span></td><td data-name="Purpose">Require consecutive slow fixes spanning at least this much GPS time. Wait for a confirming fix.</td></tr>
+<tr id="SET-02"><td><a class="row" href="#SET-02">SET-02</a></td><th scope="row">LTF wave window duration (s)</th><td data-name="Value">60 factory<br>20 in these runs</td><td data-name="Purpose">Existing fallback. Count from takeoff or the last qualifying renewal. Lowering this setting would also shorten the separate opposite-direction zoom timer.</td></tr>
+</tbody>
+</table>
+<p class="fine"><strong>Proposed GPS handling.</strong> Use the transmitter’s fix times for the slow interval. At 2 fixes per second, five consecutive slow readings span 2 seconds. A missing packet, NOFIX, stale, rejected or out-of-range fix breaks the interval. Restart from the next usable slow reading and retain the earlier speed qualification within this ride. Silence cannot confirm a slowdown. FM’s normal deadline still uses receipt time.</p>
+</section>
+<section aria-labelledby="effects">
+<div class="eyebrow">S05 → S06 &nbsp; / &nbsp; Shared behaviour</div>
+<h2 id="effects">What changes when the ride ends?</h2>
+<p><strong>LTF keeps running.</strong> FM 0.1.169 returns directly to S01 at the ride deadline. In the proposal, both normal expiry and a confirmed early end start <a href="FM-Design.html#ltf-post-ride">S06 · Post-ride tracking</a>. All ten pan modes share this transition.</p>
+<p><code>LTF post wave ride no lead duration (s)</code> defaults to <strong>30</strong>. Set it to <strong>0</strong> to go directly to S01. A new Heltec tap or qualifying speed takeoff cancels the timer immediately. See the <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#post-ride">post-ride exits</a>.</p>
+<table class="deps" aria-label="Effects during and after the ride">
+<thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">While S05 is open</th><th scope="col">When S05 ends</th></tr></thead>
+<tbody>
+<tr id="WR-01"><td><a class="row" href="#WR-01">WR-01</a></td><th scope="row">Pan</th><td data-name="While S05 is open">Use the selected <a href="#pan">ride pan mode</a>. HS may stop and restart, GOTOF may correct, or the mount may hold its heading.</td><td data-name="When S05 ends">Stop active HS or hand over a ride GOTOF move safely. Release Hold pan. Normal GOTOF can reframe on a fresh, in-range fix once the motor is ready.</td></tr>
+<tr id="WR-02"><td><a class="row" href="#WR-02">WR-02</a></td><th scope="row">Lead &amp; reference</th><td data-name="While S05 is open">Use <code>LTF enable lead after takeoff</code> in the ride direction, with the <a href="#PAN-06">frozen-area exception</a>. Hold pan ignores lead.</td><td data-name="When S05 ends">Clear the ride reference and frozen area. S06 uses 0 m lead. Restore the selected before-takeoff direction and <code>LTF use lead</code> when S01 resumes.</td></tr>
+<tr id="WR-03"><td><a class="row" href="#WR-03">WR-03</a></td><th scope="row">SNAP ON GTI</th><td data-name="While S05 is open">Takeoff requests a press or continues the current burst. Ride capture stays active even when the pan motor stops.</td><td data-name="When S05 ends">Remove the ride’s shutter request. Send <strong>SNAP OFF</strong> when no <a href="#CAP-01">independent hold</a> remains. The GTi confirms the release separately.</td></tr>
+<tr id="WR-04"><td><a class="row" href="#WR-04">WR-04</a></td><th scope="row">Canon video · clips</th><td data-name="While S05 is open">With <code>LTF start recording only at takeoff or tap = 1</code>, a Heltec tap or takeoff requests recording. Takeoff continues the armed clip.</td><td data-name="When S05 ends">Request clip Stop. If a tap never leads to takeoff, its clip ends when the armed timer expires instead.</td></tr>
+<tr id="WR-05"><td><a class="row" href="#WR-05">WR-05</a></td><th scope="row">Canon video · session</th><td data-name="While S05 is open">With the same setting at <strong>0</strong> (default), FM records across the session.</td><td data-name="When S05 ends">Ride expiry sends no clip Stop. With <code>Manual camera</code> on, the operator controls Canon video in either case.</td></tr>
+<tr id="WR-06"><td><a class="row" href="#WR-06">WR-06</a></td><th scope="row">Heltec tap</th><td data-name="While S05 is open">A distinct single or double tap counts as received. It can request a separate burst, but leaves the current ride, its deadline and pan alone. Retries count once.</td><td data-name="When S05 ends">A new tap during S06 cancels the timer and arms S02 immediately. Armed timeout leads to S01. Ignore retries.</td></tr>
+<tr id="WR-07"><td><a class="row" href="#WR-07">WR-07</a></td><th scope="row">Session totals &amp; KML</th><td data-name="While S05 is open">The dashboard separates tap takeoffs [openings, received taps], speed takeoffs and first confirmed HS starts. Renewals add no takeoff. KML marks taps and acknowledged HS starts.</td><td data-name="When S05 ends">Keep the session totals. The next takeoff gets a new ride ID. A GOTOF or Hold ride can end without any HS start marker.</td></tr>
+</tbody>
+</table>
+<p class="note"><strong>Example with your CW → ACW GOTOF setup.</strong> With before-takeoff lead ON and ride lead OFF, S01 frames ahead CW. S05 can hold the existing heading, then aim directly at the surfer. When the ride ends, S06 tracks with 0 m lead. After 30 s without a tap or another takeoff, S01 frames ahead CW again. The selected direction sets the lead side and renewal rule. A GOTOF motor correction can turn either way.</p>
+</section>
+<section aria-labelledby="lifecycle">
+<div class="eyebrow">FM 0.1.169 &nbsp; / &nbsp; Existing rules</div>
+<h2 id="lifecycle">How a ride starts and renews</h2>
+<table class="rules" aria-label="Ride opening and renewal rules">
+<thead><tr><th scope="col">ID</th><th scope="col">Stage</th><th scope="col">What FM checks</th></tr></thead>
+<tbody>
+<tr id="START-01"><td><a class="row" href="#START-01">START-01</a></td><th scope="row">S01 · Normal tracking</th><td data-name="What FM checks">GOTOF follows the surfer. <code>LTF use lead</code> and <code>LTF lead distance (m)</code> control pre-takeoff framing. A Heltec tap or qualifying speed can start the next sequence.</td></tr>
+<tr id="START-02"><td><a class="row" href="#START-02">START-02</a></td><th scope="row">S02 · Tap armed</th><td data-name="What FM checks">Request pan Stop and hold GOTOF. In burst mode request SNAP ON immediately. Save the latest usable fix or wait for one. <code>LTF tap armed duration (s)</code> defaults to 5. A distinct new tap resets the timer and reference. Expiry without takeoff returns to S01.</td></tr>
+<tr id="START-03"><td><a class="row" href="#START-03">START-03</a></td><th scope="row">S02 → S04 · Tap distance</th><td data-name="What FM checks">Track the fix furthest from the <strong>mount pivot</strong>. A new fix must be closer to the pivot than the previous fix, and at least <code>LTF tap HS start distance (m)</code> (default 1.0 m) sideways in the selected direction from the saved reference line. This can open any ride mode below 12 km/h.</td></tr>
+<tr id="START-04"><td><a class="row" href="#START-04">START-04</a></td><th scope="row">S03 → S04 · Speed</th><td data-name="What FM checks">From normal tracking or while armed, ground speed must exceed the ride threshold <strong>and</strong> bearing must change in the before-takeoff direction. FM checks this path first. It can open a ride without a tap.</td></tr>
+<tr id="START-05"><td><a class="row" href="#START-05">START-05</a></td><th scope="row">S04 → S05 · Takeoff</th><td data-name="What FM checks">Open one ride, clear arming, record the source and start the deadline. The chosen pan and capture rules apply even if there is no motor start.</td></tr>
+<tr id="START-06"><td><a class="row" href="#START-06">START-06</a></td><th scope="row">S05 · Renewal</th><td data-name="What FM checks">A fresh, in-range fix above the ride speed threshold must turn in the <a href="#pan">ride direction</a> to renew the full duration. A slower, opposite or purely radial fix leaves that deadline alone. A 20 s window renewed at +8 s ends at +28 s unless renewed again or ended early.</td></tr>
+</tbody>
+</table>
+<p class="note warn"><strong>Direction matters for renewal.</strong> With CW before takeoff and ACW during the ride, a 16 km/h CW fix during S05 would enable the proposed early end. Only a qualifying <strong>ACW</strong> fix renews the ride deadline. Ground speed measures total travel. A surfer heading straight at the mount can be moving fast with zero pan movement.</p>
+</section>
+<section aria-labelledby="pan">
+<div class="eyebrow">S05 &nbsp; / &nbsp; All ten branches</div>
+<h2 id="pan">Which direction keeps the ride open?</h2>
+<p><code>LTF pan after takeoff</code> selects the mode. Read each pair as <strong>before-takeoff direction → direction that renews S05</strong>. CW means clockwise and ACW means anticlockwise, as seen from the mount pivot.</p>
+<table class="modes" aria-label="Ride pan and renewal directions">
+<thead><tr><th scope="col">ID</th><th scope="col">Ride pan</th><th scope="col">Branch &amp; renewal</th><th scope="col">Pan behaviour</th></tr></thead>
+<tbody>
+<tr id="PAN-01"><td><a class="row" href="#PAN-01">PAN-01</a></td><th scope="row">HS same · <code>HS_SAME</code><br><small>Factory default</small></th><td data-name="Branch &amp; renewal">S05-01 &nbsp; CW → CW<br>S05-02 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">High-speed pan follows the selected side. The first HS start and any restarts belong to the same ride.</td></tr>
+<tr id="PAN-02"><td><a class="row" href="#PAN-02">PAN-02</a></td><th scope="row">HS opposite · <code>HS_OPPOSITE</code></th><td data-name="Branch &amp; renewal">S05-03 &nbsp; CW → ACW<br>S05-04 &nbsp; ACW → CW</td><td data-name="Pan behaviour">Change to the opposite side after takeoff. Confirm standstill before reversing a moving motor.</td></tr>
+<tr id="PAN-03"><td><a class="row" href="#PAN-03">PAN-03</a></td><th scope="row">GOTOF · same<br><code>LTF GOTOF opposite direction = 0</code></th><td data-name="Branch &amp; renewal">S05-05 &nbsp; CW → CW<br>S05-06 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">Use the original side for ride lead, displacement checks and renewal.</td></tr>
+<tr id="PAN-04"><td><a class="row" href="#PAN-04">PAN-04</a></td><th scope="row">GOTOF · opposite<br><code>LTF GOTOF opposite direction = 1</code></th><td data-name="Branch &amp; renewal">S05-09 &nbsp; CW → ACW<br>S05-10 &nbsp; ACW → CW</td><td data-name="Pan behaviour">Use the opposite side for ride lead, displacement checks and renewal. The renewal side still applies with ride lead OFF.</td></tr>
+<tr id="PAN-05"><td><a class="row" href="#PAN-05">PAN-05</a></td><th scope="row">Hold pan · <code>HOLD</code></th><td data-name="Branch &amp; renewal">S05-07 &nbsp; CW → CW<br>S05-08 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">Stop pan and keep the heading fixed. Renewal uses the pre-takeoff side. Ride capture remains active.</td></tr>
+</tbody>
+</table>
+<h3>Pan decisions inside the ride</h3>
+<table class="rules" aria-label="Pan rules that do not end a ride">
+<thead><tr><th scope="col">ID</th><th scope="col">While S05 is open</th><th scope="col">What happens</th></tr></thead>
+<tbody>
+<tr id="PAN-06"><td><a class="row" href="#PAN-06">PAN-06</a></td><th scope="row">GOTOF frozen area</th><td data-name="What happens">A tap-distance takeoff with positive pre-lead can hold the heading if takeoff is between the original tap and aim lines. Passing the aim line moves the virtual tap line. Travel beyond tolerance allows a correction. <code>LTF preserve lead across GOTOF resets</code> at 1 reapplies the original lead on resets, at 0 it targets the fix. Reversing by at least <code>LTF pan aim tolerance (m)</code> from the furthest forward bearing releases the hold into ride GOTOF. <strong>The ride continues.</strong></td></tr>
+<tr id="PAN-07"><td><a class="row" href="#PAN-07">PAN-07</a></td><th scope="row">GOTOF corrections</th><td data-name="What happens">The first ride check bypasses the remaining <code>LTF GOTOF cooldown (s)</code> once. If already framed, FM can hold. Subsequent normal checks use cooldown, pan aim tolerance and <code>LTF away-side tolerance factor</code>. The latter applies to displacement opposite the selected side.</td></tr>
+<tr id="PAN-08"><td><a class="row" href="#PAN-08">PAN-08</a></td><th scope="row">HS kickoff and restart</th><td data-name="What happens">First HS on a speed opening uses <code>LTF first HS pan speed (× sidereal)</code>. A tap-distance opening and HS restarts use range, <code>LTF HS restart speed (km/h at the surfer)</code> and <code>LTF HS restart speed multiplier</code>. <code>LTF HS kickoff period (s)</code> delays the target-crossing stop after the first Start acknowledgement. An ended ride still requires Stop.</td></tr>
+<tr id="PAN-09"><td><a class="row" href="#PAN-09">PAN-09</a></td><th scope="row">Motor handover</th><td data-name="What happens">Finish each GTi command sequence. A live selection change can leave the current move using its previous side until standstill. HS same tracks a separate deadline for that move. The proposed early end should close both the ride and that move’s eligibility so a previous deadline cannot keep HS running.</td></tr>
+</tbody>
+</table>
+</section>
+<section aria-labelledby="capture">
+<div class="eyebrow">Shutter &amp; camera</div>
+<h2 id="capture">Which timers can continue after S05?</h2>
+<table class="rules" aria-label="Independent shutter, zoom and camera behaviour">
+<thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Relationship to the ride</th></tr></thead>
+<tbody>
+<tr id="CAP-01"><td><a class="row" href="#CAP-01">CAP-01</a></td><th scope="row">Tap or phone shutter</th><td data-name="Relationship to the ride"><code>LTF snap on burst hold (s)</code> defaults to 6. A Heltec tap or phone <code>SNAP_ON</code> can request this hold. The phone button only operates the shutter. The 0.5 s cable test at startup is separate.</td></tr>
+<tr id="CAP-02"><td><a class="row" href="#CAP-02">CAP-02</a></td><th scope="row">Independent speed burst</th><td data-name="Relationship to the ride"><code>LTF burst start speed (km/h)</code> defaults to −1 (disabled). If enabled, each qualifying fix in either direction requests <code>LTF burst hold (s)</code> (default 6). It can take over a tap hold. This threshold does not open or renew S05.</td></tr>
+<tr id="CAP-03"><td><a class="row" href="#CAP-03">CAP-03</a></td><th scope="row">Aim-entry burst</th><td data-name="Relationship to the ride"><code>LTF aim-entry burst hold (s)</code> defaults to 0 (disabled). A positive value allows a burst on entry into the pan aim band outside the ride. No new aim-entry burst starts during S05.</td></tr>
+<tr id="CAP-04"><td><a class="row" href="#CAP-04">CAP-04</a></td><th scope="row">Opposite-direction zoom</th><td data-name="Relationship to the ride">Above the ride speed threshold, motion opposite the relevant side can start or renew a separate zoom window using <code>LTF wave window duration (s)</code>. With automatic zoom enabled, <code>LTF opposite-ride zoom factor</code> defaults to 0.7. The proposal leaves this timer independent. Photo zoom waits while a press is pending or held and can resume after confirmed release.</td></tr>
+<tr id="CAP-05"><td><a class="row" href="#CAP-05">CAP-05</a></td><th scope="row">Canon recording quality</th><td data-name="Relationship to the ride">Canon’s quality controls use a separate ride signal. An active opposite zoom window or an active tap/takeoff clip can keep that signal on. Otherwise it follows the latest fresh fix’s speed flag. <code>Canon ride OFF delay (minutes)</code>, clip limits and temperature management have their own rules.</td></tr>
+<tr id="CAP-06"><td><a class="row" href="#CAP-06">CAP-06</a></td><th scope="row">Tilt and GPS</th><td data-name="Relationship to the ride">Enabled tilt continues using GPS range, elevation and <code>LTF tilt tolerance (deg)</code> across S01 and S05, including Hold pan. <code>tilt-disable</code> and zoom OFF leave ride detection available. Stale GPS can stop HS before the ride deadline. <code>LTF GPS max age (ms)</code> defaults to 2000.</td></tr>
+</tbody>
+</table>
+<p class="note"><strong>Example.</strong> A tap at 0 s requests a 6 s burst. The ride opens above 12 km/h at 1 s, slows below 4 at 2 s and meets the proposed early end at 4 s. With the proposed default, S06 starts at 4 s and S01 resumes at 34 s unless interrupted. If the tap hold is still active, the shutter stays pressed until 6 s, then FM can request SNAP OFF.</p>
+</section>
+<section aria-labelledby="runs">
+<div class="eyebrow">Recorded GPS &nbsp; / &nbsp; Proposed timing</div>
+<h2 id="runs">What would change in the nine test runs?</h2>
+<p>Eight rides opened across nine <strong>LTF Cust 2</strong> logs. <strong>Five of seven completed rides</strong> would have ended 6.6–15.0 seconds earlier. All five occurred in Video mode with session recording, so the video would have continued. Neither SNAP ON GTI ride met the uninterrupted slow-fix rule. The eighth ride was still open when its session ended.</p>
+<figure class="example" id="explorer" hidden aria-labelledby="trace">
+<div class="charthead"><h3 id="trace">GPS ground speed</h3>
+<label>Takeoff fix <select id="ride" aria-controls="plot readout comparison explanation">
+<option value="41127">#41127 · Tap distance · Video</option>
+<option value="41219">#41219 · Speed · Video</option>
+<option value="41886">#41886 · Tap distance · Video</option>
+<option value="42967">#42967 · Tap distance · Video</option>
+<option value="43514">#43514 · Tap distance · Video</option>
+<option value="44203">#44203 · Speed · SNAP ON GTI</option>
+<option value="44420">#44420 · Speed · SNAP ON GTI</option>
+<option value="44843">#44843 · Speed · Video</option>
+</select></label></div>
+<div class="legend"><span><i></i>Ride open</span><span><i class="qual"></i>Slow interval</span><span><i class="rest"></i>After proposed end</span></div>
+<svg id="plot" role="img" aria-label="Recorded GPS speeds by seconds since takeoff"></svg>
+<label class="screen" for="slider">Inspect a fix · drag or use the arrow keys</label>
+<input class="screen" type="range" id="slider" min="0" max="1" value="0" step="1" aria-describedby="readout">
+<output id="readout" for="ride slider"></output>
+<figcaption aria-live="polite"><p id="comparison"></p><p id="explanation"></p></figcaption>
+</figure>
+<p><strong>Example #41127.</strong> Tap distance opened S05 at 10.68 km/h. Fix #41129 reached 16.01 km/h CW, enabling the proposed early end. ACW fix #41143 renewed the window at about +8 s. Five consecutive 0 km/h readings from #41149 to #41153 confirmed 2 s of slow movement. FM received #41153 at +13.19 s. The existing deadline was +28.00 s.</p>
+<table id="logtable" class="results" aria-label="Recorded and proposed durations from takeoff">
+<thead><tr><th scope="col">Takeoff fix</th><th scope="col">Source / mode</th><th scope="col">First above 12</th><th scope="col">Current deadline</th><th scope="col">Proposed end</th><th scope="col">Time saved</th></tr></thead>
+<tbody>
+<tr id="FIX-41127"><th scope="row"><a class="row" href="#FIX-41127">#41127</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#41129</td><td data-name="Current deadline">28.00 s</td><td data-name="Proposed end"><strong>13.19 s</strong> · #41153</td><td data-name="Time saved"><strong>14.81 s</strong></td></tr>
+<tr id="FIX-41219"><th scope="row"><a class="row" href="#FIX-41219">#41219</a></th><td data-name="Source / mode">Speed · Video</td><td data-name="First above 12">#41219</td><td data-name="Current deadline">20.00 s</td><td data-name="Proposed end"><strong>11.46 s</strong> · #41241</td><td data-name="Time saved"><strong>8.54 s</strong></td></tr>
+<tr id="FIX-41886"><th scope="row"><a class="row" href="#FIX-41886">#41886</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#41891</td><td data-name="Current deadline">29.28 s</td><td data-name="Proposed end"><strong>22.70 s</strong> · #41931</td><td data-name="Time saved"><strong>6.58 s</strong></td></tr>
+<tr id="FIX-42967"><th scope="row"><a class="row" href="#FIX-42967">#42967</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#42973</td><td data-name="Current deadline">30.74 s</td><td data-name="Proposed end"><strong>15.76 s</strong> · #42999</td><td data-name="Time saved"><strong>14.98 s</strong></td></tr>
+<tr id="FIX-43514"><th scope="row"><a class="row" href="#FIX-43514">#43514</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#43520</td><td data-name="Current deadline">33.81 s</td><td data-name="Proposed end"><strong>22.44 s</strong> · #43558</td><td data-name="Time saved"><strong>11.37 s</strong></td></tr>
+<tr id="FIX-44203"><th scope="row"><a class="row" href="#FIX-44203">#44203</a></th><td data-name="Source / mode">Speed · SNAP ON GTI</td><td data-name="First above 12">#44203</td><td data-name="Current deadline">29.14 s</td><td data-name="Proposed end">Normal deadline</td><td data-name="Time saved">0.00 s</td></tr>
+<tr id="FIX-44420"><th scope="row"><a class="row" href="#FIX-44420">#44420</a></th><td data-name="Source / mode">Speed · SNAP ON GTI</td><td data-name="First above 12">#44420</td><td data-name="Current deadline">20.00 s</td><td data-name="Proposed end">Normal deadline</td><td data-name="Time saved">0.00 s</td></tr>
+<tr id="FIX-44843"><th scope="row"><a class="row" href="#FIX-44843">#44843</a></th><td data-name="Source / mode">Speed · Video</td><td data-name="First above 12">#44843</td><td data-name="Current deadline">Run stopped at +49.19 s</td><td data-name="Proposed end">Unconfirmed</td><td data-name="Time saved">—</td></tr>
+</tbody>
+</table>
+<p class="fine"><strong>How to read this comparison.</strong> All eight openings used S05-09, a 20 s window and 12 km/h. Times run from FM’s receipt of the takeoff fix to the calculated deadline or receipt of the confirming slow fix. The worker can observe expiry later. These are simulated changes to ride duration. Actual motor, shutter and clip acknowledgements have their own timestamps.</p>
+<p class="fine"><strong>Data gaps matter.</strong> In #44203, the surfer appeared stationary towards the end, but #44253 and #44256 were missing. Restarting the slow count at each gap left less than 2 continuous seconds before speed rose again. This comparison uses that conservative assumption. A 0 km/h reading means the reported coordinates repeated, which can also happen at low speed.</p>
+</section>
+<section aria-labelledby="logs">
+<div class="eyebrow">Verification &nbsp; / &nbsp; JSONL</div>
+<h2 id="logs">How to verify a ride in the log</h2>
+<table class="rules" aria-label="Reading FM logs">
+<thead><tr><th scope="col">ID</th><th scope="col">Question</th><th scope="col">Look for</th></tr></thead>
+<tbody>
+<tr id="LOG-01"><td><a class="row" href="#LOG-01">LOG-01</a></td><th scope="row">What opened the ride?</th><td data-name="Look for">Check <code>ltf_start</code> for settings, then <code>ltf_takeoff</code> with <code>opened=true</code>. Read <code>source</code>, <code>packet</code> and <code>waveWindowId</code>. A tap alone appears as <code>ltf_lora_event</code> and may only arm tracking.</td></tr>
+<tr id="LOG-02"><td><a class="row" href="#LOG-02">LOG-02</a></td><th scope="row">Did the deadline move?</th><td data-name="Look for">Follow the same ride ID. A speed renewal has <code>opened=false</code> and a new <code>untilMs</code>. A tap during an open ride leaves it unchanged. <code>gpf_fast_direction</code> identifies which timer changed. <code>gpf_accepted.waveRide</code> only reports whether that fix exceeded the speed threshold.</td></tr>
+<tr id="LOG-03"><td><a class="row" href="#LOG-03">LOG-03</a></td><th scope="row">When did tracking change?</th><td data-name="Look for">Read <code>ltf_window</code> for <code>active</code>, branch and effective lead. Check <code>ltf_gotof_hold</code> for a frozen area, <code>ltf_pan_start_ack</code> for real motor starts and <code>ltf_zoom_window</code> for independent zoom.</td></tr>
+<tr id="LOG-04"><td><a class="row" href="#LOG-04">LOG-04</a></td><th scope="row">Did the shutter release?</th><td data-name="Look for">Compare <code>ltf_burst_trigger</code>, <code>ltf_burst_extend</code> and <code>ltf_burst_handover</code> with <code>ltf_snap_off_request</code> and <code>ltf_snap_off_ack</code>. In clip mode <code>ltf_video_window</code> records a recording request. Confirm camera behaviour in the Canon log.</td></tr>
+<tr id="NEW-03" class="added"><td><a class="row" href="#NEW-03">NEW-03</a></td><th scope="row">Proposed logging</th><td data-name="Look for">Record the qualifying fast fix, slow interval start, any reset and its reason, confirming fix, elapsed slow time and original deadline. Log whether the ride ended by low speed, normal expiry or session stop. These fields are proposed only.</td></tr>
+</tbody>
+</table>
+</section>
+<footer>
+<a href="#top">Back to top ↑</a>
+<a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-stage-flow">LTF stage diagram</a>
+<a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#gotof-resets">GOTOF reset rules</a>
+<a href="FM-Design.html">FM design</a>
+<p>Live LTF · FM 0.1.169 · 15 December 2026. The early end and its two new settings are proposals. The chart uses offline speed samples and fix numbers. Viewing this page cannot change FM settings.</p>
+</footer>
+</main>
+<script>
+"use strict";
+// Samples are [fix ID, elapsed receipt ms, elapsed transmitter ms, km/h].
+// The time origin is the opening fix for each of the two clocks.
+const rides = [
+{"id":41127,"tap":true,"photo":false,"duration":27997,"deadline":27997,"observed":28343,"fast":41129,"stop":41153,"proposed":13190,"renew":[41137,41139,41141,41143],"fixes":[[41127,0,0,10.677],[41128,504,500,10.677],[41129,1316,1000,16.012],[41130,1711,1500,25.035],[41131,2067,2000,16.012],[41132,2849,2500,16.012],[41133,3393,3000,24.018],[41134,3656,3500,16.012],[41136,4685,4500,20.324],[41137,5001,5000,17.501],[41138,6322,5500,16.012],[41139,6327,6000,17.501],[41140,6632,6500,16.012],[41141,6997,7000,17.501],[41142,7784,7500,16.012],[41143,7997,8000,17.501],[41144,8499,8500,8.006],[41145,9401,9000,8.006],[41146,9707,9500,10.677],[41147,10010,10000,8.006],[41148,10761,10500,8.006],[41149,11037,11000,0],[41150,11497,11500,0],[41151,12001,12000,0],[41152,12773,12500,0],[41153,13190,13000,0],[41154,13535,13500,0],[41155,13996,14000,0],[41156,14818,14500,0],[41157,15226,15000,0],[41158,15669,15500,0],[41159,16070,16000,0],[41160,16503,16500,0],[41161,17001,17000,0],[41162,17498,17500,0],[41163,18206,18000,0],[41164,18501,18500,0],[41165,19349,19000,0],[41166,19762,19500,0],[41167,20145,20000,0],[41168,20606,20500,7.064],[41169,21276,21000,0],[41170,21583,21500,0],[41171,22189,22000,0],[41172,22610,22500,0],[41173,22999,23000,0],[41174,23498,23500,0],[41175,24460,24000,0],[41176,24852,24500,0],[41177,25174,25000,0],[41178,25582,25500,10.677],[41179,26000,26000,0],[41180,26805,26500,10.677],[41181,27149,27000,0],[41182,27512,27500,10.677]]},
+{"id":41219,"tap":false,"photo":false,"duration":20000,"deadline":20000,"observed":20160,"fast":41219,"stop":41241,"proposed":11456,"renew":[41219],"fixes":[[41219,0,0,17.501],[41220,335,500,8.006],[41221,953,1000,10.677],[41222,1733,1500,8.006],[41223,1966,2000,10.677],[41224,2345,2500,7.064],[41225,3074,3000,10.677],[41226,3369,3500,0],[41227,3835,4000,10.677],[41228,4698,4500,0],[41229,5008,5000,0],[41230,5441,5500,0],[41231,5845,6000,0],[41232,6339,6500,7.064],[41233,7376,7000,0],[41234,7378,7500,0],[41235,7833,8000,0],[41236,8708,8500,7.064],[41237,9313,9000,0],[41238,9552,9500,0],[41239,9919,10000,0],[41240,10356,10500,0],[41241,11456,11000,0],[41242,11460,11500,0],[41243,11835,12000,0],[41244,12519,12500,0],[41245,12903,13000,0],[41246,13336,13500,0],[41247,13834,14000,7.064],[41248,14335,14500,0],[41249,14838,15000,0],[41250,15333,15500,0],[41251,15834,16000,0],[41252,16336,16500,0],[41253,16837,17000,0],[41254,17512,17500,0],[41255,17847,18000,0],[41256,18338,18500,0],[41257,18835,19000,0],[41258,19335,19500,0]]},
+{"id":41886,"tap":true,"photo":false,"duration":29282,"deadline":29282,"observed":29567,"fast":41891,"stop":41931,"proposed":22699,"renew":[41894,41898,41900,41901,41904],"fixes":[[41886,0,0,8.006],[41887,509,500,8.006],[41888,1411,1000,10.677],[41889,1716,1500,8.006],[41890,2055,2000,8.006],[41891,2506,2500,16.012],[41892,3001,3000,16.012],[41893,3501,3500,24.018],[41894,4374,4000,17.501],[41895,4700,4500,16.012],[41896,5088,5000,16.012],[41897,5741,5500,25.035],[41898,6136,6000,17.501],[41899,6501,6500,24.018],[41900,7069,7000,17.501],[41901,7753,7500,17.501],[41902,7998,8000,16.012],[41903,8779,8500,25.035],[41904,9282,9000,17.501],[41905,9592,9500,16.012],[41906,10146,10000,8.006],[41907,10919,10500,16.012],[41908,11139,11000,8.006],[41909,11536,11500,8.006],[41910,12708,12000,10.677],[41911,12712,12500,16.012],[41912,13000,13000,8.006],[41913,13609,13500,8.006],[41914,14107,14000,8.006],[41915,14720,14500,8.006],[41916,15427,15000,8.006],[41917,15732,15500,8.006],[41918,16152,16000,0],[41919,16501,16500,8.006],[41920,17000,17000,0],[41921,17896,17500,8.006],[41922,18502,18000,0],[41923,18503,18500,10.677],[41924,19210,19000,0],[41925,19524,19500,0],[41926,20343,20000,8.006],[41927,20758,20500,0],[41928,21308,21000,0],[41929,21612,21500,0],[41930,22387,22000,0],[41931,22699,22500,0],[41932,23098,23000,0],[41933,23501,23500,0],[41934,23999,24000,8.006],[41935,24845,24500,0],[41936,25180,25000,0],[41937,25502,25500,0],[41938,26005,26000,0],[41939,26801,26500,0],[41940,27198,27000,0],[41941,27609,27500,0],[41942,28003,28000,8.006],[41943,28777,28500,0],[41944,29159,29000,0]]},
+{"id":42967,"tap":true,"photo":false,"duration":30740,"deadline":30740,"observed":31143,"fast":42973,"stop":42999,"proposed":15758,"renew":[42978,42980,42982,42983,42988],"fixes":[[42967,0,0,10.677],[42968,402,500,0],[42969,813,1000,10.677],[42970,1262,1500,10.677],[42971,2144,2000,10.677],[42972,2547,2500,8.006],[42973,2964,3000,17.501],[42974,3372,3500,16.012],[42975,3758,4000,16.012],[42976,4434,4500,17.501],[42977,4814,5000,16.012],[42978,5361,5500,17.501],[42979,6134,6000,24.018],[42980,6445,6500,17.501],[42981,6849,7000,16.012],[42982,8188,7500,17.501],[42983,8193,8000,17.501],[42984,8486,8500,24.018],[42985,8800,9000,16.012],[42986,9542,9500,16.012],[42987,9832,10000,16.012],[42988,10740,10500,17.501],[42989,11054,11000,16.012],[42990,11474,11500,16.012],[42991,11765,12000,10.677],[42992,12483,12500,16.012],[42993,12894,13000,8.006],[42994,13661,13500,10.677],[42995,13837,14000,0],[42996,14263,14500,0],[42997,15060,15000,0],[42998,15347,15500,0],[42999,15758,16000,0],[43000,16277,16500,0],[43001,16757,17000,0],[43002,17605,17500,0],[43003,17953,18000,0],[43004,18326,18500,0],[43005,18757,19000,0],[43006,20071,19500,0],[43007,20073,20000,0],[43008,20377,20500,0],[43009,20756,21000,0],[43010,21600,21500,0],[43011,21912,22000,0],[43012,22326,22500,0],[43013,22759,23000,0],[43014,23259,23500,0],[43015,23760,24000,0],[43016,24572,24500,0],[43017,24889,25000,0],[43018,25286,25500,0],[43019,25756,26000,0],[43020,26514,26500,0],[43021,26929,27000,0],[43022,27342,27500,8.006],[43023,27761,28000,0],[43024,28665,28500,0],[43025,29077,29000,10.677],[43026,29398,29500,0],[43027,29788,30000,10.677],[43028,30715,30500,10.677]]},
+{"id":43514,"tap":true,"photo":false,"duration":33808,"deadline":33808,"observed":34089,"fast":43520,"stop":43558,"proposed":22440,"renew":[43524,43525,43526,43527,43528,43529,43532,43534,43535,43536,43537,43538,43539,43540],"fixes":[[43514,0,0,10.677],[43515,453,500,8.006],[43516,953,1000,10.677],[43517,1460,1500,8.006],[43518,1960,2000,10.677],[43519,2856,2500,10.677],[43520,3261,3000,16.012],[43521,3667,3500,10.677],[43522,4092,4000,16.012],[43523,4450,4500,8.006],[43524,5110,5000,17.501],[43525,5520,5500,17.501],[43526,5952,6000,17.501],[43527,6487,6500,17.501],[43528,6951,7000,21.354],[43529,7877,7500,17.501],[43530,8287,8000,24.018],[43531,8904,8500,16.012],[43532,9138,9000,17.501],[43533,9453,9500,16.012],[43534,10131,10000,17.501],[43535,10949,10500,17.501],[43536,10954,11000,17.501],[43537,11867,11500,17.501],[43538,12174,12000,21.354],[43539,12932,12500,17.501],[43540,13808,13000,17.501],[43541,13810,13500,17.501],[43542,14018,14000,16.012],[43543,14455,14500,17.501],[43544,15240,15000,16.012],[43545,15555,15500,16.012],[43546,16373,16000,17.501],[43547,16584,16500,8.006],[43548,16954,17000,10.677],[43549,17808,17500,7.064],[43550,18115,18000,10.677],[43551,18458,18500,7.064],[43552,19184,19000,8.006],[43553,19858,19500,7.064],[43554,20164,20000,0],[43555,20465,20500,0],[43556,21104,21000,0],[43557,21453,21500,0],[43558,22440,22000,0],[43559,22817,22500,0],[43560,23129,23000,0],[43561,23459,23500,0],[43562,23954,24000,0],[43563,24466,24500,0],[43564,25105,25000,0],[43565,25454,25500,0],[43566,26244,26000,0],[43567,26615,26500,0],[43568,27025,27000,0],[43569,27944,27500,0],[43570,27950,28000,0],[43571,28457,28500,0],[43572,28956,29000,0],[43573,29720,29500,0],[43574,29991,30000,0],[43575,30450,30500,7.064],[43576,31113,31000,0],[43577,31462,31500,7.064],[43578,32136,32000,0],[43579,32451,32500,7.064],[43580,33374,33000,0]]},
+{"id":44203,"tap":false,"photo":true,"duration":29144,"deadline":29144,"observed":29509,"fast":44203,"stop":null,"proposed":29144,"renew":[44203,44215,44220],"fixes":[[44203,0,0,16.012],[44204,623,500,16.012],[44205,1123,1000,8.006],[44206,1757,1500,17.501],[44207,1996,2000,8.006],[44208,2665,2500,8.006],[44209,3038,3000,17.501],[44210,3901,3500,16.012],[44211,4100,4000,16.012],[44212,4607,4500,17.501],[44213,5034,5000,8.006],[44214,5632,5500,17.501],[44215,6040,6000,17.501],[44216,6565,6500,16.012],[44217,7380,7000,16.012],[44218,7579,7500,10.677],[44219,8109,8000,8.006],[44220,9144,8500,17.501],[44221,9149,9000,8.006],[44222,9496,9500,10.677],[44223,10344,10000,8.006],[44224,10549,10500,8.006],[44225,11060,11000,0],[44226,11496,11500,8.006],[44227,11999,12000,8.006],[44228,12700,12500,8.006],[44229,12997,13000,0],[44230,13549,13500,8.006],[44231,14036,14000,7.064],[44232,14655,14500,0],[44233,15468,15000,8.006],[44234,15672,15500,8.006],[44235,16191,16000,7.064],[44236,16600,16500,7.064],[44237,17117,17000,0],[44238,17625,17500,8.006],[44239,18440,18000,0],[44240,18637,18500,8.006],[44241,19153,19000,0],[44242,19583,19500,0],[44243,20174,20000,0],[44244,20685,20500,0],[44245,21001,21000,7.064],[44246,21719,21500,0],[44247,21999,22000,0],[44248,22749,22500,0],[44249,22996,23000,7.064],[44250,23659,23500,0],[44251,24102,24000,0],[44252,24575,24500,0],[44254,25815,25500,0],[44255,26021,26000,0],[44257,26997,27000,0],[44258,27494,27500,0],[44259,28001,28000,0],[44260,28504,28500,0],[44261,28996,29000,8.006]]},
+{"id":44420,"tap":false,"photo":true,"duration":20000,"deadline":20000,"observed":20337,"fast":44420,"stop":null,"proposed":20000,"renew":[44420],"fixes":[[44420,0,0,14.128],[44421,447,500,0],[44422,1220,1000,7.064],[44423,1452,1500,0],[44424,2042,2000,0],[44425,2669,2500,7.064],[44426,2944,3000,0],[44427,3782,3500,0],[44428,3989,4000,0],[44429,4444,4500,8.006],[44430,4953,5000,0],[44431,5445,5500,8.006],[44432,6039,6000,7.064],[44433,6665,6500,0],[44434,7264,7000,0],[44435,7465,7500,0],[44436,7947,8000,7.064],[44437,8605,8500,8.006],[44438,9039,9000,0],[44439,9523,9500,0],[44440,10029,10000,0],[44441,10548,10500,8.006],[44442,11061,11000,0],[44443,11586,11500,0],[44444,12088,12000,7.064],[44445,12444,12500,7.064],[44447,13524,13500,4.003],[44448,13956,14000,7.064],[44449,14445,14500,10.677],[44450,15461,15000,0],[44451,15465,15500,0],[44452,15975,16000,0],[44453,16587,16500,8.006],[44454,17098,17000,0],[44455,17710,17500,0],[44456,17946,18000,0],[44457,18463,18500,0],[44458,18944,19000,16.239],[44459,19451,19500,8.006],[44460,19958,20000,7.064]]},
+{"id":44843,"tap":false,"photo":false,"duration":49188,"deadline":56042,"observed":null,"fast":44843,"stop":null,"proposed":null,"renew":[44843,44850,44879,44888,44889,44891,44893,44895,44897,44898,44899,44900,44902,44903,44905,44908,44909,44910,44912,44913,44915],"fixes":[[44843,0,0,16.239],[44844,616,500,10.677],[44845,924,1000,17.501],[44846,1229,1500,10.677],[44847,2049,2000,8.006],[44848,2263,2500,10.677],[44849,2689,3000,16.012],[44850,3385,3500,17.501],[44851,4201,4000,8.006],[44852,4205,4500,16.012],[44853,5018,5000,10.677],[44854,5318,5500,16.012],[44855,5688,6000,17.501],[44856,6457,6500,16.012],[44857,7365,7000,17.501],[44858,7368,7500,8.006],[44859,7689,8000,16.012],[44860,8187,8500,8.006],[44861,9008,9000,8.006],[44862,9250,9500,17.501],[44863,9690,10000,16.239],[44864,10476,10500,10.677],[44865,10746,11000,17.501],[44866,11188,11500,16.239],[44867,11973,12000,17.501],[44868,12218,12500,10.677],[44869,13512,13000,17.501],[44870,13517,13500,8.006],[44871,13758,14000,8.006],[44872,14189,14500,25.035],[44875,15700,16000,16.184],[44876,16896,16500,17.501],[44877,16900,17000,16.012],[44878,17195,17500,27.865],[44879,17917,18000,21.354],[44880,18324,18500,27.865],[44881,18690,19000,27.865],[44882,19194,19500,8.006],[44883,19796,20000,24.018],[44884,20371,20500,0],[44885,20688,21000,17.501],[44886,21299,21500,10.677],[44887,22529,22000,17.501],[44888,22533,22500,26.562],[44889,22803,23000,16.239],[44890,23188,23500,0],[44891,23961,24000,16.239],[44892,24281,24500,10.677],[44893,25203,25000,16.239],[44894,25208,25500,17.501],[44895,26012,26000,16.239],[44896,26317,26500,10.677],[44897,26688,27000,26.562],[44898,27448,27500,16.239],[44899,28363,28000,26.562],[44900,28367,28500,16.239],[44901,28993,29000,17.501],[44902,29195,29500,16.239],[44903,29706,30000,17.501],[44904,30214,30500,10.677],[44905,30928,31000,17.501],[44906,31841,31500,8.006],[44907,31844,32000,10.677],[44908,32189,32500,21.354],[44909,32974,33000,17.501],[44910,33276,33500,21.354],[44911,33893,34000,0],[44912,34189,34500,17.501],[44913,35121,35000,17.501],[44914,35428,35500,8.006],[44915,36042,36000,17.501],[44916,36346,36500,17.501],[44917,36696,37000,8.006],[44918,37281,37500,10.677],[44919,38195,38000,10.677],[44920,38198,38500,17.501],[44921,38808,39000,8.006],[44922,39329,39500,17.501],[44923,39940,40000,17.501],[44924,40190,40500,0],[44925,41062,41000,0],[44926,41917,41500,8.006],[44927,41920,42000,0],[44928,42192,42500,10.677],[44929,43003,43000,14.129],[44930,43337,43500,0],[44931,43693,44000,0],[44932,44368,44500,8.006],[44933,44747,45000,7.064],[44934,45190,45500,0],[44935,45697,46000,0],[44936,46479,46500,0],[44937,46689,47000,7.064],[44938,47418,47500,7.064],[44939,48256,48000,0],[44940,48258,48500,0],[44941,48845,49000,0]]}
+];
+const get = id => document.getElementById(id);
+const pick=get("ride"), plot=get("plot"), slider=get("slider");
+const secs=n=>(n/1000).toFixed(2)+" s";
+const states = ride => {
+  let slow=null,ready=false,closed=false;
+  return ride.fixes.map(([p,t,s,v],i)=>{
+    if (closed) return {status:"After the proposed end · recorded for comparison",past:true};
+    const prev=ride.fixes[i-1];
+    const gap=prev && (p!==prev[0]+1 || t-prev[1]>2000);
+    const interrupted=gap && slow!==null;
+    if(gap) slow=null;
+    const already=ready;
+    if(v>12) ready=true;
+    let msg="";
+    if(i===0) msg=ride.tap?"Tap distance opens S05. ":"Speed opens S05. ";
+    if(v>=4 && slow!==null) {
+      msg+="Slow timer reset. ";
+      slow=null;
+    }
+    if(!ready) msg+="Waiting for speed above 12 km/h.";
+    else if(v<4) {
+      if(slow===null) slow=s;
+      if(interrupted) msg+="GPS gap · count restarted. ";
+      if(s-slow>=2000) {
+        closed=true;
+        msg+="Slow for "+secs(s-slow)+" · proposed end of S05.";
+      } else msg+="Below 4 km/h for "+secs(s-slow)+" of 2.00 s.";
+    } else {
+      if(!already) msg+="Early end enabled. ";
+      if(ride.renew.includes(p) && i>0) msg+="Deadline renewed to +"+secs(t+20000)+".";
+      else if(i>0 && v>12) msg+="Direction does not renew S05.";
+      else if(i>0) msg+="Ride continues.";
+    }
+    return {status:msg.trim(),slow:slow!==null,closed};
+  });
+};
+let ride,points,x,y,plotW;
+function showFix(){
+ const i=Number(slider.value), [p,t,s,v]=ride.fixes[i];
+ get("readout").textContent="#"+p+"   ·   +"+secs(t)+"   ·   "+v.toFixed(2)+" km/h   —   "+points[i].status;
+ slider.setAttribute("aria-valuetext",get("readout").textContent);
+ get("cursor").setAttribute("transform","translate("+x(t)+",0)");
+ get("marker").setAttribute("cy",y(v));
+}
+function draw(){
+ const w=Math.max(255,Math.round(plot.getBoundingClientRect().width));
+ plotW=w;
+ const mobile=w<540, top=32,L=30,R=w-14,B=mobile?190:204,H=B+38;
+ x=t=>L+(R-L)*t/ride.duration;
+ y=v=>B-(B-top)*v/30;
+ const line=(a,b,c,d,color,more="")=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="'+color+'" '+more+'/>';
+ const txt=(a,b,label,col="#46615d",align="middle")=>'<text x="'+a+'" y="'+b+'" fill="'+col+'" text-anchor="'+align+'">'+label+'</text>';
+ let svg='<title>Ride #'+ride.id+' · km/h by seconds from takeoff</title>';
+ svg+=txt(1,16,"km/h","#415e59","start");
+ if(ride.stop) svg+='<rect x="'+x(ride.proposed)+'" y="'+top+'" width="'+(R-x(ride.proposed))+'" height="'+(B-top)+'" fill="#f1f5f4"/>';
+ for(const v of [0,4,12,20,30]){
+   const boundary=v===4||v===12;
+   const color=v===4?"#984909":v===12?"#00695b":"#536c66";
+   svg+=line(L,y(v),R,y(v),boundary?color:"#d6e1de",boundary?'stroke-dasharray="5 4"':'');
+   svg+=txt(L-7,y(v)+4,v,color,"end");
+ }
+ const step=ride.duration>35000||mobile?10000:5000;
+ for(let n=0;x(n)<R-54;n+=step){
+   svg+=line(x(n),B,x(n),B+4,"#7b938e")+txt(x(n),B+18,n/1000+"s");
+ }
+ svg+=txt(R,B+18,"+"+(ride.duration/1000).toFixed(1)+"s","#415e59","end");
+ const end=ride.stop?ride.proposed:ride.duration;
+ svg+=line(x(end),top-6,x(end),B,"#9d4e1a",'stroke-width="1.6" stroke-dasharray="3 3"');
+ const endTitle=ride.stop?"Proposed end":ride.observed?"Normal expiry":"Session stopped";
+ svg+=txt(Math.min(R,Math.max(114,x(end)+22)),16,endTitle,"#8c4116","end");
+ for(let i=0;i<ride.fixes.length;i++){
+   const [p,t,s,v]=ride.fixes[i],a=x(t),b=y(v),prev=ride.fixes[i-1];
+   const c=points[i].past?"#829893":points[i].slow?"#ac530e":"#006e60";
+   if(prev && p===prev[0]+1) svg+=line(x(prev[1]),y(prev[3]),a,b,c,'stroke-width="1.7"');
+ }
+ ride.fixes.forEach(([p,t,s,v],i)=>{
+   const a=x(t),b=y(v);
+   svg+=points[i].slow?'<rect x="'+(a-3)+'" y="'+(b-3)+'" width="6" height="6" fill="#a34b0e"/>':
+   '<circle cx="'+a+'" cy="'+b+'" r="2.6" fill="'+(points[i].past?"#829893":"#006e60")+'"/>';
+ });
+ svg+='<g id="cursor">'+line(0,top,0,B,"#193b38",'stroke-dasharray="2 2"')+'<circle id="marker" cx="0" cy="0" r="5.3" stroke="#153d37" fill="white" stroke-width="2.3"/></g>';
+ plot.setAttribute("viewBox","0 0 "+w+" "+H);
+ plot.setAttribute("height",H);
+ plot.innerHTML=svg;
+ showFix();
+}
+function choose(){
+ ride=rides.find(r=>r.id===Number(pick.value));
+ points=states(ride);
+ slider.max=String(points.length-1);
+ slider.value=String(ride.stop?ride.fixes.findIndex(f=>f[0]===ride.stop):points.length-1);
+ get("trace").textContent="GPS ground speed · #"+ride.id;
+ get("comparison").textContent=ride.stop?"Current deadline +"+secs(ride.deadline)+"   ·   Proposed end +"+secs(ride.proposed)+"   ·   "+secs(ride.deadline-ride.proposed)+" earlier":ride.observed?"No early end   ·   Normal deadline +"+secs(ride.deadline):"Session ended at +"+secs(ride.duration)+" while S05 was open.";
+ get("explanation").textContent=ride.stop?"Fix #"+ride.fast+" enabled the early end. Fix #"+ride.stop+" confirmed the slowdown. The grey samples show what FM received afterwards.":ride.id===44203?"The gaps at #44253 and #44256 break the low-speed count. The shutter release was acknowledged at +29.49 s.":ride.id===44420?"Repeated movement readings interrupted the slow count. The original deadline stands.":"The last renewal set a deadline of +"+secs(ride.deadline)+". This ride is excluded from the completed totals.";
+ draw();
+}
+get("explorer").hidden=false;
+pick.addEventListener("change",choose);
+slider.addEventListener("input",showFix);
+function inspect(event) {
+ const target=event.clientX-plot.getBoundingClientRect().left;
+ let best=0;
+ ride.fixes.forEach((f,i)=>{if(Math.abs(x(f[1])-target)<Math.abs(x(ride.fixes[best][1])-target)) best=i});
+ slider.value=String(best);
+ showFix();
+}
+plot.addEventListener("pointerdown",inspect);
+plot.addEventListener("pointermove",e=>{if(e.buttons===1)inspect(e)});
+window.addEventListener("resize",()=>{if(Math.round(plot.getBoundingClientRect().width)!==plotW)draw()});
+window.addEventListener("beforeprint",draw);
+window.addEventListener("afterprint",draw);
+choose();
+</script>
+</body>
+</html>

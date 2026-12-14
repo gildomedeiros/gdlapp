@@ -357,6 +357,7 @@ public final class MainActivity extends Activity {
                     autosave.finishField(FmService.LTF_USE_LEAD);
                 });
                 addSetting(settingsPanel,values,FmService.LTF_WAVE_LEAD);
+                addSetting(settingsPanel,values,FmService.LTF_PRESERVE_GOTO_LEAD);
             }
         }
         addSetting(settingsPanel,values,FmService.LTF_HS_KICKOFF);
@@ -1567,7 +1568,7 @@ public final class MainActivity extends Activity {
     }
 
     private EditText addSetting(LinearLayout root,String[] values,int index) {
-        TextView caption=text(root,settingLabel(index)+(index==FmService.LTF_WAVE_LEAD?" (1 = on, 0 = off)":""),14);
+        TextView caption=text(root,settingLabel(index)+(index==FmService.LTF_WAVE_LEAD||index==FmService.LTF_PRESERVE_GOTO_LEAD?" (1 = on, 0 = off)":""),14);
         EditText input=new EditText(this);
         input.setSingleLine();
         input.setId(View.generateViewId());
@@ -1581,7 +1582,7 @@ public final class MainActivity extends Activity {
         if(index==FmService.LTF_BURST_SPEED)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
                 |android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
-        if(index==FmService.LIVE_GPS_HOLD||index==FmService.MANUAL_RECORDING_RESOLUTION||index==FmService.LTF_WAVE_LEAD)
+        if(index==FmService.LIVE_GPS_HOLD||index==FmService.MANUAL_RECORDING_RESOLUTION||index==FmService.LTF_WAVE_LEAD||index==FmService.LTF_PRESERVE_GOTO_LEAD)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         input.setText(displayValue(values,index));
         root.addView(input);

@@ -30,6 +30,7 @@
     "LTF lead distance (m)": "15",
     "LTF use lead": true,
     "LTF enable lead after takeoff": "1",
+    "LTF preserve lead across GOTOF resets": "0",
     "LTF pan aim tolerance (m)": "1.5",
     "LTF GOTOF cooldown (s)": "2",
     "LTF burst start speed (km/h)": "-1",

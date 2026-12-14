@@ -73,7 +73,12 @@ final class Gpf {
     void useRideOptions(java.util.function.Supplier<AimOptions> supplier) { rideOptions=supplier; }
     int receivedTaps() { return receivedTaps; }
     private int armSide;
-    private Fix armReference;
+    private Fix armReference, tapOrigin;
+    // Feed every accepted fix, including multiple fixes read in one UDP batch.
+    // Only the fix that opens a tap-distance ride carries the original tap position.
+    interface PanFix { void accepted(Fix fix, Fix openingTap); }
+    private PanFix panFix;
+    void observePan(PanFix observer) { panFix=observer; }
 
     void configureTap(long durationMs,double distanceM) {
         armDurationMs=durationMs;
@@ -96,7 +101,7 @@ final class Gpf {
 
     private void clearArm() {
         armUntil=-1;
-        armReference=null;
+        armReference=tapOrigin=null;
     }
     String windowSource() { return windowSource; }
     long windowId() { return windowId; }
@@ -137,14 +142,15 @@ final class Gpf {
         armUntil=received+armDurationMs;
         tapType=type;
         armSide=selectedSide.getAsInt();
-        armReference=fix!=null && fix.inRange()?fix:null;
+        armReference=tapOrigin=fix!=null && fix.inRange()?fix:null;
         log.event("ltf_tap_armed","source",type,"receivedMs",received,"untilMs",armUntil,
             "selectedSide",armSide,"thresholdM",tapDistanceM,"packet",armReference==null?null:armReference.packet());
     }
 
-    private void evaluateArmedFix(Fix fix,Fix previous) {
-        if(!tapArmed(fix.received())) return;
-        if(!fix.inRange()) { armReference=null; return; }
+    private Fix evaluateArmedFix(Fix fix,Fix previous) {
+        if(!tapArmed(fix.received())) return null;
+        if(!fix.inRange()) { armReference=null; return null; }
+        if(tapOrigin==null) tapOrigin=fix;
         int side=selectedSide.getAsInt();
         if(armReference==null || side!=armSide || previous==null || fix.received()-previous.received()>maxAge) {
             armReference=fix;
@@ -170,7 +176,7 @@ final class Gpf {
             "rangeM",range,"previousRangeM",previous==null?null:previousRange,"referenceRangeM",referenceRange,
             "inward",inward,"thresholdM",tapDistanceM,"decision",decision);
         if(updateReference) armReference=fix;
-        if(!qualifies) return;
+        if(!qualifies) return null;
         windowId++;
         tapTakeoffs++;
         windowSource=tapType;
@@ -179,8 +185,10 @@ final class Gpf {
         log.event("ltf_takeoff","source",tapType,"opened",true,"waveWindowId",windowId,
             "tapReceivedMs",tapReceived,"receivedMs",lastRide,"untilMs",rideUntil(),"packet",fix.packet(),
             "referencePacket",armReference.packet(),"referenceReceivedMs",armReference.received(),
-            "sidewaysM",distance,"thresholdM",tapDistanceM);
+            "sidewaysM",distance,"thresholdM",tapDistanceM,"tapPacket",tapOrigin.packet());
+        Fix originAtTap=tapOrigin;
         clearArm();
+        return originAtTap;
     }
 
     private double rangeOf(Fix fix) {
@@ -280,12 +288,13 @@ final class Gpf {
                 "receivedMs", received, "activeMoveSide", moveSide, "extendsActivePan", direction != 0 && direction == moveSide);
         }
         Fix next = new Fix(fix.sequence, received, point, inRange, riding);
-        evaluateArmedFix(next,latest);
+        Fix openingTap=evaluateArmedFix(next,latest);
         latest=next;
         log.event("gpf_accepted", "packet", fix.sequence, "groundKmh", kmh,
             "waveRide", riding, "insideMinimum", !latest.inRange(),
             "frozenFromPacket", freezeCoordinates && frozenPosition != null ? frozenPosition.sequence : null);
         if(photos!=null) photos.accepted(latest,kmh);
+        if(panFix!=null) panFix.accepted(next,openingTap);
     }
 
     double signedLead(AimOptions options) {
