@@ -233,7 +233,7 @@ final class Gpf {
     }
 
     void observe(LoRaTelemetry fix, long received, String rejection, boolean freezeCoordinates, Long deviceId) {
-        observe(fix,received,rejection,freezeCoordinates,deviceId,received);
+        observe(fix,received,rejection,freezeCoordinates,deviceId,received,null);
     }
 
     // Loko status replies share the UDP socket. Only GPS records can break a slow run.
@@ -247,15 +247,17 @@ final class Gpf {
                 return;
             }
         }
-        observe(fix,received,rejection,freezeCoordinates,deviceId,checkedAt);
+        observe(fix,received,rejection,freezeCoordinates,deviceId,checkedAt,line);
     }
 
-    private void observe(LoRaTelemetry fix,long received,String rejection,boolean freezeCoordinates,Long deviceId,long checkedAt) {
+    private void observe(LoRaTelemetry fix,long received,String rejection,boolean freezeCoordinates,Long deviceId,long checkedAt,String receiverLine) {
         advance(received);
-        log.event("gpf_raw", "packet", fix == null ? null : fix.sequence,
+        var rx=LtfReception.read(receiverLine,fix);
+        log.event("gpf_raw", "packet", rx.packet(),
             "latitude", fix == null ? null : fix.lat, "longitude", fix == null ? null : fix.lon,
-            "receivedMs", received, "senderMs", fix == null ? null : fix.senderMs, "rejection", rejection,
-            "freezeGpsCoordinates", freezeCoordinates, "deviceId", deviceId);
+            "receivedMs", received, "senderMs", rx.senderMs(), "rejection", rejection,
+            "freezeGpsCoordinates", freezeCoordinates, "deviceId", deviceId,
+            "rssi", rx.rssi(), "snr", rx.snr(), "satellites", rx.satellites(), "hdop", rx.hdop(), "missed", rx.missed());
         if (fix==null || rejection!=null || !Double.isFinite(fix.lat) || !Double.isFinite(fix.lon)
                 || Math.abs(fix.lat)>90 || Math.abs(fix.lon)>180) {
             if(stages!=null) stages.breakSlow(received,rejection==null?"no valid GPS fix":rejection);

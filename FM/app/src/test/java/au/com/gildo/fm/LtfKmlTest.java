@@ -109,6 +109,7 @@ public class LtfKmlTest {
             {"event":"ltf_start","mountLatitude":-28,"mountLongitude":153,"landmarkLatitude":-27.999,"landmarkLongitude":153}
             {"event":"gpf_raw","packet":1,"receivedMs":0,"latitude":-28,"longitude":153.001}
             {"event":"gpf_accepted","packet":1}
+            {"event":"gpf_raw","packet":99,"receivedMs":250,"rejection":"NOFIX","satellites":0,"rssi":-99,"snr":-2,"missed":1}
             {"event":"gpf_raw","packet":2,"receivedMs":500,"latitude":-28.00001,"longitude":153.001}
             {"event":"gpf_fast_direction","packet":2,"timer":"zoom","direction":"CW","groundKmh":13}
             {"event":"gpf_accepted","packet":2}

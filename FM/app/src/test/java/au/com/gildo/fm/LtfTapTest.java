@@ -38,6 +38,82 @@ public class LtfTapTest {
         return LoRaTelemetry.parse("RX,GPS,"+packet+","+sender+","+lat+","+lon+",10,1,-80,12,0");
     }
 
+    private JSONObject liveRow(String line,LoRaTelemetry fix,String rejection) {
+        gps.observeLive(line,fix,now,rejection,false,LoRaTelemetry.deviceId(line.split(",",-1)),now);
+        return last("gpf_raw");
+    }
+
+    @Test public void gpsReceptionSurvivesLegacyFormatsDuplicatesAndJumpFiltering() throws Exception {
+        for(String suffix:List.of("",",4219",",1,4219")) {
+            String line="RX,GPS,42,22142,-28,153.001,18,0.7,-92,-7.5,4"+suffix;
+            JSONObject row=liveRow(line,LoRaTelemetry.parse(line),suffix.isEmpty()?null:"Duplicate GPS sequence");
+            assertEquals(42,row.getLong("packet"));
+            assertEquals(22142,row.getLong("senderMs"));
+            assertEquals(18,row.getInt("satellites"));
+            assertEquals(0.7,row.getDouble("hdop"),0);
+            assertEquals(-92,row.getInt("rssi"));
+            assertEquals(-7.5,row.getDouble("snr"),0);
+            assertEquals(4,row.getLong("missed"));
+            assertEquals(suffix.equals(",1,4219"),row.has("deviceId"));
+            now+=500;
+        }
+        String jump="RX,GPS,43,22642,-28,154,15,0.9,-115,0,7";
+        JSONObject rejected=liveRow(jump,LoRaTelemetry.parse(jump),null);
+        assertEquals(-115,rejected.getInt("rssi"));
+        assertEquals(43,last("gpf_rejected_jump").getLong("packet"));
+        assertEquals(42,gps.fresh(now).packet());
+        assertEquals(1,log.stream().filter(j->"gpf_accepted".equals(j.optString("event"))).count());
+    }
+
+    @Test public void noFixHasPacketAndReceptionButNeverRefreshesPosition() throws Exception {
+        String line="RX,GPS,41,21900,-28,153.001,18,0.7,-92,7.5,0,1,4219";
+        liveRow(line,LoRaTelemetry.parse(line),null);
+        long first=now;
+        for(String suffix:List.of("",",3490",",3,3490")) {
+            now+=500;
+            JSONObject row=liveRow("RAW,NOFIX,42,22400,0,379,-89,8.0,5"+suffix,null,"Not a GPS packet");
+            assertEquals("NOFIX",row.getString("rejection"));
+            assertEquals(42,row.getLong("packet"));
+            assertEquals(22400,row.getLong("senderMs"));
+            assertEquals(0,row.getInt("satellites"));
+            assertEquals(-89,row.getInt("rssi"));
+            assertEquals(8,row.getDouble("snr"),0);
+            assertEquals(5,row.getLong("missed"));
+            assertEquals(suffix.equals(",3,3490"),row.has("deviceId"));
+            for(String key:List.of("hdop","latitude","longitude")) assertFalse(row.has(key));
+            assertEquals(first,gps.fresh(now).received());
+        }
+        assertNull(gps.fresh(first+2001));
+        assertEquals(4,log.stream().filter(j->"gpf_raw".equals(j.optString("event"))).count());
+    }
+
+    @Test public void damagedRecordsKeepOnlyUsableMetadataAndDoNotBlockNextFix() throws Exception {
+        var row=liveRow("RAW,NOFIX,4294967295,0,2,379,,NaN,4294967295",null,"Not a GPS packet");
+        assertEquals(4294967295L,row.getLong("packet"));
+        assertEquals(4294967295L,row.getLong("missed"));
+        assertFalse(row.has("rssi"));
+        assertFalse(row.has("snr"));
+        row=liveRow("RX,GPS,44,23400,-28,153.001,0,Infinity,-111,1.5,",null,"Invalid counter");
+        assertEquals(-111,row.getInt("rssi"));
+        assertEquals(0,row.getInt("satellites"));
+        for(String key:List.of("hdop","missed","latitude")) assertFalse(row.has(key));
+        assertFalse(liveRow("RX,GPS,bad",null,"Not a GPS packet").has("packet"));
+        gps.observeLive("OK,HELLO",null,now,"Not a GPS packet",false,null,now);
+        assertEquals(3,log.stream().filter(j->"gpf_raw".equals(j.optString("event"))).count());
+        assertNull(gps.fresh(now));
+        String valid="RX,GPS,45,23900,-28,153.001,15,0.8,-89,5.5,0";
+        liveRow(valid,LoRaTelemetry.parse(valid),null);
+        assertEquals(45,gps.fresh(now).packet());
+    }
+
+    @Test public void syntheticReadingsStayOutOfReceiverMeasurements() throws Exception {
+        gps.observeLive(null,receiverFix(45,1234,-28,153.001),now,null,false,null,now);
+        var row=last("gpf_raw");
+        assertEquals(45,row.getLong("packet"));
+        assertEquals(1234,row.getLong("senderMs"));
+        for(String key:List.of("rssi","snr","hdop","missed","satellites")) assertFalse(row.has(key));
+    }
+
     @Test public void frozenFixUsesLiveTimingAndPreservesBothTapEvents() throws Exception {
         gps.observe(receiverFix(10,500,-28,153.001),now,null,true);
         now+=1000;

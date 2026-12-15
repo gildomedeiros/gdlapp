@@ -79,6 +79,20 @@ public class LtfReplayTest {
         assertEquals(java.util.Arrays.asList(1L,3L,null),ids);
     }
 
+    @Test public void numberedNoFixCannotBecomeAPositionDuringReplay() throws Exception {
+        var source=file("LTF-reception.jsonl", """
+            {"event":"ltf_start","run":"test","elapsedMs":1000}
+            {"event":"gpf_raw","packet":42,"receivedMs":1000,"latitude":-28,"longitude":153.001,"rssi":-92,"snr":7.5,"satellites":18,"hdop":0.7,"missed":2}
+            {"event":"gpf_raw","packet":43,"receivedMs":1500,"senderMs":22400,"rejection":"NOFIX","rssi":-111,"snr":-5,"satellites":0,"missed":0}
+            """);
+        var run=LtfReplay.load(List.of(source),()->true,(e,f)->{}).get(0);
+        assertEquals(2,run.inputs().size());
+        var gps=new Gpf(new GoTo.Point(-28,153,2),0,2000,5,50,12,()->1,(e,f)->{});
+        new LtfReplay(run,10000).read(10500,gps);
+        assertEquals(42,gps.fresh(10500).packet());
+        assertNull(gps.fresh(12001));
+    }
+
     @Test public void recordedSenderTimeAndSourceResetReachGpf() throws Exception {
         var source = file("LTF-new.jsonl", """
             {"event":"ltf_start","run":"new","elapsedMs":1000,"initialSide":1}

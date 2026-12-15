@@ -422,7 +422,8 @@ function parseLog(text,name){
   if(k==='gpf_raw'){
     current.raw++;if(x.rejection!=null)current.rejected++;
     const xy=point(x.latitude,x.longitude);
-    if(!xy&&x.packet==null){current.noPosition++;continue}
+    // A NOFIX record can carry a receiver sequence without a position.
+    if(!xy){current.noPosition++;continue}
     const f={t:num(x.receivedMs)??t,line:l,id:num(x.packet),xy,rejection:typeof x.rejection==='string'?x.rejection:null};
     if(num(x.senderMs)!=null)f.sender=x.senderMs;
     if(num(x.wallTimeMs)!=null)f.utc=x.wallTimeMs;

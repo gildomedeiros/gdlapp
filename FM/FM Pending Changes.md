@@ -1,5 +1,14 @@
 # FM change list
 
+## FM 0.1.171 · Built 15 December 2026
+
+- [Signed debug APK](FM-0.1.171-debug.apk) · [Design](FM-Design.html#ltf-171) · [LTF Report](LTF%20Report.html)
+- All 441 automated tests passed. The APK signing certificate matches FM 0.1.170.
+- LTF Report read 15 saved runs with and without simulated diagnostic fields. Both checks returned 19,529 raw records, 19,506 accepted fixes and 12 NOFIX records. The original logs were left intact.
+- [x] **LOG-05 · Save LoRa signal and GPS quality in live LTF logs.** Each GPS `gpf_raw` entry records `rssi` (dBm), `snr` (dB), `satellites`, `hdop` and Loko Ground’s `missed` count, including fixes later rejected. `RAW,NOFIX` retains the packet number, sender time and available readings without adding a route point or refreshing position age. Tracking and capture rules are unchanged.
+
+- [x] **UI-01 · Move Stop FM away from LTF.** The main screen ends with `LTG2 → Settings → Stop FM → Report`. LTF controls and the stop handler are unchanged.
+
 ## FM 0.1.170 · Built 15 December 2026
 
 - [Signed debug APK](FM-0.1.170-debug.apk) · [Design](FM-Design.html#ltf-170) · [Stage flow](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-stage-flow)

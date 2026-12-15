@@ -2575,7 +2575,9 @@ public final class FmService extends Service {
                             log.event("gpf_reset");
                             gps.reset();
                         }
-                        gps.observeLive(raw.line(),raw.fix(),raw.receivedAt(),raw.rejection(),freezeLiveGps && selected==null,raw.deviceId(),GoTo.now());
+                        // Simulator samples carry placeholder radio readings.
+                        gps.observeLive(raw.simulatorId()==null ? raw.line() : null,raw.fix(),raw.receivedAt(),
+                            raw.rejection(),freezeLiveGps && selected==null,raw.deviceId(),GoTo.now());
                     },log);
                 } else feed.read(GoTo.now(),gps);
                 long now=GoTo.now();

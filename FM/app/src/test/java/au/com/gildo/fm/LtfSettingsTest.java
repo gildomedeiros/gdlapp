@@ -21,8 +21,16 @@ public class LtfSettingsTest {
         byte[] bytes=SettingsFile.encode(settings.document());
         var next=SettingsFile.parseDocument(bytes);
         var saved=next.getJSONObject("settings");
+        // A field setup can change after calibration. FM must discard that obsolete reference on load.
+        String basis=fields.optString("Calibration basis","");
+        boolean stale=!basis.isEmpty() && !basis.equals(LandmarkCalibration.basis(values))
+            && java.util.stream.IntStream.rangeClosed(LandmarkCalibration.BEARING,LandmarkCalibration.TILT_COUNT)
+                .anyMatch(i->!fields.optString(FmService.KEYS[i],"").isEmpty());
+        var referenceKeys=java.util.Set.of("Reference bearing","Reference elevation","Reference pan count",
+            "Reference tilt count","Calibration basis");
         for(String k:SettingsFileOrder.keys(fields)) {
-            assertEquals(k,fields.get(k).toString(),saved.get(k).toString());
+            String expected=stale && referenceKeys.contains(k) ? "" : fields.get(k).toString();
+            assertEquals(k,expected,saved.get(k).toString());
             assertEquals(k,fields.get(k).getClass(),saved.get(k).getClass());
         }
         for(String k:keys) {

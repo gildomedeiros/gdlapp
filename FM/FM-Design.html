@@ -41,6 +41,20 @@
 </style>
 <style>body{font:16px/1.55 system-ui;color:#172827;background:#f5f8f7;margin:24px}main{max-width:1100px;margin:auto}h1{margin-bottom:0}h2{margin-top:32px}table{width:100%;border-collapse:collapse;background:white}th,td{padding:10px 13px;border:1px solid #d9e3e0;text-align:left;vertical-align:top}th{background:#e6efed}tr:nth-child(even) td{background:#f7faf9}.flow{overflow:auto}.flow table{min-width:690px}.flow td:nth-child(4){width:45%;background:#edf5f2}.axis-flow table{min-width:1070px}.axis-flow td:nth-child(4),.axis-flow td:nth-child(5){width:26%;background:#edf5f2}li+li{margin-top:6px}.gti-commands{margin:8px 0;padding-left:24px}.gti-commands code{white-space:nowrap}.ref{font:600 .78rem system-ui;color:#245b52;white-space:nowrap;margin-right:.4em}.component-figure{margin:1rem 0;background:#fff;border:1px solid #d9e3e0;border-radius:8px;overflow:hidden}.component-figure figcaption{padding:.65rem .9rem;border-bottom:1px solid #e6efed;color:#304d46}.component-scroll{overflow:auto}.component-scroll svg{display:block;width:100%;min-width:56rem;height:auto}.component-scroll svg a:hover text,.component-scroll svg a:focus text{text-decoration:underline}.gp-rules table{min-width:1080px;table-layout:fixed}.gp-rules th:nth-child(1){width:4%}.gp-rules th:nth-child(2){width:20%}.gp-rules th:nth-child(3){width:31%}.gp-rules th:nth-child(4){width:21%}.gp-rules td:nth-child(4){width:auto;background:inherit}.gp-rules code{overflow-wrap:anywhere}</style></head>
 <body><main><h1>FM Design</h1>
+<section class="ltf-intro" aria-labelledby="ltf-171">
+<h2 id="ltf-171">FM 0.1.171 · LTF reception logs and Stop FM</h2>
+<p><strong>Stop FM</strong> is now second to last on the main screen. The last four controls are <strong>LTG2 → Settings → Stop FM → Report</strong>. The <a href="#service-03">stop sequence</a> and LTF controls are unchanged.</p>
+<p>To investigate a gap in tracking, check the <code>gpf_raw</code> rows in the LTF JSONL log. Match <code>packet</code> and <code>senderMs</code> to <code>receivedMs</code> and the <a href="#ltf-stage-log">session events</a>. Each live GPS packet carries its own readings, even if FM later rejects the position.</p>
+<table class="surf-session-table" aria-label="LTF reception fields">
+<thead><tr><th scope="col">Field</th><th scope="col">What it measures</th><th scope="col">On RAW,NOFIX</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>rssi</code> and <code>snr</code></th><td>Received signal strength in dBm and signal-to-noise ratio in dB at Loko Ground.</td><td>Both logged when supplied.</td></tr>
+<tr><th scope="row"><code>satellites</code> and <code>hdop</code></th><td>Satellite count and horizontal dilution of precision. Lower HDOP indicates better satellite geometry.</td><td>Satellite count can be zero. HDOP is absent.</td></tr>
+<tr><th scope="row"><code>missed</code></th><td>Missed packet count reported by Loko Ground.</td><td>Logged when supplied.</td></tr>
+</tbody></table>
+<p>A row with <code>rejection</code> set to <code>NOFIX</code> confirms a packet arrived without a position. Its packet number and sender time remain available. It cannot refresh the last valid position or add a route point. A missing packet has no row of its own. Check packet numbers within the same run alongside <code>missed</code> before attributing a gap to radio loss.</p>
+<p>Unavailable readings are omitted. Simulator and replay runs omit synthetic reception readings. Older logs remain readable in <a href="LTF%20Report.html">LTF Report</a>. These extra fields do not change tracking, takeoff or capture decisions.</p>
+</section>
 <section class="ltf-intro" aria-labelledby="ltf-170">
 <h2 id="ltf-170">FM 0.1.170 · Live LTF stages and ride capture</h2>
 <p><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-stage-flow">S00–S06 stage diagram</a> · <a href="#ltf-intro">Intro</a> · <a href="LTF%20Wave%20Ride%20Logic.html#early">Ride end</a> · <a href="#ltf-post-ride">Post-ride</a> · <a href="#ltf-stage-log">Read a session log</a></p>
@@ -55,6 +69,7 @@
 <p><strong>When capture ends.</strong> The first of the ride deadline and confirmed slowdown ends S05 for all ten pan branches. Both speed checks for early ending use GPS ground speed in any direction, including radial movement. At the default 12 km/h, exactly 12 does not qualify. Direction still matters for speed takeoff and renewal. Each ride starts with a fresh speed check.</p>
 <p>At ride end, SNAP ON GTI releases as soon as no independent shutter hold remains. Canon recording with <code>LTF start recording only at takeoff or tap = 1</code> requests clip Stop. At 0, normal session recording continues. S06 never extends capture. The separate opposite-direction zoom deadline, tilt, manual camera and GTi sequencing keep their existing rules. These stages apply to live LTF. Replay keeps its previous behaviour.</p>
 <h3 id="ltf-stage-log">How to read the LTF JSONL log</h3>
+<p>For signal strength, satellite count and gaps between GPS packets, see <a href="#ltf-171">LTF reception fields</a>.</p>
 <p>Follow <code>ltf_stage</code> in <code>logOrder</code>. Each transition records <code>fromStage</code>, <code>toStage</code>, <code>ruleId</code>, the reason, time, and the applicable GPS packet, Heltec identity and ride ID. The last transition ends at <code>END</code>. A disabled stage is recorded as <code>ltf_stage_skipped</code>. S03 is the speed decision. An unsuccessful <code>ltf_speed_check</code> leaves the active stage unchanged.</p>
 <p>Example with two rides and a tap during S06</p>
 <p><strong>S00 → S02 → S04 → S05 → S06 → S02 → S01 → S03 → S04 → S05 → S06 → S01</strong></p>

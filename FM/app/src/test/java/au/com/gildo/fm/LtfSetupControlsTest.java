@@ -55,6 +55,19 @@ public class LtfSetupControlsTest {
         assertTrue(main.getChildAt(main.indexOfChild(preview)+1) instanceof android.widget.ImageView);
     }
 
+    @Test public void stopFmComesAfterSettingsAndBeforeTheFinalReportSection() throws Exception {
+        var activity=Robolectric.buildActivity(MainActivity.class).create().get();
+        var stop=(Button)field(activity,"stopFm").get(activity);
+        var main=(LinearLayout)stop.getParent();
+        int i=main.indexOfChild(stop);
+        assertEquals("Stop FM",stop.getText().toString());
+        assertTrue(stop.hasOnClickListeners());
+        assertSame(field(activity,"settingsPanel").get(activity),main.getChildAt(i-1));
+        assertTrue(((Button)main.getChildAt(i+1)).getText().toString().endsWith("Report"));
+        assertSame(field(activity,"reportPanel").get(activity),main.getChildAt(i+2));
+        assertEquals(main.getChildCount()-1,i+2);
+    }
+
     @Test public void skipIntroIsOnlyVisibleUntilIntroExit() throws Exception {
         var activity=Robolectric.buildActivity(MainActivity.class).create().get();
         var service=Robolectric.buildService(FmService.class).create().get();
@@ -246,17 +259,19 @@ public class LtfSetupControlsTest {
             field(service,"liveLtfEvents").set(service,(LoRaEvents.Listener)(line,at,event,outcome)->
                 LtfSnapShutter.receiverEvent(log,shutter,gps,line,at,event,outcome));
             String tap="RX,EVENT,DOUBLE_TAP,1,7,42,183450";
-            byte[] payload=("RX,GPS,21,183400,-28.0,153.001,8,1,-80,8,0\nRX,NOFIX\n"+tap+"\n"+tap)
+            byte[] payload=("RX,GPS,21,183400,-28.0,153.001,8,1,-80,8,0\nRAW,NOFIX,22,183900,0,379,-102,-3.5,2,1,3979\n"+tap+"\n"+tap)
                 .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
             ground.send(new java.net.DatagramPacket(payload,payload.length,hello.getSocketAddress()));
             java.util.function.Consumer<Object> feed=row->{
                 try {
-                    gps.observe((LoRaTelemetry)field(row,"fix").get(row),field(row,"receivedAt").getLong(row),
-                        (String)field(row,"rejection").get(row));
+                    gps.observeLive((String)field(row,"line").get(row),(LoRaTelemetry)field(row,"fix").get(row),
+                        field(row,"receivedAt").getLong(row),(String)field(row,"rejection").get(row),
+                        false,(Long)field(row,"deviceId").get(row),GoTo.now());
                 } catch(Exception failure) { throw new AssertionError(failure); }
             };
             poll.invoke(service,GoTo.now(),feed);
             assertEquals(21,gps.fresh(GoTo.now()).packet());
+            assertEquals(2,events.stream().filter("gpf_raw"::equals).count());
             assertEquals(1,events.stream().filter("ltf_tap_armed"::equals).count());
             shutter.syncRide(GoTo.now(),gps.rideUntil(),21L);
             pan.tick();

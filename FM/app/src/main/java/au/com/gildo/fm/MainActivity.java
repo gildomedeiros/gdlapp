@@ -173,7 +173,6 @@ public final class MainActivity extends Activity {
         LinearLayout calibration=setup.body(Step.CALIBRATE);
         LinearLayout tracking=setup.body(Step.LTF);
         settingsVersion=text(root,"Settings version · —",14);
-        stopFm=button(root,"Stop FM",()->{ if(service!=null) service.requestStopFm(); });
         if(Build.VERSION.SDK_INT>=28) title.setAccessibilityHeading(true);
         landmarkRangeBanner=text(landmark,"",22);
         landmarkRangeBanner.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
@@ -265,6 +264,13 @@ public final class MainActivity extends Activity {
         addCaptureControls(landmark,GpsCoordinateCapture.Target.LANDMARK);
         addSetting(calibrationPanel,values,16);
         addSetting(calibrationPanel,values,17);
+        ltg2Start=button(root,"LTG2",()->{
+            if(service!=null && service.ltg2Running()) service.toggleLtg2(null,0);
+            else afterSettings(()->{
+                pendingLtg2Live=true;
+                requestLtg2VideoPermission();
+            });
+        });
         settingsPanel=collapsibleSection(root,"Settings",state!=null&&state.getBoolean(SETTINGS_OPEN));
         mountCoordinates=addSetting(pivot,values,MountCoordinates.LATITUDE);
         addCaptureControls(pivot,GpsCoordinateCapture.Target.MOUNT);
@@ -336,13 +342,6 @@ public final class MainActivity extends Activity {
         addSetting(settingsPanel,values,FmService.SIMULATOR_SHOT_WIDTH);
 
         for(int index=FmService.GPG2_FIRST;index<=FmService.GPG2_LAST;index++) addSetting(settingsPanel,values,index);
-        ltg2Start=button(root,"LTG2",()->{
-            if(service!=null && service.ltg2Running()) service.toggleLtg2(null,0);
-            else afterSettings(()->{
-                pendingLtg2Live=true;
-                requestLtg2VideoPermission();
-            });
-        });
         for(int index=FmService.LTF_LEAD;index<=FmService.LTF_TILT_TOLERANCE;index++) {
             addSetting(settingsPanel,values,index);
             if(index==FmService.LTF_TOLERANCE) addSetting(settingsPanel,values,FmService.LTF_GOTOF_COOLDOWN);
@@ -447,6 +446,7 @@ public final class MainActivity extends Activity {
         ltfUp.setContentDescription("Raise LTF tilt and save target elevation");
         ltfDown.setContentDescription("Lower LTF tilt and save target elevation");
         ltfTiltStatus=text(tracking,"",15);
+        stopFm=button(root,"Stop FM",()->{ if(service!=null) service.requestStopFm(); });
         reportPanel=collapsibleSection(root,"Report",state!=null && state.getBoolean(REPORT_OPEN));
         button(reportPanel,"Replay viewpoints",()->afterSettings(this::replayViewpoints));
         replayFileStatus=text(reportPanel,"",14);
