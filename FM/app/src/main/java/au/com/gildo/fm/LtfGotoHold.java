@@ -17,6 +17,7 @@ final class LtfGotoHold {
     private long peakPacket;
     private Gpf.Fix latest, logged;
     private String releaseReason;
+    private String holdRule="F03";
 
     LtfGotoHold(long window, Gpf.AimOptions before, boolean preserve, double tolerance,
                 GoTo.Point pivot, Gpf.Fix tap, Gpf.Fix takeoff, GoTo.Trace trace) {
@@ -54,10 +55,12 @@ final class LtfGotoHold {
     // cause a crossing, trigger a correction, or turn a small wobble into a reversal.
     void observe(Gpf.Fix fix) {
         if(releaseReason!=null) return;
+        boolean stationary=latest.raw().lat()==fix.raw().lat() && latest.raw().lon()==fix.raw().lon();
         latest=fix;
         if(!fix.inRange()) { releaseReason="inside minimum range"; return; }
         double next=bearing(fix);
         double step=forward(next,lastBearing);
+        holdRule=Math.abs(step)<1e-7?(stationary?"F03":"F04"):step>0?"F02":null;
         if(Math.abs(step)<1e-7) return;
         lastBearing=next;
         if(forward(next,peak)>0) { peak=next; peakPacket=fix.packet(); }
@@ -119,7 +122,8 @@ final class LtfGotoHold {
 
     void log(String decision) {
         logged=latest;
-        trace.event("ltf_gotof_hold","waveWindowId",window,"branch",before.branch(),"decision",decision,
+        String rule=decision.startsWith("F0")?decision.substring(0,3):decision.equals("hold")?holdRule:null;
+        trace.event("ltf_gotof_hold","ruleId",rule,"waveWindowId",window,"branch",before.branch(),"decision",decision,
             "packet",latest.packet(),"receivedMs",latest.received(),"tapPacket",tapPacket,"takeoffPacket",takeoffPacket,
             "tapBearingDeg",tapBearing,"virtualTapDeg",tapLine,"aimLineDeg",entered?aimLine:null,
             "surferBearingDeg",lastBearing,"peakBearingDeg",peak,"peakPacket",peakPacket,"reversalM",reverseM,

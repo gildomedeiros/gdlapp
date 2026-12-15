@@ -21,14 +21,14 @@ final class SettingsFileOrder {
         "Minimum surfer-to-mount distance (m)",
         "PR distance (m)", "PR delay (s)", "Wave ride speed threshold (km/h)", "PR wave ride window (s)",
         "Pivot elevation (m)", "Target elevation (m)", "Landmark elevation (m)",
-        MountCoordinates.KEY, LandmarkCalibration.COORDINATES, "tilt-disable", "Live slow tilt speed (× sidereal)",
+        MountCoordinates.KEY, LandmarkCalibration.COORDINATES, "Disable tilt motor", "Live slow tilt speed (× sidereal)",
         "Reference bearing", "Reference elevation", "Reference pan count", "Reference tilt count",
         "Pan sign", "Tilt sign", "HS gap warning (m)"
     };
     private static final List<String> LAST = Arrays.asList(
-        "LTF pan after takeoff", "LTF GOTOF opposite direction", "LTF lead distance (m)", "LTF use lead", "LTF enable lead after takeoff", "LTF preserve lead across GOTOF resets", "LTF pan aim tolerance (m)", "LTF GOTOF cooldown (s)", "LTF tilt tolerance (deg)", "LTF wave window duration (s)",
+        "LTF intro distance (m)", "Pan after takeoff", "GOTOF ride direction", "LTF lead distance (m)", "LTF enable lead before takeoff", "LTF enable lead after takeoff", "LTF preserve lead across GOTOF resets", "LTF pan aim tolerance (m)", "LTF GOTOF cooldown (s)", "LTF tilt tolerance (deg)", "LTF wave window duration (s)",
         "LTF opposite-ride zoom factor", "LTF away-side tolerance factor",
-        "LTF wave ride speed threshold (km/h)", "LTF GPS max age (ms)", "LTF first HS pan speed (× sidereal)", "LTF HS restart speed (km/h at the surfer)", "LTF HS restart speed multiplier", "LTF burst start speed (km/h)", "LTF burst hold (s)", "LTF snap on burst hold (s)", "LTF aim-entry burst hold (s)", "LTF HS kickoff period (s)", "LTF tap armed duration (s)", "LTF tap HS start distance (m)", "LTF start recording only at takeoff", "LTF start recording only at takeoff or tap", "LTF freeze GPS coordinates",
+        "LTF wave ride speed threshold (km/h)", "LTF end of wave ride speed threshold (km/h)", "LTF end of wave ride hold (s)", "LTF post wave ride no lead duration (s)", "LTF GPS max age (ms)", "LTF first HS pan speed on speed takeoff (× sidereal)", "LTF range-based HS speed (km/h at the surfer)", "LTF range-based HS speed multiplier", "LTF burst start speed (km/h)", "LTF speed-triggered burst hold (s)", "LTF snap on burst hold (s)", "LTF aim-entry burst hold (s)", "LTF HS kickoff period (s)", "LTF tap armed duration (s)", "LTF tap takeoff distance (m)", "LTF start recording only at takeoff", "LTF start recording only at takeoff or tap", "LTF freeze GPS coordinates",
         "Calibration basis", "Canon zoom scales", "Canon zoom bands (JSON)", "Canon zoom mapping (JSON)",
         "GPG2 pan radius (m)", "GPG2 tilt tolerance (deg)", "GPG2 wave lead (m)",
         "GPG2 wave ride speed threshold (km/h)", "GPG2 reversal cooldown (s)", "GPG2 GPS jump cutoff (km/h)");

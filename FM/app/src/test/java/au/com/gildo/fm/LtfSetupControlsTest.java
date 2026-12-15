@@ -55,6 +55,28 @@ public class LtfSetupControlsTest {
         assertTrue(main.getChildAt(main.indexOfChild(preview)+1) instanceof android.widget.ImageView);
     }
 
+    @Test public void skipIntroIsOnlyVisibleUntilIntroExit() throws Exception {
+        var activity=Robolectric.buildActivity(MainActivity.class).create().get();
+        var service=Robolectric.buildService(FmService.class).create().get();
+        field(activity,"service").set(activity,service);
+        field(service,"ltfRunning").set(service,true);
+        field(service,"busy").set(service,true);
+        Button skip=(Button)field(activity,"ltfSkipIntro").get(activity);
+        var stages=new LtfStages(new LtfStages.Config(50,4,2000,30000),1000,(e,f)->{},
+            ()->new Gpf.AimOptions(1,true,9,0),()->{});
+        field(service,"liveStages").set(service,stages);
+        stages.start();
+        render(activity);
+        assertEquals(View.VISIBLE,skip.getVisibility());
+        assertTrue(skip.isEnabled());
+        skip.performClick();
+        stages.advance(1020,2000);
+        render(activity);
+        assertEquals("S01",stages.stage());
+        assertEquals(View.GONE,skip.getVisibility());
+        service.onDestroy();
+    }
+
     @Test public void liveSnapButtonSendsOnePressWithoutGpsOrCanon() throws Exception {
         var activity=Robolectric.buildActivity(MainActivity.class).create().get();
         var service=Robolectric.buildService(FmService.class).create().get();

@@ -90,8 +90,6 @@ final class SettingsFile {
     static String[] cached(SharedPreferences prefs) {
         String[] values=FmService.DEFAULTS.clone();
         for(int i=0;i<values.length;i++) values[i]=prefs.getString(FmService.KEYS[i],values[i]);
-        if(!prefs.contains(FmService.KEYS[FmService.LTF_RIDE_PAN]) && "false".equalsIgnoreCase(values[FmService.LTF_USE_LEAD]))
-            values[FmService.LTF_WAVE_LEAD]="0";
         return values;
     }
 
@@ -246,7 +244,8 @@ final class SettingsFile {
 
     static String[] decode(JSONObject fields,String[] previous) throws Exception {
         String[] values=previous.clone();
-        for(int i : new int[]{FmService.LTF_BURST_SPEED,FmService.LTF_BURST_HOLD,FmService.LTF_SNAP_HOLD,FmService.LTF_ENTRY_HOLD,FmService.LTF_HS_KICKOFF,FmService.LTF_VIDEO_TAKEOFF,FmService.LTF_FREEZE_GPS,FmService.LTF_TAP_ARM,FmService.LTF_TAP_DISTANCE,FmService.LTF_RIDE_PAN,FmService.LTF_GOTO_OPPOSITE,FmService.LTF_PRESERVE_GOTO_LEAD})
+        for(int i : new int[]{FmService.LTF_BURST_SPEED,FmService.LTF_BURST_HOLD,FmService.LTF_SNAP_HOLD,FmService.LTF_ENTRY_HOLD,FmService.LTF_HS_KICKOFF,FmService.LTF_VIDEO_TAKEOFF,FmService.LTF_FREEZE_GPS,FmService.LTF_TAP_ARM,FmService.LTF_TAP_DISTANCE,FmService.LTF_RIDE_PAN,FmService.LTF_GOTO_OPPOSITE,FmService.LTF_PRESERVE_GOTO_LEAD,
+                FmService.LTF_INTRO,FmService.LTF_END_SPEED,FmService.LTF_END_HOLD,FmService.LTF_POST_RIDE})
             if(!fields.has(FmService.KEYS[i])) values[i]=FmService.DEFAULTS[i];
         if(!fields.has(FmService.KEYS[FmService.LTF_VIDEO_TAKEOFF]) && fields.has("LTF start recording only at takeoff"))
             values[FmService.LTF_VIDEO_TAKEOFF]=fields.get("LTF start recording only at takeoff").toString();
@@ -264,8 +263,6 @@ final class SettingsFile {
                 throw new IOException("Invalid setting: "+FmService.KEYS[i]);
             values[i]=entry.toString();
         }
-        if(!fields.has(FmService.KEYS[FmService.LTF_RIDE_PAN]) && "false".equalsIgnoreCase(values[FmService.LTF_USE_LEAD]))
-            values[FmService.LTF_WAVE_LEAD]="0";
         if(fields.has(MountCoordinates.KEY)) MountCoordinates.apply(fields.getString(MountCoordinates.KEY),values);
         if(fields.has(LandmarkCalibration.COORDINATES))
             MountCoordinates.apply(fields.getString(LandmarkCalibration.COORDINATES),values,
@@ -308,10 +305,6 @@ final class SettingsFile {
     static boolean upgradeSettingsFields(JSONObject fields,String[] values) throws Exception {
         boolean changed=false;
         for(String key:RETIRED_SETTINGS) changed |= fields.remove(key)!=null;
-        if(!fields.has(FmService.KEYS[FmService.LTF_RIDE_PAN]) && "false".equalsIgnoreCase(values[FmService.LTF_USE_LEAD])) {
-            fields.put(FmService.KEYS[FmService.LTF_WAVE_LEAD],values[FmService.LTF_WAVE_LEAD]);
-            changed=true;
-        }
         if(!fields.has(VERSION_KEY)) {
             fields.put(VERSION_KEY,"");
             changed=true;

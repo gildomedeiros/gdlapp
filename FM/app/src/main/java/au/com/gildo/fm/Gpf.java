@@ -63,6 +63,27 @@ final class Gpf {
     long generation() { return generation; }
     void configureWindow(long durationMs) { windowDurationMs = durationMs; }
     private String windowSource;
+    private LtfStages stages;
+    void liveStages(LtfStages stages) { this.stages=stages; }
+    Gpf.AimOptions moveAim(AimOptions requested,boolean ride) {
+        return stages==null?requested.forMove(ride):stages.aim(requested,ride);
+    }
+    String trackingStage() { return stages==null?"S01":stages.stage(); }
+    boolean zeroLeadAtTap() { return stages!=null && stages.zeroLeadAtTap(); }
+
+    // Advance on each record (also in multi-record UDP batches) and during silence.
+    void advance(long now) {
+        if(stages==null) return;
+        tapArmed(now);
+        if(lastRide>=0 && now>=rideUntil()) finishRide(rideUntil(),"ride deadline",null);
+        stages.advance(now,maxAge);
+    }
+
+    private void finishRide(long at,String reason,Long packet) {
+        long deadline=rideUntil();
+        lastRide=lastMoveRide=-1;
+        stages.endRide(at,reason,packet,deadline);
+    }
     private long armDurationMs=5000, armUntil=-1, tapReceived=-1, armSerial, videoWindowId;
     private double tapDistanceM=1.0;
     private String tapType;
@@ -89,6 +110,7 @@ final class Gpf {
 
     boolean tapArmed(long now) {
         if(armUntil>=0 && now>=armUntil) {
+            if(stages!=null) stages.armExpired(armUntil);
             log.event("ltf_tap_expired","tapReceivedMs",tapReceived,"untilMs",armUntil,"checkedMs",now);
             clearArm();
         }
@@ -118,7 +140,9 @@ final class Gpf {
         this.selectedSide = selectedSide;
     }
 
-    void reset() {
+    void reset() { reset(GoTo.now()); }
+    private void reset(long at) {
+        if(stages!=null) stages.reset(at);
         generation++;
         clearArm();
         accepted = rejected = null;
@@ -128,7 +152,10 @@ final class Gpf {
 
     long rideUntil() { return lastRide < 0 ? -1 : lastRide + windowDurationMs; }
 
-    void tapTakeoff(long received,String type) {
+    void tapTakeoff(long received,String type) { tapTakeoff(received,type,null); }
+
+    void tapTakeoff(long received,String type,LoRaEvents.Key key) {
+        advance(received);
         receivedTaps++;
         Fix fix=fresh(received);
         if(inWaveWindow(received,windowDurationMs)) {
@@ -143,6 +170,7 @@ final class Gpf {
         tapType=type;
         armSide=selectedSide.getAsInt();
         armReference=tapOrigin=fix!=null && fix.inRange()?fix:null;
+        if(stages!=null) stages.arm(received,type,key,armReference==null?null:armReference.packet());
         log.event("ltf_tap_armed","source",type,"receivedMs",received,"untilMs",armUntil,
             "selectedSide",armSide,"thresholdM",tapDistanceM,"packet",armReference==null?null:armReference.packet());
     }
@@ -182,6 +210,7 @@ final class Gpf {
         windowSource=tapType;
         lastRide=fix.received();
         if(moveSide==side) lastMoveRide=lastRide;
+        if(stages!=null) stages.takeoff(lastRide,windowId,tapType,fix.packet());
         log.event("ltf_takeoff","source",tapType,"opened",true,"waveWindowId",windowId,
             "tapReceivedMs",tapReceived,"receivedMs",lastRide,"untilMs",rideUntil(),"packet",fix.packet(),
             "referencePacket",armReference.packet(),"referenceReceivedMs",armReference.received(),
@@ -204,15 +233,37 @@ final class Gpf {
     }
 
     void observe(LoRaTelemetry fix, long received, String rejection, boolean freezeCoordinates, Long deviceId) {
+        observe(fix,received,rejection,freezeCoordinates,deviceId,received);
+    }
+
+    // Loko status replies share the UDP socket. Only GPS records can break a slow run.
+    void observeLive(String line,LoRaTelemetry fix,long received,String rejection,boolean freezeCoordinates,Long deviceId,long checkedAt) {
+        if(fix==null && line!=null) {
+            String record=line.trim();
+            if(record.equals("RAW,NOFIX") || record.startsWith("RAW,NOFIX,")) rejection="NOFIX";
+            else if(!record.equals("RX,GPS") && !record.startsWith("RX,GPS,")) {
+                advance(received);
+                log.event("ltf_receiver_status","receivedMs",received,"reason","non-position record");
+                return;
+            }
+        }
+        observe(fix,received,rejection,freezeCoordinates,deviceId,checkedAt);
+    }
+
+    private void observe(LoRaTelemetry fix,long received,String rejection,boolean freezeCoordinates,Long deviceId,long checkedAt) {
+        advance(received);
         log.event("gpf_raw", "packet", fix == null ? null : fix.sequence,
             "latitude", fix == null ? null : fix.lat, "longitude", fix == null ? null : fix.lon,
             "receivedMs", received, "senderMs", fix == null ? null : fix.senderMs, "rejection", rejection,
             "freezeGpsCoordinates", freezeCoordinates, "deviceId", deviceId);
-        if (fix == null || rejection != null) return;
-        if (!Double.isFinite(fix.lat) || !Double.isFinite(fix.lon)
-                || Math.abs(fix.lat) > 90 || Math.abs(fix.lon) > 180) return;
-        if (lastSender >= 0 && ((fix.senderMs - lastSender) & 0xffffffffL) >= 0x80000000L) reset();
+        if (fix==null || rejection!=null || !Double.isFinite(fix.lat) || !Double.isFinite(fix.lon)
+                || Math.abs(fix.lat)>90 || Math.abs(fix.lon)>180) {
+            if(stages!=null) stages.breakSlow(received,rejection==null?"no valid GPS fix":rejection);
+            return;
+        }
+        if (lastSender >= 0 && ((fix.senderMs - lastSender) & 0xffffffffL) >= 0x80000000L) reset(received);
         lastSender = fix.senderMs;
+        boolean usableSpeed=true;
         double kmh = 0;
         LoRaTelemetry previous = accepted;
         if (accepted != null) {
@@ -227,12 +278,14 @@ final class Gpf {
             if (repeat) rejectedRepeats++;
             boolean reacquired = repeat && rejectedRepeats >= 2 && received - rejectedSince >= maxAge && kmh <= jumpKmh;
             if (!reacquired && (kmh > jumpKmh || repeat)) {
+                if(stages!=null) stages.breakSlow(received,"rejected GPS jump");
                 rejected = fix;
                 log.event("gpf_rejected_jump", "packet", fix.sequence, "anchorPacket", accepted.sequence,
                     "distanceM", distance, "intervalMs", interval);
                 return;
             }
             if (reacquired) {
+                usableSpeed=false;
                 kmh = 0;
                 log.event("gpf_reacquired", "packet", fix.sequence);
             }
@@ -261,6 +314,9 @@ final class Gpf {
             boolean opening=!inWaveWindow(received,windowDurationMs);
             AimOptions selected=rideOptions==null?null:rideOptions.get();
             int side=selected==null?selectedSide.getAsInt():(opening?selected.side():selected.rideSide());
+            if(stages!=null && opening) log.event("ltf_speed_check","stepId","S03","packet",fix.sequence,
+                "direction",direction,"selectedSide",side,"groundKmh",kmh,"thresholdKmh",rideKmh,
+                "ruleId",direction==side?"SPEED-GO":direction==0?"SPEED-RADIAL":"TRACK-04","qualifies",direction==side);
             String timer = "none";
             // The next move and the in-flight move can have different selections.
             if (moveSide != 0 && direction == moveSide) lastMoveRide = received;
@@ -274,6 +330,7 @@ final class Gpf {
                 }
                 clearArm();
                 lastRide = received;
+                if(opening && stages!=null) stages.takeoff(received,windowId,windowSource,fix.sequence);
                 log.event("ltf_takeoff","source","speed","opened",opening,"waveWindowId",windowId,"armedTapReceivedMs",armedTap,
                     "receivedMs",received,"untilMs",rideUntil(),"packet",fix.sequence,"groundKmh",kmh,
                     "thresholdKmh",rideKmh,"selectedSide",side);
@@ -287,9 +344,23 @@ final class Gpf {
                 "selectedSide", side > 0 ? "CW" : "ACW", "groundKmh", kmh, "timer", timer,
                 "receivedMs", received, "activeMoveSide", moveSide, "extendsActivePan", direction != 0 && direction == moveSide);
         }
+        if(stages!=null && !stages.inRide() && !riding && inRange)
+            log.event("ltf_speed_check","stepId","S03","packet",fix.sequence,"ruleId","SPEED-LOW",
+                "groundKmh",kmh,"thresholdKmh",rideKmh,"qualifies",false);
         Fix next = new Fix(fix.sequence, received, point, inRange, riding);
         Fix openingTap=evaluateArmedFix(next,latest);
         latest=next;
+        if(stages!=null) {
+            // A qualifying speed fix wins over crossing the S00 distance on this same input.
+            if(checkedAt-received>maxAge || checkedAt<received) stages.breakSlow(received,"stale fix");
+            else {
+                stages.position(next);
+                if(!inRange) stages.breakSlow(received,"inside minimum range");
+                else if(!usableSpeed) stages.breakSlow(received,"GPS reacquired");
+                else if(stages.endsEarly(fix,received,kmh,rideKmh,maxAge))
+                    finishRide(received,"confirmed slowdown",fix.sequence);
+            }
+        }
         log.event("gpf_accepted", "packet", fix.sequence, "groundKmh", kmh,
             "waveRide", riding, "insideMinimum", !latest.inRange(),
             "frozenFromPacket", freezeCoordinates && frozenPosition != null ? frozenPosition.sequence : null);
@@ -326,6 +397,8 @@ final class Gpf {
     void finishMove() { moveSide = 0; lastMoveRide = -1; }
 
     boolean effectivePanWindow(long now, long durationMs) {
+        // A latched motor direction cannot open a ride during intro, arming or post-ride.
+        if(stages!=null && !stages.inRide()) return false;
         if (moveSide == 0 || (rideOptions!=null && rideOptions.get().ridePan()!=RidePan.HS_SAME))
             return inWaveWindow(now, durationMs);
         return lastMoveRide >= 0 && now - lastMoveRide < durationMs;

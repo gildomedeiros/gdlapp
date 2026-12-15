@@ -5,6 +5,58 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LtfSettingsTest {
+    @Test public void preparedSettingsSurviveSaveEditAndReload() throws Exception {
+        String supplied=System.getenv("FM_TEST_SETTINGS");
+        var file=java.nio.file.Path.of(supplied==null?"../FM-settings.json":supplied);
+        var original=SettingsFile.parseDocument(java.nio.file.Files.readAllBytes(file));
+        var fields=original.getJSONObject("settings");
+        var settings=SettingsFile.fromDocument(original,FmService.DEFAULTS);
+        String[] values=settings.values();
+        assertEquals("",FmService.ltfSettingsBlock(values));
+        assertEquals("",FmService.burstSettingsBlock(values));
+        String[] keys={"Pan after takeoff","GOTOF ride direction","LTF enable lead before takeoff",
+            "LTF first HS pan speed on speed takeoff (× sidereal)","LTF range-based HS speed (km/h at the surfer)",
+            "LTF range-based HS speed multiplier","LTF speed-triggered burst hold (s)","LTF tap takeoff distance (m)",
+            "Disable tilt motor","Video clip limit (minutes, 0 = continuous)"};
+        byte[] bytes=SettingsFile.encode(settings.document());
+        var next=SettingsFile.parseDocument(bytes);
+        var saved=next.getJSONObject("settings");
+        for(String k:SettingsFileOrder.keys(fields)) {
+            assertEquals(k,fields.get(k).toString(),saved.get(k).toString());
+            assertEquals(k,fields.get(k).getClass(),saved.get(k).getClass());
+        }
+        for(String k:keys) {
+            assertTrue(k,fields.has(k));
+            assertEquals(k,fields.get(k),saved.get(k));
+        }
+        var edits=values.clone();
+        var opt=new Gpf.AimOptions(1,false,9,1,true,Gpf.RidePan.GOTOF,true);
+        for(String a:new String[]{"disable","enable after takeoff","GOTOF","GOTOF opposite"})
+            LtfLeadSaves.patch(edits,a,opt);
+        var restored=SettingsFile.fromDocument(settings.withValues(edits).document(),FmService.DEFAULTS).values();
+        assertEquals("false",restored[FmService.LTF_USE_LEAD]);
+        assertEquals("1",restored[FmService.LTF_WAVE_LEAD]);
+        assertEquals("GOTOF",restored[FmService.LTF_RIDE_PAN]);
+        assertEquals("1",restored[FmService.LTF_GOTO_OPPOSITE]);
+        assertEquals(FmService.KEYS.length,new java.util.HashSet<>(java.util.Arrays.asList(FmService.KEYS)).size());
+        System.out.println("Checked settings fields "+fields.length()+" in "+file.getFileName());
+    }
+
+    @Test public void stageDefaultsAndValidation() throws Exception {
+        var s=SettingsFile.decode(new JSONObject(),FmService.DEFAULTS);
+        assertEquals("50",s[FmService.LTF_INTRO]);
+        assertEquals("4",s[FmService.LTF_END_SPEED]);
+        assertEquals("2",s[FmService.LTF_END_HOLD]);
+        assertEquals("30",s[FmService.LTF_POST_RIDE]);
+        for(int i=FmService.LTF_INTRO;i<=FmService.LTF_POST_RIDE;i++) {
+            String[] changed=s.clone();
+            changed[i]="-1";
+            assertTrue(FmService.ltfSettingsBlock(changed).contains(FmService.KEYS[i]));
+            changed[i]="0";
+            assertEquals(i!=FmService.LTF_END_HOLD,FmService.ltfSettingsBlock(changed).isEmpty());
+        }
+    }
+
     @Test public void preserveGotoLeadDefaultsOffAndAcceptsOnlyZeroOrOne() throws Exception {
         int i=FmService.LTF_PRESERVE_GOTO_LEAD;
         String key="LTF preserve lead across GOTOF resets";
@@ -142,7 +194,7 @@ public class LtfSettingsTest {
         assertFalse(restarted.get().useLead());assertEquals(0,restarted.get().leadM(),0);
         assertEquals("true",disk.values()[FmService.LTF_USE_LEAD]);
         reloaded[FmService.LTF_USE_LEAD]="bad";
-        assertTrue(FmService.ltfSettingsBlock(reloaded).contains("LTF use lead"));FmService.validateLiveSettings(reloaded);
+        assertTrue(FmService.ltfSettingsBlock(reloaded).contains("LTF enable lead before takeoff"));FmService.validateLiveSettings(reloaded);
     }
 
     @Test public void failedZoomSaveIsReportedAndTheNextPressCanStillSave() throws Exception {

@@ -131,43 +131,43 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <body>
 <main id="top">
 <header>
-<div class="eyebrow">FM 0.1.169 &nbsp; / &nbsp; Live LTF &nbsp; / &nbsp; S05</div>
+<div class="eyebrow">FM 0.1.170 &nbsp; / &nbsp; Live LTF &nbsp; / &nbsp; S05</div>
 <h1>LTF Wave Ride Logic</h1>
 <p class="intro">The ride window is the time FM spends in <strong>S05</strong> after takeoff. It controls pan, lead and ride capture. The mount can stop moving while the ride stays open.</p>
-<nav aria-label="On this page"><a href="#early">Proposed end rule</a><a href="#effects">What changes</a><a href="#lifecycle">Start &amp; renewal</a><a href="#pan">Pan modes</a><a href="#capture">Other timers</a><a href="#runs">Run comparison</a><a href="#logs">Log guide</a></nav>
+<nav aria-label="On this page"><a href="#early">Early end rule</a><a href="#effects">What changes</a><a href="#lifecycle">Start &amp; renewal</a><a href="#pan">Pan modes</a><a href="#capture">Other timers</a><a href="#runs">Run comparison</a><a href="#logs">Log guide</a></nav>
 </header>
 <section aria-labelledby="early">
-<div class="eyebrow proposal">Proposal only · FM 0.1.169 still uses the ride deadline</div>
-<h2 id="early">When should a ride end early?</h2>
-<p>After takeoff, the surfer must first exceed <strong>12 km/h</strong> on this ride. Then <strong>2 continuous seconds below 4 km/h</strong> would end the ride. Both checks use GPS ground speed in <strong>any direction</strong>, including straight towards or away from the mount.</p>
+<div class="eyebrow proposal">FM 0.1.170 · A ride can end before its deadline</div>
+<h2 id="early">When does a ride end early?</h2>
+<p>After takeoff, the surfer must first exceed <strong>12 km/h</strong> on this ride. Then <strong>2 continuous seconds below 4 km/h</strong> end the ride. Both checks use GPS ground speed in <strong>any direction</strong>, including straight towards or away from the mount.</p>
 <ol class="flow">
 <li><span>01 &nbsp; S04 → S05</span><strong>Takeoff</strong>Tap distance or speed opens a ride. A slow start is protected.</li>
 <li class="rule"><span>02 &nbsp; Enable early end</span><strong>Above 12 km/h</strong>One valid fix is enough. A speed takeoff counts immediately.</li>
 <li class="rule"><span>03 &nbsp; Confirm slowdown</span><strong>Below 4 km/h for 2 s</strong>At 4 km/h or faster, restart the count on the next slow fix. No second sprint needed.</li>
 <li><span>04 &nbsp; S05 → S06</span><strong>Post-ride tracking</strong>End ride capture. GOTOF follows the surfer with 0 m lead for up to 30 s.</li>
 </ol>
-<p class="note"><strong>Whichever comes first wins.</strong> FM would end S05 at the normal deadline or on the fix confirming the slowdown. For example, a tap-distance ride that starts at 6 km/h and drops to 2 km/h stays open until the deadline if it never exceeds 12 km/h. Each ride starts with both speed checks cleared.</p>
+<p class="note"><strong>Whichever comes first wins.</strong> FM ends S05 at the normal deadline or on the fix confirming the slowdown. For example, a tap-distance ride that starts at 6 km/h and drops to 2 km/h stays open until the deadline if it never exceeds 12 km/h. Each ride starts with both speed checks cleared.</p>
 <table class="rules" aria-label="Settings for the wave ride window">
 <thead><tr><th scope="col">ID</th><th scope="col">Settings file key</th><th scope="col">Value</th><th scope="col">Purpose</th></tr></thead>
 <tbody>
-<tr id="SET-01"><td><a class="row" href="#SET-01">SET-01</a></td><th scope="row">LTF wave ride speed threshold (km/h)</th><td data-name="Value">12</td><td data-name="Purpose">Existing speed threshold. The proposed rule reuses it. Exactly 12 does not qualify.</td></tr>
-<tr id="NEW-01" class="added"><td><a class="row" href="#NEW-01">NEW-01</a></td><th scope="row">LTF end of wave ride speed threshold (km/h)</th><td data-name="Value"><span class="new">4 · proposed</span></td><td data-name="Purpose">Below this speed the slow timer can run. Exactly 4 resets that timer.</td></tr>
-<tr id="NEW-02" class="added"><td><a class="row" href="#NEW-02">NEW-02</a></td><th scope="row">LTF end of wave ride hold (s)</th><td data-name="Value"><span class="new">2 · proposed</span></td><td data-name="Purpose">Require consecutive slow fixes spanning at least this much GPS time. Wait for a confirming fix.</td></tr>
+<tr id="SET-01"><td><a class="row" href="#SET-01">SET-01</a></td><th scope="row">LTF wave ride speed threshold (km/h)</th><td data-name="Value">12</td><td data-name="Purpose">Existing speed threshold. The early end rule uses this value. Exactly 12 does not qualify.</td></tr>
+<tr id="NEW-01" class="added"><td><a class="row" href="#NEW-01">NEW-01</a></td><th scope="row">LTF end of wave ride speed threshold (km/h)</th><td data-name="Value"><span class="new">4 · default</span></td><td data-name="Purpose">Below this speed the slow timer can run. Exactly 4 resets that timer.</td></tr>
+<tr id="NEW-02" class="added"><td><a class="row" href="#NEW-02">NEW-02</a></td><th scope="row">LTF end of wave ride hold (s)</th><td data-name="Value"><span class="new">2 · default</span></td><td data-name="Purpose">Require consecutive slow fixes spanning at least this much GPS time. Wait for a confirming fix.</td></tr>
 <tr id="SET-02"><td><a class="row" href="#SET-02">SET-02</a></td><th scope="row">LTF wave window duration (s)</th><td data-name="Value">60 factory<br>20 in these runs</td><td data-name="Purpose">Existing fallback. Count from takeoff or the last qualifying renewal. Lowering this setting would also shorten the separate opposite-direction zoom timer.</td></tr>
 </tbody>
 </table>
-<p class="fine"><strong>Proposed GPS handling.</strong> Use the transmitter’s fix times for the slow interval. At 2 fixes per second, five consecutive slow readings span 2 seconds. A missing packet, NOFIX, stale, rejected or out-of-range fix breaks the interval. Restart from the next usable slow reading and retain the earlier speed qualification within this ride. Silence cannot confirm a slowdown. FM’s normal deadline still uses receipt time.</p>
+<p class="fine"><strong>GPS handling.</strong> Use the transmitter’s fix times for the slow interval. At 2 fixes per second, five consecutive slow readings span 2 seconds. A missing packet, NOFIX, stale, rejected or out-of-range fix breaks the interval. Restart from the next usable slow reading and retain the earlier speed qualification within this ride. Receiver status messages leave the count alone. Silence cannot confirm a slowdown. FM’s normal deadline still uses receipt time.</p>
 </section>
 <section aria-labelledby="effects">
 <div class="eyebrow">S05 → S06 &nbsp; / &nbsp; Shared behaviour</div>
 <h2 id="effects">What changes when the ride ends?</h2>
-<p><strong>LTF keeps running.</strong> FM 0.1.169 returns directly to S01 at the ride deadline. In the proposal, both normal expiry and a confirmed early end start <a href="FM-Design.html#ltf-post-ride">S06 · Post-ride tracking</a>. All ten pan modes share this transition.</p>
+<p><strong>LTF keeps running.</strong> Both normal expiry and a confirmed early end start <a href="FM-Design.html#ltf-post-ride">S06 · Post-ride tracking</a>. All ten pan modes share this transition.</p>
 <p><code>LTF post wave ride no lead duration (s)</code> defaults to <strong>30</strong>. Set it to <strong>0</strong> to go directly to S01. A new Heltec tap or qualifying speed takeoff cancels the timer immediately. See the <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#post-ride">post-ride exits</a>.</p>
 <table class="deps" aria-label="Effects during and after the ride">
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">While S05 is open</th><th scope="col">When S05 ends</th></tr></thead>
 <tbody>
 <tr id="WR-01"><td><a class="row" href="#WR-01">WR-01</a></td><th scope="row">Pan</th><td data-name="While S05 is open">Use the selected <a href="#pan">ride pan mode</a>. HS may stop and restart, GOTOF may correct, or the mount may hold its heading.</td><td data-name="When S05 ends">Stop active HS or hand over a ride GOTOF move safely. Release Hold pan. Normal GOTOF can reframe on a fresh, in-range fix once the motor is ready.</td></tr>
-<tr id="WR-02"><td><a class="row" href="#WR-02">WR-02</a></td><th scope="row">Lead &amp; reference</th><td data-name="While S05 is open">Use <code>LTF enable lead after takeoff</code> in the ride direction, with the <a href="#PAN-06">frozen-area exception</a>. Hold pan ignores lead.</td><td data-name="When S05 ends">Clear the ride reference and frozen area. S06 uses 0 m lead. Restore the selected before-takeoff direction and <code>LTF use lead</code> when S01 resumes.</td></tr>
+<tr id="WR-02"><td><a class="row" href="#WR-02">WR-02</a></td><th scope="row">Lead &amp; reference</th><td data-name="While S05 is open">Use <code>LTF enable lead after takeoff</code> in the ride direction, with the <a href="#PAN-06">frozen-area exception</a>. Hold pan ignores lead.</td><td data-name="When S05 ends">Clear the ride reference and frozen area. S06 uses 0 m lead. Restore the selected before-takeoff direction and <code>LTF enable lead before takeoff</code> when S01 resumes.</td></tr>
 <tr id="WR-03"><td><a class="row" href="#WR-03">WR-03</a></td><th scope="row">SNAP ON GTI</th><td data-name="While S05 is open">Takeoff requests a press or continues the current burst. Ride capture stays active even when the pan motor stops.</td><td data-name="When S05 ends">Remove the ride’s shutter request. Send <strong>SNAP OFF</strong> when no <a href="#CAP-01">independent hold</a> remains. The GTi confirms the release separately.</td></tr>
 <tr id="WR-04"><td><a class="row" href="#WR-04">WR-04</a></td><th scope="row">Canon video · clips</th><td data-name="While S05 is open">With <code>LTF start recording only at takeoff or tap = 1</code>, a Heltec tap or takeoff requests recording. Takeoff continues the armed clip.</td><td data-name="When S05 ends">Request clip Stop. If a tap never leads to takeoff, its clip ends when the armed timer expires instead.</td></tr>
 <tr id="WR-05"><td><a class="row" href="#WR-05">WR-05</a></td><th scope="row">Canon video · session</th><td data-name="While S05 is open">With the same setting at <strong>0</strong> (default), FM records across the session.</td><td data-name="When S05 ends">Ride expiry sends no clip Stop. With <code>Manual camera</code> on, the operator controls Canon video in either case.</td></tr>
@@ -178,32 +178,32 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <p class="note"><strong>Example with your CW → ACW GOTOF setup.</strong> With before-takeoff lead ON and ride lead OFF, S01 frames ahead CW. S05 can hold the existing heading, then aim directly at the surfer. When the ride ends, S06 tracks with 0 m lead. After 30 s without a tap or another takeoff, S01 frames ahead CW again. The selected direction sets the lead side and renewal rule. A GOTOF motor correction can turn either way.</p>
 </section>
 <section aria-labelledby="lifecycle">
-<div class="eyebrow">FM 0.1.169 &nbsp; / &nbsp; Existing rules</div>
+<div class="eyebrow">FM 0.1.170 &nbsp; / &nbsp; Existing rules</div>
 <h2 id="lifecycle">How a ride starts and renews</h2>
 <table class="rules" aria-label="Ride opening and renewal rules">
 <thead><tr><th scope="col">ID</th><th scope="col">Stage</th><th scope="col">What FM checks</th></tr></thead>
 <tbody>
-<tr id="START-01"><td><a class="row" href="#START-01">START-01</a></td><th scope="row">S01 · Normal tracking</th><td data-name="What FM checks">GOTOF follows the surfer. <code>LTF use lead</code> and <code>LTF lead distance (m)</code> control pre-takeoff framing. A Heltec tap or qualifying speed can start the next sequence.</td></tr>
+<tr id="START-01"><td><a class="row" href="#START-01">START-01</a></td><th scope="row">S01 · Normal tracking</th><td data-name="What FM checks">GOTOF follows the surfer. <code>LTF enable lead before takeoff</code> and <code>LTF lead distance (m)</code> control pre-takeoff framing. A Heltec tap or qualifying speed can start the next sequence.</td></tr>
 <tr id="START-02"><td><a class="row" href="#START-02">START-02</a></td><th scope="row">S02 · Tap armed</th><td data-name="What FM checks">Request pan Stop and hold GOTOF. In burst mode request SNAP ON immediately. Save the latest usable fix or wait for one. <code>LTF tap armed duration (s)</code> defaults to 5. A distinct new tap resets the timer and reference. Expiry without takeoff returns to S01.</td></tr>
-<tr id="START-03"><td><a class="row" href="#START-03">START-03</a></td><th scope="row">S02 → S04 · Tap distance</th><td data-name="What FM checks">Track the fix furthest from the <strong>mount pivot</strong>. A new fix must be closer to the pivot than the previous fix, and at least <code>LTF tap HS start distance (m)</code> (default 1.0 m) sideways in the selected direction from the saved reference line. This can open any ride mode below 12 km/h.</td></tr>
+<tr id="START-03"><td><a class="row" href="#START-03">START-03</a></td><th scope="row">S02 → S04 · Tap distance</th><td data-name="What FM checks">Track the fix furthest from the <strong>mount pivot</strong>. A new fix must be closer to the pivot than the previous fix, and at least <code>LTF tap takeoff distance (m)</code> (default 1.0 m) sideways in the selected direction from the saved reference line. This can open any ride mode below 12 km/h.</td></tr>
 <tr id="START-04"><td><a class="row" href="#START-04">START-04</a></td><th scope="row">S03 → S04 · Speed</th><td data-name="What FM checks">From normal tracking or while armed, ground speed must exceed the ride threshold <strong>and</strong> bearing must change in the before-takeoff direction. FM checks this path first. It can open a ride without a tap.</td></tr>
 <tr id="START-05"><td><a class="row" href="#START-05">START-05</a></td><th scope="row">S04 → S05 · Takeoff</th><td data-name="What FM checks">Open one ride, clear arming, record the source and start the deadline. The chosen pan and capture rules apply even if there is no motor start.</td></tr>
 <tr id="START-06"><td><a class="row" href="#START-06">START-06</a></td><th scope="row">S05 · Renewal</th><td data-name="What FM checks">A fresh, in-range fix above the ride speed threshold must turn in the <a href="#pan">ride direction</a> to renew the full duration. A slower, opposite or purely radial fix leaves that deadline alone. A 20 s window renewed at +8 s ends at +28 s unless renewed again or ended early.</td></tr>
 </tbody>
 </table>
-<p class="note warn"><strong>Direction matters for renewal.</strong> With CW before takeoff and ACW during the ride, a 16 km/h CW fix during S05 would enable the proposed early end. Only a qualifying <strong>ACW</strong> fix renews the ride deadline. Ground speed measures total travel. A surfer heading straight at the mount can be moving fast with zero pan movement.</p>
+<p class="note warn"><strong>Direction matters for renewal.</strong> With CW before takeoff and ACW during the ride, a 16 km/h CW fix during S05 enables an early end. Only a qualifying <strong>ACW</strong> fix renews the ride deadline. Ground speed measures total travel. A surfer heading straight at the mount can be moving fast with zero pan movement.</p>
 </section>
 <section aria-labelledby="pan">
 <div class="eyebrow">S05 &nbsp; / &nbsp; All ten branches</div>
 <h2 id="pan">Which direction keeps the ride open?</h2>
-<p><code>LTF pan after takeoff</code> selects the mode. Read each pair as <strong>before-takeoff direction → direction that renews S05</strong>. CW means clockwise and ACW means anticlockwise, as seen from the mount pivot.</p>
+<p><code>Pan after takeoff</code> selects the mode. Read each pair as <strong>before-takeoff direction → direction that renews S05</strong>. CW means clockwise and ACW means anticlockwise, as seen from the mount pivot.</p>
 <table class="modes" aria-label="Ride pan and renewal directions">
 <thead><tr><th scope="col">ID</th><th scope="col">Ride pan</th><th scope="col">Branch &amp; renewal</th><th scope="col">Pan behaviour</th></tr></thead>
 <tbody>
 <tr id="PAN-01"><td><a class="row" href="#PAN-01">PAN-01</a></td><th scope="row">HS same · <code>HS_SAME</code><br><small>Factory default</small></th><td data-name="Branch &amp; renewal">S05-01 &nbsp; CW → CW<br>S05-02 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">High-speed pan follows the selected side. The first HS start and any restarts belong to the same ride.</td></tr>
 <tr id="PAN-02"><td><a class="row" href="#PAN-02">PAN-02</a></td><th scope="row">HS opposite · <code>HS_OPPOSITE</code></th><td data-name="Branch &amp; renewal">S05-03 &nbsp; CW → ACW<br>S05-04 &nbsp; ACW → CW</td><td data-name="Pan behaviour">Change to the opposite side after takeoff. Confirm standstill before reversing a moving motor.</td></tr>
-<tr id="PAN-03"><td><a class="row" href="#PAN-03">PAN-03</a></td><th scope="row">GOTOF · same<br><code>LTF GOTOF opposite direction = 0</code></th><td data-name="Branch &amp; renewal">S05-05 &nbsp; CW → CW<br>S05-06 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">Use the original side for ride lead, displacement checks and renewal.</td></tr>
-<tr id="PAN-04"><td><a class="row" href="#PAN-04">PAN-04</a></td><th scope="row">GOTOF · opposite<br><code>LTF GOTOF opposite direction = 1</code></th><td data-name="Branch &amp; renewal">S05-09 &nbsp; CW → ACW<br>S05-10 &nbsp; ACW → CW</td><td data-name="Pan behaviour">Use the opposite side for ride lead, displacement checks and renewal. The renewal side still applies with ride lead OFF.</td></tr>
+<tr id="PAN-03"><td><a class="row" href="#PAN-03">PAN-03</a></td><th scope="row">GOTOF · same<br><code>GOTOF ride direction = 0</code></th><td data-name="Branch &amp; renewal">S05-05 &nbsp; CW → CW<br>S05-06 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">Use the original side for ride lead, displacement checks and renewal.</td></tr>
+<tr id="PAN-04"><td><a class="row" href="#PAN-04">PAN-04</a></td><th scope="row">GOTOF · opposite<br><code>GOTOF ride direction = 1</code></th><td data-name="Branch &amp; renewal">S05-09 &nbsp; CW → ACW<br>S05-10 &nbsp; ACW → CW</td><td data-name="Pan behaviour">Use the opposite side for ride lead, displacement checks and renewal. The renewal side still applies with ride lead OFF.</td></tr>
 <tr id="PAN-05"><td><a class="row" href="#PAN-05">PAN-05</a></td><th scope="row">Hold pan · <code>HOLD</code></th><td data-name="Branch &amp; renewal">S05-07 &nbsp; CW → CW<br>S05-08 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">Stop pan and keep the heading fixed. Renewal uses the pre-takeoff side. Ride capture remains active.</td></tr>
 </tbody>
 </table>
@@ -213,8 +213,8 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <tbody>
 <tr id="PAN-06"><td><a class="row" href="#PAN-06">PAN-06</a></td><th scope="row">GOTOF frozen area</th><td data-name="What happens">A tap-distance takeoff with positive pre-lead can hold the heading if takeoff is between the original tap and aim lines. Passing the aim line moves the virtual tap line. Travel beyond tolerance allows a correction. <code>LTF preserve lead across GOTOF resets</code> at 1 reapplies the original lead on resets, at 0 it targets the fix. Reversing by at least <code>LTF pan aim tolerance (m)</code> from the furthest forward bearing releases the hold into ride GOTOF. <strong>The ride continues.</strong></td></tr>
 <tr id="PAN-07"><td><a class="row" href="#PAN-07">PAN-07</a></td><th scope="row">GOTOF corrections</th><td data-name="What happens">The first ride check bypasses the remaining <code>LTF GOTOF cooldown (s)</code> once. If already framed, FM can hold. Subsequent normal checks use cooldown, pan aim tolerance and <code>LTF away-side tolerance factor</code>. The latter applies to displacement opposite the selected side.</td></tr>
-<tr id="PAN-08"><td><a class="row" href="#PAN-08">PAN-08</a></td><th scope="row">HS kickoff and restart</th><td data-name="What happens">First HS on a speed opening uses <code>LTF first HS pan speed (× sidereal)</code>. A tap-distance opening and HS restarts use range, <code>LTF HS restart speed (km/h at the surfer)</code> and <code>LTF HS restart speed multiplier</code>. <code>LTF HS kickoff period (s)</code> delays the target-crossing stop after the first Start acknowledgement. An ended ride still requires Stop.</td></tr>
-<tr id="PAN-09"><td><a class="row" href="#PAN-09">PAN-09</a></td><th scope="row">Motor handover</th><td data-name="What happens">Finish each GTi command sequence. A live selection change can leave the current move using its previous side until standstill. HS same tracks a separate deadline for that move. The proposed early end should close both the ride and that move’s eligibility so a previous deadline cannot keep HS running.</td></tr>
+<tr id="PAN-08"><td><a class="row" href="#PAN-08">PAN-08</a></td><th scope="row">HS kickoff and restart</th><td data-name="What happens">First HS on a speed opening uses <code>LTF first HS pan speed on speed takeoff (× sidereal)</code>. A tap-distance opening and HS restarts use range, <code>LTF range-based HS speed (km/h at the surfer)</code> and <code>LTF range-based HS speed multiplier</code>. <code>LTF HS kickoff period (s)</code> delays the target-crossing stop after the first Start acknowledgement. An ended ride still requires Stop.</td></tr>
+<tr id="PAN-09"><td><a class="row" href="#PAN-09">PAN-09</a></td><th scope="row">Motor handover</th><td data-name="What happens">Finish each GTi command sequence. A live selection change can leave the current move using its previous side until standstill. HS same tracks a separate deadline for that move. An early end closes both the ride and that move’s eligibility so a previous deadline cannot keep HS running.</td></tr>
 </tbody>
 </table>
 </section>
@@ -225,18 +225,19 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">Relationship to the ride</th></tr></thead>
 <tbody>
 <tr id="CAP-01"><td><a class="row" href="#CAP-01">CAP-01</a></td><th scope="row">Tap or phone shutter</th><td data-name="Relationship to the ride"><code>LTF snap on burst hold (s)</code> defaults to 6. A Heltec tap or phone <code>SNAP_ON</code> can request this hold. The phone button only operates the shutter. The 0.5 s cable test at startup is separate.</td></tr>
-<tr id="CAP-02"><td><a class="row" href="#CAP-02">CAP-02</a></td><th scope="row">Independent speed burst</th><td data-name="Relationship to the ride"><code>LTF burst start speed (km/h)</code> defaults to −1 (disabled). If enabled, each qualifying fix in either direction requests <code>LTF burst hold (s)</code> (default 6). It can take over a tap hold. This threshold does not open or renew S05.</td></tr>
+<tr id="CAP-02"><td><a class="row" href="#CAP-02">CAP-02</a></td><th scope="row">Independent speed burst</th><td data-name="Relationship to the ride"><code>LTF burst start speed (km/h)</code> defaults to −1 (disabled). If enabled, each qualifying fix in either direction requests <code>LTF speed-triggered burst hold (s)</code> (default 6). It can take over a tap hold. This threshold does not open or renew S05.</td></tr>
 <tr id="CAP-03"><td><a class="row" href="#CAP-03">CAP-03</a></td><th scope="row">Aim-entry burst</th><td data-name="Relationship to the ride"><code>LTF aim-entry burst hold (s)</code> defaults to 0 (disabled). A positive value allows a burst on entry into the pan aim band outside the ride. No new aim-entry burst starts during S05.</td></tr>
-<tr id="CAP-04"><td><a class="row" href="#CAP-04">CAP-04</a></td><th scope="row">Opposite-direction zoom</th><td data-name="Relationship to the ride">Above the ride speed threshold, motion opposite the relevant side can start or renew a separate zoom window using <code>LTF wave window duration (s)</code>. With automatic zoom enabled, <code>LTF opposite-ride zoom factor</code> defaults to 0.7. The proposal leaves this timer independent. Photo zoom waits while a press is pending or held and can resume after confirmed release.</td></tr>
+<tr id="CAP-04"><td><a class="row" href="#CAP-04">CAP-04</a></td><th scope="row">Opposite-direction zoom</th><td data-name="Relationship to the ride">Above the ride speed threshold, motion opposite the relevant side can start or renew a separate zoom window using <code>LTF wave window duration (s)</code>. With automatic zoom enabled, <code>LTF opposite-ride zoom factor</code> defaults to 0.7. This timer runs independently of S06. Photo zoom waits while a press is pending or held and can resume after confirmed release.</td></tr>
 <tr id="CAP-05"><td><a class="row" href="#CAP-05">CAP-05</a></td><th scope="row">Canon recording quality</th><td data-name="Relationship to the ride">Canon’s quality controls use a separate ride signal. An active opposite zoom window or an active tap/takeoff clip can keep that signal on. Otherwise it follows the latest fresh fix’s speed flag. <code>Canon ride OFF delay (minutes)</code>, clip limits and temperature management have their own rules.</td></tr>
-<tr id="CAP-06"><td><a class="row" href="#CAP-06">CAP-06</a></td><th scope="row">Tilt and GPS</th><td data-name="Relationship to the ride">Enabled tilt continues using GPS range, elevation and <code>LTF tilt tolerance (deg)</code> across S01 and S05, including Hold pan. <code>tilt-disable</code> and zoom OFF leave ride detection available. Stale GPS can stop HS before the ride deadline. <code>LTF GPS max age (ms)</code> defaults to 2000.</td></tr>
+<tr id="CAP-06"><td><a class="row" href="#CAP-06">CAP-06</a></td><th scope="row">Tilt and GPS</th><td data-name="Relationship to the ride">Enabled tilt continues using GPS range, elevation and <code>LTF tilt tolerance (deg)</code> across S01 and S05, including Hold pan. <code>Disable tilt motor</code> and zoom OFF leave ride detection available. Stale GPS can stop HS before the ride deadline. <code>LTF GPS max age (ms)</code> defaults to 2000.</td></tr>
 </tbody>
 </table>
-<p class="note"><strong>Example.</strong> A tap at 0 s requests a 6 s burst. The ride opens above 12 km/h at 1 s, slows below 4 at 2 s and meets the proposed early end at 4 s. With the proposed default, S06 starts at 4 s and S01 resumes at 34 s unless interrupted. If the tap hold is still active, the shutter stays pressed until 6 s, then FM can request SNAP OFF.</p>
+<p class="note"><strong>Example.</strong> A tap at 0 s requests a 6 s burst. The ride opens above 12 km/h at 1 s, slows below 4 at 2 s and meets the early end at 4 s. With the 30 s default, S06 starts at 4 s and S01 resumes at 34 s unless interrupted. If the tap hold is still active, the shutter stays pressed until 6 s, then FM can request SNAP OFF.</p>
 </section>
 <section aria-labelledby="runs">
-<div class="eyebrow">Recorded GPS &nbsp; / &nbsp; Proposed timing</div>
-<h2 id="runs">What would change in the nine test runs?</h2>
+<div class="eyebrow">Recorded GPS &nbsp; / &nbsp; FM 0.1.170 replay</div>
+<h2 id="runs">What changed in the nine-run simulation?</h2>
+<p class="fine">Offline comparison with 3,292 receiver rows. The earlier logs used one generic label for unrecognised packets. This replay treats periodic unidentified rows as receiver status. Counting them as GPS interruptions instead shifts the confirming fixes from #41241 to #41244 and from #41931 to #41932. Live FM distinguishes NOFIX and rejected GPS records from status replies.</p>
 <p>Eight rides opened across nine <strong>LTF Cust 2</strong> logs. <strong>Five of seven completed rides</strong> would have ended 6.6–15.0 seconds earlier. All five occurred in Video mode with session recording, so the video would have continued. Neither SNAP ON GTI ride met the uninterrupted slow-fix rule. The eighth ride was still open when its session ended.</p>
 <figure class="example" id="explorer" hidden aria-labelledby="trace">
 <div class="charthead"><h3 id="trace">GPS ground speed</h3>
@@ -250,25 +251,25 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <option value="44420">#44420 · Speed · SNAP ON GTI</option>
 <option value="44843">#44843 · Speed · Video</option>
 </select></label></div>
-<div class="legend"><span><i></i>Ride open</span><span><i class="qual"></i>Slow interval</span><span><i class="rest"></i>After proposed end</span></div>
+<div class="legend"><span><i></i>Ride open</span><span><i class="qual"></i>Slow interval</span><span><i class="rest"></i>After simulated end</span></div>
 <svg id="plot" role="img" aria-label="Recorded GPS speeds by seconds since takeoff"></svg>
 <label class="screen" for="slider">Inspect a fix · drag or use the arrow keys</label>
 <input class="screen" type="range" id="slider" min="0" max="1" value="0" step="1" aria-describedby="readout">
 <output id="readout" for="ride slider"></output>
 <figcaption aria-live="polite"><p id="comparison"></p><p id="explanation"></p></figcaption>
 </figure>
-<p><strong>Example #41127.</strong> Tap distance opened S05 at 10.68 km/h. Fix #41129 reached 16.01 km/h CW, enabling the proposed early end. ACW fix #41143 renewed the window at about +8 s. Five consecutive 0 km/h readings from #41149 to #41153 confirmed 2 s of slow movement. FM received #41153 at +13.19 s. The existing deadline was +28.00 s.</p>
-<table id="logtable" class="results" aria-label="Recorded and proposed durations from takeoff">
-<thead><tr><th scope="col">Takeoff fix</th><th scope="col">Source / mode</th><th scope="col">First above 12</th><th scope="col">Current deadline</th><th scope="col">Proposed end</th><th scope="col">Time saved</th></tr></thead>
+<p><strong>Example #41127.</strong> Tap distance opened S05 at 10.68 km/h. Fix #41129 reached 16.01 km/h CW, enabling the early end. ACW fix #41143 renewed the window at about +8 s. Five consecutive 0 km/h readings from #41149 to #41153 confirmed 2 s of slow movement. FM received #41153 at +13.19 s. The existing deadline was +28.00 s.</p>
+<table id="logtable" class="results" aria-label="Recorded and simulated durations from takeoff">
+<thead><tr><th scope="col">Takeoff fix</th><th scope="col">Source / mode</th><th scope="col">First above 12</th><th scope="col">Original deadline</th><th scope="col">Simulated end</th><th scope="col">Time saved</th></tr></thead>
 <tbody>
-<tr id="FIX-41127"><th scope="row"><a class="row" href="#FIX-41127">#41127</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#41129</td><td data-name="Current deadline">28.00 s</td><td data-name="Proposed end"><strong>13.19 s</strong> · #41153</td><td data-name="Time saved"><strong>14.81 s</strong></td></tr>
-<tr id="FIX-41219"><th scope="row"><a class="row" href="#FIX-41219">#41219</a></th><td data-name="Source / mode">Speed · Video</td><td data-name="First above 12">#41219</td><td data-name="Current deadline">20.00 s</td><td data-name="Proposed end"><strong>11.46 s</strong> · #41241</td><td data-name="Time saved"><strong>8.54 s</strong></td></tr>
-<tr id="FIX-41886"><th scope="row"><a class="row" href="#FIX-41886">#41886</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#41891</td><td data-name="Current deadline">29.28 s</td><td data-name="Proposed end"><strong>22.70 s</strong> · #41931</td><td data-name="Time saved"><strong>6.58 s</strong></td></tr>
-<tr id="FIX-42967"><th scope="row"><a class="row" href="#FIX-42967">#42967</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#42973</td><td data-name="Current deadline">30.74 s</td><td data-name="Proposed end"><strong>15.76 s</strong> · #42999</td><td data-name="Time saved"><strong>14.98 s</strong></td></tr>
-<tr id="FIX-43514"><th scope="row"><a class="row" href="#FIX-43514">#43514</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#43520</td><td data-name="Current deadline">33.81 s</td><td data-name="Proposed end"><strong>22.44 s</strong> · #43558</td><td data-name="Time saved"><strong>11.37 s</strong></td></tr>
-<tr id="FIX-44203"><th scope="row"><a class="row" href="#FIX-44203">#44203</a></th><td data-name="Source / mode">Speed · SNAP ON GTI</td><td data-name="First above 12">#44203</td><td data-name="Current deadline">29.14 s</td><td data-name="Proposed end">Normal deadline</td><td data-name="Time saved">0.00 s</td></tr>
-<tr id="FIX-44420"><th scope="row"><a class="row" href="#FIX-44420">#44420</a></th><td data-name="Source / mode">Speed · SNAP ON GTI</td><td data-name="First above 12">#44420</td><td data-name="Current deadline">20.00 s</td><td data-name="Proposed end">Normal deadline</td><td data-name="Time saved">0.00 s</td></tr>
-<tr id="FIX-44843"><th scope="row"><a class="row" href="#FIX-44843">#44843</a></th><td data-name="Source / mode">Speed · Video</td><td data-name="First above 12">#44843</td><td data-name="Current deadline">Run stopped at +49.19 s</td><td data-name="Proposed end">Unconfirmed</td><td data-name="Time saved">—</td></tr>
+<tr id="FIX-41127"><th scope="row"><a class="row" href="#FIX-41127">#41127</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#41129</td><td data-name="Original deadline">28.00 s</td><td data-name="Simulated end"><strong>13.19 s</strong> · #41153</td><td data-name="Time saved"><strong>14.81 s</strong></td></tr>
+<tr id="FIX-41219"><th scope="row"><a class="row" href="#FIX-41219">#41219</a></th><td data-name="Source / mode">Speed · Video</td><td data-name="First above 12">#41219</td><td data-name="Original deadline">20.00 s</td><td data-name="Simulated end"><strong>11.46 s</strong> · #41241</td><td data-name="Time saved"><strong>8.54 s</strong></td></tr>
+<tr id="FIX-41886"><th scope="row"><a class="row" href="#FIX-41886">#41886</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#41891</td><td data-name="Original deadline">29.28 s</td><td data-name="Simulated end"><strong>22.70 s</strong> · #41931</td><td data-name="Time saved"><strong>6.58 s</strong></td></tr>
+<tr id="FIX-42967"><th scope="row"><a class="row" href="#FIX-42967">#42967</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#42973</td><td data-name="Original deadline">30.74 s</td><td data-name="Simulated end"><strong>15.76 s</strong> · #42999</td><td data-name="Time saved"><strong>14.98 s</strong></td></tr>
+<tr id="FIX-43514"><th scope="row"><a class="row" href="#FIX-43514">#43514</a></th><td data-name="Source / mode">Tap distance · Video</td><td data-name="First above 12">#43520</td><td data-name="Original deadline">33.81 s</td><td data-name="Simulated end"><strong>22.44 s</strong> · #43558</td><td data-name="Time saved"><strong>11.37 s</strong></td></tr>
+<tr id="FIX-44203"><th scope="row"><a class="row" href="#FIX-44203">#44203</a></th><td data-name="Source / mode">Speed · SNAP ON GTI</td><td data-name="First above 12">#44203</td><td data-name="Original deadline">29.14 s</td><td data-name="Simulated end">Normal deadline</td><td data-name="Time saved">0.00 s</td></tr>
+<tr id="FIX-44420"><th scope="row"><a class="row" href="#FIX-44420">#44420</a></th><td data-name="Source / mode">Speed · SNAP ON GTI</td><td data-name="First above 12">#44420</td><td data-name="Original deadline">20.00 s</td><td data-name="Simulated end">Normal deadline</td><td data-name="Time saved">0.00 s</td></tr>
+<tr id="FIX-44843"><th scope="row"><a class="row" href="#FIX-44843">#44843</a></th><td data-name="Source / mode">Speed · Video</td><td data-name="First above 12">#44843</td><td data-name="Original deadline">Run stopped at +49.19 s</td><td data-name="Simulated end">Unconfirmed</td><td data-name="Time saved">—</td></tr>
 </tbody>
 </table>
 <p class="fine"><strong>How to read this comparison.</strong> All eight openings used S05-09, a 20 s window and 12 km/h. Times run from FM’s receipt of the takeoff fix to the calculated deadline or receipt of the confirming slow fix. The worker can observe expiry later. These are simulated changes to ride duration. Actual motor, shutter and clip acknowledgements have their own timestamps.</p>
@@ -282,9 +283,9 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <tbody>
 <tr id="LOG-01"><td><a class="row" href="#LOG-01">LOG-01</a></td><th scope="row">What opened the ride?</th><td data-name="Look for">Check <code>ltf_start</code> for settings, then <code>ltf_takeoff</code> with <code>opened=true</code>. Read <code>source</code>, <code>packet</code> and <code>waveWindowId</code>. A tap alone appears as <code>ltf_lora_event</code> and may only arm tracking.</td></tr>
 <tr id="LOG-02"><td><a class="row" href="#LOG-02">LOG-02</a></td><th scope="row">Did the deadline move?</th><td data-name="Look for">Follow the same ride ID. A speed renewal has <code>opened=false</code> and a new <code>untilMs</code>. A tap during an open ride leaves it unchanged. <code>gpf_fast_direction</code> identifies which timer changed. <code>gpf_accepted.waveRide</code> only reports whether that fix exceeded the speed threshold.</td></tr>
-<tr id="LOG-03"><td><a class="row" href="#LOG-03">LOG-03</a></td><th scope="row">When did tracking change?</th><td data-name="Look for">Read <code>ltf_window</code> for <code>active</code>, branch and effective lead. Check <code>ltf_gotof_hold</code> for a frozen area, <code>ltf_pan_start_ack</code> for real motor starts and <code>ltf_zoom_window</code> for independent zoom.</td></tr>
+<tr id="LOG-03"><td><a class="row" href="#LOG-03">LOG-03</a></td><th scope="row">When did tracking change?</th><td data-name="Look for">Read <a href="FM-Design.html#ltf-stage-log"><code>ltf_stage</code></a> for every transition, including S06, and <code>ltf_window</code> for <code>active</code>, branch and effective lead. Check <code>ltf_gotof_hold</code> for a frozen area, <code>ltf_pan_start_ack</code> for real motor starts and <code>ltf_zoom_window</code> for independent zoom.</td></tr>
 <tr id="LOG-04"><td><a class="row" href="#LOG-04">LOG-04</a></td><th scope="row">Did the shutter release?</th><td data-name="Look for">Compare <code>ltf_burst_trigger</code>, <code>ltf_burst_extend</code> and <code>ltf_burst_handover</code> with <code>ltf_snap_off_request</code> and <code>ltf_snap_off_ack</code>. In clip mode <code>ltf_video_window</code> records a recording request. Confirm camera behaviour in the Canon log.</td></tr>
-<tr id="NEW-03" class="added"><td><a class="row" href="#NEW-03">NEW-03</a></td><th scope="row">Proposed logging</th><td data-name="Look for">Record the qualifying fast fix, slow interval start, any reset and its reason, confirming fix, elapsed slow time and original deadline. Log whether the ride ended by low speed, normal expiry or session stop. These fields are proposed only.</td></tr>
+<tr id="NEW-03" class="added"><td><a class="row" href="#NEW-03">NEW-03</a></td><th scope="row">Early end logging</th><td data-name="Look for">Find <code>ltf_end_qualified</code>, then <code>ltf_slow_fix</code> and any <code>ltf_slow_reset</code>. Check <code>ltf_ride_end</code> for the reason, original deadline and confirming fix where applicable. A session stopped mid-ride has an S05 → END transition.</td></tr>
 </tbody>
 </table>
 </section>
@@ -293,7 +294,7 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-stage-flow">LTF stage diagram</a>
 <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#gotof-resets">GOTOF reset rules</a>
 <a href="FM-Design.html">FM design</a>
-<p>Live LTF · FM 0.1.169 · 15 December 2026. The early end and its two new settings are proposals. The chart uses offline speed samples and fix numbers. Viewing this page cannot change FM settings.</p>
+<p>Live LTF · FM 0.1.170 · 15 December 2026. The simulation uses the 0.1.170 stage and GPS logic. The chart uses offline speed samples and fix numbers. Viewing this page cannot change FM settings.</p>
 </footer>
 </main>
 <script>
@@ -316,7 +317,7 @@ const secs=n=>(n/1000).toFixed(2)+" s";
 const states = ride => {
   let slow=null,ready=false,closed=false;
   return ride.fixes.map(([p,t,s,v],i)=>{
-    if (closed) return {status:"After the proposed end · recorded for comparison",past:true};
+    if (closed) return {status:"After the simulated end · recorded for comparison",past:true};
     const prev=ride.fixes[i-1];
     const gap=prev && (p!==prev[0]+1 || t-prev[1]>2000);
     const interrupted=gap && slow!==null;
@@ -335,7 +336,7 @@ const states = ride => {
       if(interrupted) msg+="GPS gap · count restarted. ";
       if(s-slow>=2000) {
         closed=true;
-        msg+="Slow for "+secs(s-slow)+" · proposed end of S05.";
+        msg+="Slow for "+secs(s-slow)+" · simulated end of S05.";
       } else msg+="Below 4 km/h for "+secs(s-slow)+" of 2.00 s.";
     } else {
       if(!already) msg+="Early end enabled. ";
@@ -378,7 +379,7 @@ function draw(){
  svg+=txt(R,B+18,"+"+(ride.duration/1000).toFixed(1)+"s","#415e59","end");
  const end=ride.stop?ride.proposed:ride.duration;
  svg+=line(x(end),top-6,x(end),B,"#9d4e1a",'stroke-width="1.6" stroke-dasharray="3 3"');
- const endTitle=ride.stop?"Proposed end":ride.observed?"Normal expiry":"Session stopped";
+ const endTitle=ride.stop?"Simulated end":ride.observed?"Normal expiry":"Session stopped";
  svg+=txt(Math.min(R,Math.max(114,x(end)+22)),16,endTitle,"#8c4116","end");
  for(let i=0;i<ride.fixes.length;i++){
    const [p,t,s,v]=ride.fixes[i],a=x(t),b=y(v),prev=ride.fixes[i-1];
@@ -402,7 +403,7 @@ function choose(){
  slider.max=String(points.length-1);
  slider.value=String(ride.stop?ride.fixes.findIndex(f=>f[0]===ride.stop):points.length-1);
  get("trace").textContent="GPS ground speed · #"+ride.id;
- get("comparison").textContent=ride.stop?"Current deadline +"+secs(ride.deadline)+"   ·   Proposed end +"+secs(ride.proposed)+"   ·   "+secs(ride.deadline-ride.proposed)+" earlier":ride.observed?"No early end   ·   Normal deadline +"+secs(ride.deadline):"Session ended at +"+secs(ride.duration)+" while S05 was open.";
+ get("comparison").textContent=ride.stop?"Original deadline +"+secs(ride.deadline)+"   ·   Simulated end +"+secs(ride.proposed)+"   ·   "+secs(ride.deadline-ride.proposed)+" earlier":ride.observed?"No early end   ·   Normal deadline +"+secs(ride.deadline):"Session ended at +"+secs(ride.duration)+" while S05 was open.";
  get("explanation").textContent=ride.stop?"Fix #"+ride.fast+" enabled the early end. Fix #"+ride.stop+" confirmed the slowdown. The grey samples show what FM received afterwards.":ride.id===44203?"The gaps at #44253 and #44256 break the low-speed count. The shutter release was acknowledged at +29.49 s.":ride.id===44420?"Repeated movement readings interrupted the slow count. The original deadline stands.":"The last renewal set a deadline of +"+secs(ride.deadline)+". This ride is excluded from the completed totals.";
  draw();
 }

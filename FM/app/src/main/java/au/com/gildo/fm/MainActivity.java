@@ -81,7 +81,7 @@ public final class MainActivity extends Activity {
     private TextView sightComparison;
     private Button replayLtg2Button;
     private TextView replayLtg2Status;
-    private Button ltfDirection, ltfSnap, ltfMark;
+    private Button ltfDirection, ltfSnap, ltfMark, ltfSkipIntro;
     private Button ltfRidePan,ltfGotoSide;
     private CheckBox ltfLead,ltfAfterTakeoff,ltfDefaultLead;
     private LinearLayout ltfLeadRow, ltfZoomRows;
@@ -360,6 +360,10 @@ public final class MainActivity extends Activity {
                 addSetting(settingsPanel,values,FmService.LTF_PRESERVE_GOTO_LEAD);
             }
         }
+        addSetting(settingsPanel,values,FmService.LTF_INTRO);
+        addSetting(settingsPanel,values,FmService.LTF_END_SPEED);
+        addSetting(settingsPanel,values,FmService.LTF_END_HOLD);
+        addSetting(settingsPanel,values,FmService.LTF_POST_RIDE);
         addSetting(settingsPanel,values,FmService.LTF_HS_KICKOFF);
         addSetting(settingsPanel,values,FmService.LTF_TAP_ARM);
         addSetting(settingsPanel,values,FmService.LTF_TAP_DISTANCE);
@@ -395,6 +399,10 @@ public final class MainActivity extends Activity {
         ltfSnap=button(ltfControls,"SNAP_ON",()->{
             if(service!=null) service.requestLtfSnap();
         });
+        ltfSkipIntro=button(tracking,"Skip intro",()->{
+            if(service!=null) service.skipLtfIntro();
+        });
+        ltfSkipIntro.setVisibility(View.GONE);
         ltfMark=button(tracking,"Mark run test",this::markLtfRun);
         ltfLead=new CheckBox(this);
         ltfLead.setText("Lead before takeoff");
@@ -857,6 +865,9 @@ public final class MainActivity extends Activity {
         boolean snapAvailable=runningLtf && service.canRequestLtfSnap();
         ltfSnap.setVisibility(snapAvailable?View.VISIBLE:View.GONE);
         ltfSnap.setEnabled(snapAvailable);
+        boolean canSkip=runningLtf && service.canSkipLtfIntro();
+        ltfSkipIntro.setVisibility(canSkip?View.VISIBLE:View.GONE);
+        ltfSkipIntro.setEnabled(canSkip);
         boolean canMark=runningLtf && service.canMarkLtfRun();
         ltfMark.setVisibility(canMark?View.VISIBLE:View.GONE);
         ltfMark.setEnabled(canMark);
@@ -897,8 +908,12 @@ public final class MainActivity extends Activity {
             ltfAfterTakeoff.setChecked(options.leadAfterTakeoff());
             ltfMetres.setText(leadMetres(options.leadM()));
             boolean wave=service.ltfWaveWindowOpen();
+            String zeroLead=service.ltfZeroLeadStage();
             double nextLead=options.forMove(wave).appliedM();
-            if(active!=null && active.appliedM()!=nextLead){
+            if(zeroLead!=null) {
+                ltfPending.setText(zeroLead+" · 0 m lead");
+                ltfPending.setVisibility(View.VISIBLE);
+            } else if(active!=null && active.appliedM()!=nextLead){
                 ltfPending.setText("Using "+leadMetres(active.appliedM())+" · Next move "+leadMetres(nextLead));
                 ltfPending.setVisibility(View.VISIBLE);
             } else if(wave && !options.leadAfterTakeoff()){
@@ -1636,16 +1651,7 @@ public final class MainActivity extends Activity {
     }
 
     private static String settingLabel(int index) {
-        switch(index) {
-            case FmService.LTF_USE_LEAD: return "LTF enable lead before takeoff";
-            case FmService.LTF_TAP_DISTANCE: return "LTF tap takeoff distance (m)";
-            case FmService.LTF_FIRST_HS: return "LTF first HS pan speed on speed takeoff (× sidereal)";
-            case FmService.LTF_RESTART_KMH: return "LTF range-based HS speed (km/h at the surfer)";
-            case FmService.LTF_RESTART_MULT: return "LTF range-based HS speed multiplier";
-            case FmService.LTF_BURST_HOLD: return "LTF speed-triggered burst hold (s)";
-        }
         if(index==FmService.MANUAL_RECORDING_RESOLUTION) return "Manual recording resolution (0 = Auto, 1 = Manual)";
-        if(index==CameraSettings.FIRST) return "Video clip limit (minutes, 0 = continuous)";
         if(index==CameraSettings.FIRST+1) return "Canon zoom mode (off / bands / auto-fit)";
         if(index==MountCoordinates.LATITUDE) return MountCoordinates.KEY;
         if(index==LandmarkCalibration.LANDMARK_LAT) return LandmarkCalibration.COORDINATES;

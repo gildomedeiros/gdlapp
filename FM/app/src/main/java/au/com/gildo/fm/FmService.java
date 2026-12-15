@@ -24,15 +24,16 @@ public final class FmService extends Service {
         WAVE_RIDE_THRESHOLD_KMH=42, CANON_RIDE_OFF_MIN=43, CANON_FHD_MIN=44, CANON_HEAT_MIN=45, MANUAL_RECORDING_RESOLUTION=46, PR_DISTANCE=47, PR_DELAY=48,
         PR_WAVE_WINDOW=49, LIVE_GPS_REVERSAL_TOLERANCE=50, GPG2_FIRST=51, GPG2_LAST=56;
     static final int LTF_LEAD=57, LTF_TOLERANCE=58, LTF_WINDOW=59, LTF_OPPOSITE_ZOOM=60, LTF_AWAY_TOLERANCE=61,
-        LTF_WAVE_KMH=62, LTF_GPS_AGE=63, LTF_FIRST_HS=64, LTF_RESTART_KMH=65, LTF_RESTART_MULT=66, LTF_TILT_TOLERANCE=67, LTF_USE_LEAD=68, LTF_WAVE_LEAD=69, LTF_GOTOF_COOLDOWN=70, LTF_BURST_SPEED=71, LTF_BURST_HOLD=72, LTF_SNAP_HOLD=73, LTF_ENTRY_HOLD=74, LTF_HS_KICKOFF=75, LTF_VIDEO_TAKEOFF=76, LTF_FREEZE_GPS=77, LTF_TAP_ARM=78, LTF_TAP_DISTANCE=79, LTF_RIDE_PAN=80, LTF_GOTO_OPPOSITE=81, LTF_PRESERVE_GOTO_LEAD=82;
+        LTF_WAVE_KMH=62, LTF_GPS_AGE=63, LTF_FIRST_HS=64, LTF_RESTART_KMH=65, LTF_RESTART_MULT=66, LTF_TILT_TOLERANCE=67, LTF_USE_LEAD=68, LTF_WAVE_LEAD=69, LTF_GOTOF_COOLDOWN=70, LTF_BURST_SPEED=71, LTF_BURST_HOLD=72, LTF_SNAP_HOLD=73, LTF_ENTRY_HOLD=74, LTF_HS_KICKOFF=75, LTF_VIDEO_TAKEOFF=76, LTF_FREEZE_GPS=77, LTF_TAP_ARM=78, LTF_TAP_DISTANCE=79, LTF_RIDE_PAN=80, LTF_GOTO_OPPOSITE=81, LTF_PRESERVE_GOTO_LEAD=82,
+        LTF_INTRO=83, LTF_END_SPEED=84, LTF_END_HOLD=85, LTF_POST_RIDE=86;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
         "Reference pan count","Reference tilt count","Pan sign","Tilt sign",
         "Landmark latitude","Landmark longitude","Landmark elevation (m)","Calibration basis","HS gap warning (m)",
-        "tilt-disable","Live slow tilt speed (× sidereal)","Live GPS small-step hold (fixes)",
+        "Disable tilt motor","Live slow tilt speed (× sidereal)","Live GPS small-step hold (fixes)",
         "Live pan lead (m)","Simulator horizontal shot width (m)",
-        "Canon clip limit (minutes)","Canon zoom mode","Canon frame width (m)","Canon wide frame factor",
+        "Video clip limit (minutes, 0 = continuous)","Canon zoom mode","Canon frame width (m)","Canon wide frame factor",
         "Canon zoom bands (JSON)","Canon zoom mapping (JSON)","Canon zoom scales","Canon zoom scale interval (s)","Minimum surfer-to-mount distance (m)","Manual camera",
         "Live pan speed multiplier","Canon SX polling interval (s)","Video input","Live GPS jump cutoff (km/h)",
         "Wave ride speed threshold (km/h)","Canon ride OFF delay (minutes)","Canon Full HD interval (minutes)",
@@ -41,7 +42,8 @@ public final class FmService extends Service {
         "GPG2 pan radius (m)","GPG2 tilt tolerance (deg)","GPG2 wave lead (m)",
         "GPG2 wave ride speed threshold (km/h)","GPG2 reversal cooldown (s)","GPG2 GPS jump cutoff (km/h)",
         "LTF lead distance (m)","LTF pan aim tolerance (m)","LTF wave window duration (s)","LTF opposite-ride zoom factor","LTF away-side tolerance factor",
-        "LTF wave ride speed threshold (km/h)","LTF GPS max age (ms)","LTF first HS pan speed (× sidereal)","LTF HS restart speed (km/h at the surfer)","LTF HS restart speed multiplier","LTF tilt tolerance (deg)","LTF use lead","LTF enable lead after takeoff","LTF GOTOF cooldown (s)","LTF burst start speed (km/h)","LTF burst hold (s)","LTF snap on burst hold (s)","LTF aim-entry burst hold (s)","LTF HS kickoff period (s)","LTF start recording only at takeoff or tap","LTF freeze GPS coordinates","LTF tap armed duration (s)","LTF tap HS start distance (m)","LTF pan after takeoff","LTF GOTOF opposite direction","LTF preserve lead across GOTOF resets"};
+        "LTF wave ride speed threshold (km/h)","LTF GPS max age (ms)","LTF first HS pan speed on speed takeoff (× sidereal)","LTF range-based HS speed (km/h at the surfer)","LTF range-based HS speed multiplier","LTF tilt tolerance (deg)","LTF enable lead before takeoff","LTF enable lead after takeoff","LTF GOTOF cooldown (s)","LTF burst start speed (km/h)","LTF speed-triggered burst hold (s)","LTF snap on burst hold (s)","LTF aim-entry burst hold (s)","LTF HS kickoff period (s)","LTF start recording only at takeoff or tap","LTF freeze GPS coordinates","LTF tap armed duration (s)","LTF tap takeoff distance (m)","Pan after takeoff","GOTOF ride direction","LTF preserve lead across GOTOF resets",
+        "LTF intro distance (m)","LTF end of wave ride speed threshold (km/h)","LTF end of wave ride hold (s)","LTF post wave ride no lead duration (s)"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
@@ -49,7 +51,7 @@ public final class FmService extends Service {
         Integer.toString(LiveGpsFilter.DEFAULT_PAN_LEAD_M),Integer.toString(LiveFraming.DEFAULT_SHOT_WIDTH_M),
         "20","bands","40","1.648",CameraSettings.DEFAULT_BANDS,ZoomMapping.DEFAULT,"[1.0]","10","5","false","1.1","2",VideoInput.CANON.label,
         Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","6","30",
-        "60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M),"7","0.5","5","12","3","30","15","1.5","60","0.7","1.5","12","2000","800","9","1.1","0.5","true","1","2","-1","6","6","0","3","0","0","5","1.0","HS_SAME","0","0"};
+        "60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M),"7","0.5","5","12","3","30","15","1.5","60","0.7","1.5","12","2000","800","9","1.1","0.5","true","1","2","-1","6","6","0","3","0","0","5","1.0","HS_SAME","0","0","50","4","2","30"};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -2004,10 +2006,10 @@ public final class FmService extends Service {
         String flag=values[TILT_DISABLE];
         if("false".equalsIgnoreCase(flag)) return false;
         if("true".equalsIgnoreCase(flag)) return true;
-        throw new IllegalArgumentException("tilt-disable must be true or false");
+        throw new IllegalArgumentException("Disable tilt motor must be true or false");
     }
 
-    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_PRESERVE_GOTO_LEAD; }
+    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_POST_RIDE; }
 
     static String ltfSettingsBlock(String[] values) {
         try {
@@ -2019,7 +2021,7 @@ public final class FmService extends Service {
             validateLtfField(values,LTF_TAP_DISTANCE);
             validateLtfField(values,LTF_RIDE_PAN);
             validateLtfField(values,LTF_GOTO_OPPOSITE);
-            validateLtfField(values,LTF_PRESERVE_GOTO_LEAD);
+            for(int i=LTF_PRESERVE_GOTO_LEAD;i<=LTF_POST_RIDE;i++) validateLtfField(values,i);
             if(!Double.isFinite(number(values,LTF_AWAY_TOLERANCE)*number(values,LTF_TOLERANCE)))
                 return KEYS[LTF_AWAY_TOLERANCE]+" must yield a finite tolerance";
             return "";
@@ -2053,16 +2055,16 @@ public final class FmService extends Service {
         }
         double n=number(values,index);
         switch(index) {
-            case LTF_HS_KICKOFF -> {
+            case LTF_HS_KICKOFF,LTF_POST_RIDE -> {
                 if(n<0 || n*1000>Integer.MAX_VALUE) throw new IllegalArgumentException(KEYS[index]+" must fit in non-negative milliseconds");
             }
             case LTF_BURST_SPEED -> { if(n!=-1 && n<=0) throw new IllegalArgumentException(KEYS[index]+" must be -1 (off) or positive"); }
             case LTF_TAP_DISTANCE -> { if(n<=0) throw new IllegalArgumentException(KEYS[index]+" must be positive"); }
-            case LTF_TAP_ARM,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD -> {
+            case LTF_END_HOLD,LTF_TAP_ARM,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD -> {
                 if(index==LTF_ENTRY_HOLD && n==0) return;
                 if(n*1000<1 || n*1000>Integer.MAX_VALUE) throw new IllegalArgumentException(KEYS[index]+" must fit in positive milliseconds");
             }
-            case LTF_LEAD -> { if(n<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative"); }
+            case LTF_INTRO,LTF_END_SPEED,LTF_LEAD -> { if(n<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative"); }
             case LTF_GOTOF_COOLDOWN -> gotoCooldownMs(values);
             case LTF_TOLERANCE,LTF_WINDOW -> recoverySetting(values,index);
             case LTF_WAVE_KMH,LTF_TILT_TOLERANCE -> {
@@ -2244,6 +2246,24 @@ public final class FmService extends Service {
     }
 
     private volatile Ltf ltfController;
+    private volatile LtfStages liveStages;
+    boolean canSkipLtfIntro() {
+        var stages=liveStages;
+        return stages!=null && !ltfStop && stages.intro();
+    }
+    synchronized void skipLtfIntro() {
+        var stages=liveStages;
+        if(stages!=null && !ltfStop && stages.requestSkip() && ltfInputWake!=null) ltfInputWake.wake();
+    }
+    String ltfZeroLeadStage() {
+        var stages=liveStages;
+        if(stages==null) return null;
+        return switch(stages.stage()) {
+            case "S00" -> "Intro";
+            case "S06" -> "Post-ride";
+            default -> null;
+        };
+    }
     private volatile LtfRunMarkers ltfMarkers;
     boolean canMarkLtfRun() { return ltfMarkers!=null && ltfRunning && !ltfStop && !ltfReplayRunning; }
     LtfRunMarkers.Draft beginLtfMarker() {
@@ -2425,9 +2445,13 @@ public final class FmService extends Service {
         boolean preserveGotoLead=run==null && "1".equals(values[LTF_PRESERVE_GOTO_LEAD]);
         boolean oppositeGoto=run==null && "1".equals(values[LTF_GOTO_OPPOSITE]);
         var controls=new LtfLeadControls(side,lead,useLead,waveLead,ridePan,oppositeGoto,session);
+        var stageConfig=new LtfStages.Config(number(values,LTF_INTRO),number(values,LTF_END_SPEED),
+            Math.round(1000*number(values,LTF_END_HOLD)),Math.round(1000*number(values,LTF_POST_RIDE)));
+        var stages=run==null?new LtfStages(stageConfig,session,log,controls,()->main.post(this::publish)):null;
         var gps=new Gpf(ref.pivot(),tiltDisabled(values)?ref.pivot().elevation():number(values,11),
             age,number(values,LIVE_MIN_RANGE),liveJumpCutoff(values),number(values,LTF_WAVE_KMH),
             ()->controls.get().side(),log);
+        gps.liveStages(stages);
         gps.configureTap(Math.round(1000*number(values,LTF_TAP_ARM)),number(values,LTF_TAP_DISTANCE));
         double wideFactor=number(values,LTF_OPPOSITE_ZOOM);
         boolean freezeLiveGps=run==null && "1".equals(values[LTF_FREEZE_GPS]);
@@ -2447,6 +2471,8 @@ public final class FmService extends Service {
         log.event(run==null?"ltf_start":"ltf_replay_start","build",BuildConfig.VERSION_NAME,
             "wallTimeMs",System.currentTimeMillis(),"settings",new JSONArray(Arrays.asList(values)),
             "cameraSessionMs",session,"freezeLiveGpsCoordinates",freezeLiveGps,"recordOnlyAtTakeoff",takeoffOnly,"recordOnlyAtTakeoffOrTap",takeoffOnly,
+            "introDistanceM",stageConfig.introM(),"postRideMs",stageConfig.postMs(),"endSpeedKmh",stageConfig.endKmh(),
+            "endSlowMs",stageConfig.slowMs(),"liveStageRules",stages!=null,"tapTakeoffDistanceM",number(values,LTF_TAP_DISTANCE),
             "tapArmedMs",Math.round(1000*number(values,LTF_TAP_ARM)),"tapHsStartDistanceM",number(values,LTF_TAP_DISTANCE),"hsKickoffMs",run==null?Math.round(1000*number(values,LTF_HS_KICKOFF)):0,
             "captureMode",photos?"snap_on_gti":"video","burstStartKmh",photos?number(values,LTF_BURST_SPEED):null,
             "burstHoldMs",photos?Math.round(number(values,LTF_BURST_HOLD)*1000):null,
@@ -2471,6 +2497,11 @@ public final class FmService extends Service {
         LtfInputWake inputWake=run==null?new LtfInputWake(log):null;
         boolean snapArmed=false;
         try {
+            if(stages!=null) {
+                log.stageTrace=new LtfStageTrace(stages,controls,System.currentTimeMillis()-(GoTo.now()-session));
+                liveStages=stages;
+                stages.start();
+            }
             if(burst!=null) {
                 boolean priorUnconfirmed=prefs.getBoolean(snapPendingKey,false);
                 // Persist once before any ON. A killed process cannot run shutter cleanup.
@@ -2544,10 +2575,11 @@ public final class FmService extends Service {
                             log.event("gpf_reset");
                             gps.reset();
                         }
-                        gps.observe(raw.fix(),raw.receivedAt(),raw.rejection(),freezeLiveGps && selected==null,raw.deviceId());
+                        gps.observeLive(raw.line(),raw.fix(),raw.receivedAt(),raw.rejection(),freezeLiveGps && selected==null,raw.deviceId(),GoTo.now());
                     },log);
                 } else feed.read(GoTo.now(),gps);
                 long now=GoTo.now();
+                gps.advance(now);
                 var fix=gps.fresh(now);
                 if(burst!=null) burst.syncRide(now,gps.rideUntil(),fix==null?null:fix.packet());
             };
@@ -2569,7 +2601,7 @@ public final class FmService extends Service {
                             if(takeoffOnly && cameraRide.videoWindow(gps.videoWindowId(),videoUntil,now)) {
                                 long clip=cameraRide.recordingId(now);
                                 log.event("ltf_video_window","request",clip>=0?"start":"stop","cameraSessionMs",session,
-                                    "clipSessionMs",clip,"waveWindowId",gps.windowId(),"untilMs",videoUntil,"armed",gps.tapArmed(now),"atMs",now);
+                                    "clipSessionMs",clip,"videoWindowId",gps.videoWindowId(),"waveWindowId",gps.windowId(),"untilMs",videoUntil,"armed",gps.tapArmed(now),"atMs",now);
                                 if(camera!=null) camera.recordingWindowChanged(cameraRide);
                             }
                             Boolean riding=(wide || (takeoffOnly && now<videoUntil))?Boolean.TRUE:(fix==null?null:fix.riding());
@@ -2582,34 +2614,41 @@ public final class FmService extends Service {
                 },this::updateResult);
             if(!destroyed) lastMovingMount=null;
         } finally {
-            synchronized(this) { ltfInputWake=null; }
-            if(inputWake!=null) inputWake.close();
-            liveLtfEvents=null;
-            if(burst!=null) burst.cancel();
-            if(markers!=null) {
-                markers.close();
-                markers.drain(log);
-            }
-            synchronized(this) { ltfControls=null; ltfController=null; ltfLeadSaves=null; ltfMarkers=null; }
-            saves.finish(log);
-            controls.drain(log);
             try {
-                synchronized(this) {
-                    if(cameraSession==session) endCameraSession();
-                    else released.countDown();
+                synchronized(this) { ltfInputWake=null; liveStages=null; }
+                if(inputWake!=null) inputWake.close();
+                liveLtfEvents=null;
+                if(burst!=null) burst.cancel();
+                if(markers!=null) {
+                    markers.close();
+                    markers.drain(log);
                 }
-            } catch(RuntimeException failure) {
-                log.event("ltf_camera_stop_failed","reason",failure.toString());
-                released.countDown();
-            }
-            if(burst!=null) {
+                synchronized(this) { ltfControls=null; ltfController=null; ltfLeadSaves=null; ltfMarkers=null; }
+                saves.finish(log);
+                controls.drain(log);
                 try {
-                    burst.finish();
-                    if(snapArmed && burst.released()) prefs.edit().remove(snapPendingKey).apply();
-                    ltfPhotoWarning=burst.cleanupWarning();
-                } finally { ltfPhotos=null; }
-            } else SessionPlayer.finishLocalClip(VideoInput.parse(values[VIDEO_INPUT]),released,this::motionAllowed,
-                ()->updateResult("LTF · Finishing local video"));
+                    synchronized(this) {
+                        if(cameraSession==session) endCameraSession();
+                        else released.countDown();
+                    }
+                } catch(RuntimeException failure) {
+                    log.event("ltf_camera_stop_failed","reason",failure.toString());
+                    released.countDown();
+                }
+                if(burst!=null) {
+                    try {
+                        burst.finish();
+                        if(snapArmed && burst.released()) prefs.edit().remove(snapPendingKey).apply();
+                        ltfPhotoWarning=burst.cleanupWarning();
+                    } finally { ltfPhotos=null; }
+                } else SessionPlayer.finishLocalClip(VideoInput.parse(values[VIDEO_INPUT]),released,this::motionAllowed,
+                    ()->updateResult("LTF · Finishing local video"));
+            } finally {
+                if(stages!=null) {
+                    stages.finish(GoTo.now());
+                    log.stageTrace=null;
+                }
+            }
         }
     }
 
@@ -4012,7 +4051,7 @@ public final class FmService extends Service {
             }
             case 1,2,5 -> port(values,index);
             case 3,10,11,20 -> number(values,index);
-            case LTF_BURST_SPEED,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD,LTF_HS_KICKOFF,LTF_VIDEO_TAKEOFF,LTF_FREEZE_GPS,LTF_TAP_ARM,LTF_TAP_DISTANCE,LTF_RIDE_PAN,LTF_GOTO_OPPOSITE,LTF_PRESERVE_GOTO_LEAD -> validateLtfField(values,index);
+            case LTF_BURST_SPEED,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD,LTF_HS_KICKOFF,LTF_VIDEO_TAKEOFF,LTF_FREEZE_GPS,LTF_TAP_ARM,LTF_TAP_DISTANCE,LTF_RIDE_PAN,LTF_GOTO_OPPOSITE,LTF_PRESERVE_GOTO_LEAD,LTF_INTRO,LTF_END_SPEED,LTF_END_HOLD,LTF_POST_RIDE -> validateLtfField(values,index);
             case PR_DISTANCE,PR_DELAY,PR_WAVE_WINDOW -> recoverySetting(values,index);
             case LIVE_GPS_REVERSAL_TOLERANCE -> reversalTolerance(values);
             case LIVE_GPS_JUMP_KMH -> liveJumpCutoff(values);
@@ -4043,6 +4082,7 @@ public final class FmService extends Service {
         String attempt;
         long fixReceived=-1;
         Long firstStartMs;
+        LtfStageTrace stageTrace;
         IOException error;
         long dropped;
         String downloadError;
@@ -4102,6 +4142,7 @@ public final class FmService extends Service {
             row.put("attempt",attempt==null?id:attempt);
             for(int i=0;i<fields.length;i+=2) row.put((String)fields[i],fields[i+1]);
             if(axis!=0) row.put("axis",axis);
+            if(stageTrace!=null) stageTrace.tag(row,name,at);
             if(name.equals("start_requested")&&fixReceived>=0) row.put("gpsAgeMs",at-fixReceived);
             return row;
         }

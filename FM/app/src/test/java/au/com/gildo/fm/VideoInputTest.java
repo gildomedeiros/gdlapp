@@ -14,7 +14,7 @@ public class VideoInputTest {
         for(VideoInput input:VideoInput.values()) {
             settings.put("Video input",input.label);
             for(int limit:new int[]{0,7,20,1440}) {
-                settings.put("Canon clip limit (minutes)",Integer.toString(limit));
+                settings.put("Video clip limit (minutes, 0 = continuous)",Integer.toString(limit));
                 String[] loaded=SettingsFile.decode(settings,defaults);
                 assertEquals(limit,CameraSettings.clipLimitMinutes(loaded));
                 assertEquals(limit,new CameraSettings(loaded).maxRecordingMinutes);

@@ -70,7 +70,7 @@ final class CameraSettings {
     }
 
     static int clipLimitMinutes(String[] settings) {
-        return (int)number(settings[FIRST],"Video clip limit (minutes)",0,1440,true);
+        return (int)number(settings[FIRST],FmService.KEYS[FIRST],0,1440,true);
     }
 
     private static double number(String text,String label,double min,double max,boolean integer) {

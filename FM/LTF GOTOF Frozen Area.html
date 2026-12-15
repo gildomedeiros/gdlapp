@@ -114,7 +114,7 @@ footer { color: #4a625e; margin-top: 1rem; font-size: .95em }
 <tr id="F05"><th scope="row"><a href="#F05">F05</a></th><td>Surfer reverses ACW towards current tap line</td><td>Resume normal GOTOF</td></tr>
 <tr id="F06"><th scope="row"><a href="#F06">F06</a></th><td>Surfer crosses aim line CW</td><td>Reset virtual tap line</td></tr>
 <tr id="F07"><th scope="row"><a href="#F07">F07</a></th><td>Surfer continues CW beyond tolerance</td><td>GOTOF to latest fix, establish new frozen area</td></tr>
-<tr id="F08"><th scope="row"><a href="#F08">F08</a></th><td>Ride window expires</td><td>Return to S01</td></tr>
+<tr id="F08"><th scope="row"><a href="#F08">F08</a></th><td>Ride ends by expiry or confirmed slowdown</td><td>Clear the hold. Follow <a href="FM-Design.html#ltf-post-ride">S06</a> at 0 m lead or return to S01 if S06 is disabled.</td></tr>
 </tbody>
 </table>
 <p><strong>The important distinction:</strong> we preserve the original tap fix for logging and introduce a separate, movable virtual tap line.</p>

@@ -129,7 +129,7 @@ final class Ltf {
         gps.observePan((fix,tap)->{
             if(tap!=null) {
                 var before=nextOptions.get();
-                if(before.ridePan()==Gpf.RidePan.GOTOF && before.appliedM()>0) {
+                if(before.ridePan()==Gpf.RidePan.GOTOF && before.appliedM()>0 && !gps.zeroLeadAtTap()) {
                     endGotoHold("previous ride ended");
                     gotoHold=new LtfGotoHold(gps.windowId(),before,preserveGotoLead,toleranceM,
                         reference.pivot(),tap,fix,mount.trace);
@@ -221,9 +221,10 @@ final class Ltf {
                 "selectedLeadM",requested.leadM(),"selectionId",requested.revision(),
                 "enableLeadAfterTakeoff",requested.leadAfterTakeoff(),
                 "ridePan",requested.ridePan().name(),"oppositeGoto",requested.oppositeGoto(),"branch",requested.branch(),
-                "pending", moveOptions != null && !moveOptions.sameAim(requested.forMove(moveDuringRide)));
+                "pending", moveOptions != null && !moveOptions.sameAim(gps.moveAim(requested,moveDuringRide)));
             observedOptions = requested;
         }
+        gps.advance(mount.time());
         boolean nextWave = gps.effectivePanWindow(mount.time(), windowMs);
         if (gpsGeneration != gps.generation()) {
             gpsGeneration = gps.generation();
@@ -236,8 +237,8 @@ final class Ltf {
             observedWindow=gps.windowId();
             firstRideGoto=wave && requested.ridePan()==Gpf.RidePan.GOTOF;
             resumeRideGoto=false;
-            mount.trace.event("ltf_window","active",wave,"waveWindowId",observedWindow,"branch",wave?requested.branch():"S01",
-                "effectiveSide",wave?requested.rideSide():requested.side(),"signedLeadM",gps.signedLead(requested.forMove(wave)),
+            mount.trace.event("ltf_window","active",wave,"waveWindowId",observedWindow,"branch",wave?requested.branch():gps.trackingStage(),
+                "effectiveSide",wave?requested.rideSide():requested.side(),"signedLeadM",gps.signedLead(gps.moveAim(requested,wave)),
                 "source",gps.windowSource(),"atMs",mount.time(),"rideUntilMs",gps.rideUntil());
         }
         boolean nextWide = mount.time() < gps.oppositeZoomUntil(windowMs);
@@ -324,7 +325,7 @@ final class Ltf {
         if (armed) return;
         boolean hs=wave && options.ridePan().hs();
         if(!wave || options.ridePan()!=Gpf.RidePan.GOTOF) resumeRideGoto=false;
-        Gpf.AimOptions moveAim=gotoHold!=null ? gotoHold.resetAim : options.forMove(wave);
+        Gpf.AimOptions moveAim=gotoHold!=null ? gotoHold.resetAim : gps.moveAim(options,wave);
         if (wave && options.ridePan()==Gpf.RidePan.HOLD) {
             firstRideGoto=false;
             if (pan!=Pan.IDLE || mount.panMoving()) requirePanStop("Ride holds current heading");
@@ -447,7 +448,7 @@ final class Ltf {
             }
         }
         if(!hs && !firstGoto && !resumeRideGoto && holdForGotoCooldown(fix)) return;
-        Gpf.AimOptions applied=resetting ? gotoHold.resetAim : options.forMove(wave);
+        Gpf.AimOptions applied=resetting ? gotoHold.resetAim : gps.moveAim(options,wave);
         int rideSign = motorSign(applied);
         ReferenceCheck check = hs ? null : resetting
             ? new ReferenceCheck("forward",null,toleranceM,"beyond held aim") : checkReference(fix,applied);
@@ -474,7 +475,7 @@ final class Ltf {
             }
         }
         if (!firstGoto && check != null && check.hold()) {
-            if (idleLogged != fix) logReference(fix,options,check,"hold",gotoReference);
+            if (idleLogged != fix) logReference(fix,applied,check,"hold",gotoReference);
             double heldGap=rawRange(gotoReference)*Math.toRadians(Geo.delta(bearing(gps.aim(gotoReference,applied)),heading));
             idleReason(fix,"Inside GPS reference tolerance",heldGap,gotoTolerance);
             return;
@@ -534,7 +535,7 @@ final class Ltf {
             "packet",source.packet(),"aimSourcePacket",source.packet(),"decisionPacket",fix.packet(),"selectionId",options.revision(),
             "target", target, "signedGapM", gap, "sentMs", sent, "surferRangeM",range,"encoderCount",count,"encoderReadMs",baseline.timeMs(),"headingDeg",heading,
             "waveWindowId",wave?windowId:null,"takeoffSource",wave?opener:null,
-            "branch",wave?options.branch():"S01","speedReason",!hs?null:restart?"range restart":tapOpened?"tap first HS at range":"first HS in wave window",
+            "branch",wave?options.branch():gps.trackingStage(),"speedReason",!hs?null:restart?"range restart":tapOpened?"tap first HS at range":"first HS in wave window",
             "hsSidereal",hs?rate:null,"period",sentPeriod,"baselineKmh",hs && rangeRate?speeds.baseline():null,
             "appliedMultiplier",hs?(rangeRate?speeds.multiplier():1.0):null,
             "rideSide", wave?options.rideSide():applied.side(), "useLead", applied.useLead(), "selectedUseLead", options.useLead(), "enableLeadAfterTakeoff",options.leadAfterTakeoff(), "signedLeadM", gps.signedLead(applied),
@@ -553,7 +554,7 @@ final class Ltf {
             "replyMs",ack,"untilMs",kickoffUntil,"kickoffMs",kickoffMs,"signedGapM",gap);
         mount.trace.event("ltf_pan_start_ack","mode",pan.name(),"packet",source.packet(),"decisionPacket",fix.packet(),
             "aimSourcePacket",source.packet(),"selectionId",options.revision(),"signedLeadM",gps.signedLead(applied),"replyMs",ack,
-            "waveWindowId",wave?windowId:null,"takeoffSource",wave?opener:null,"branch",wave?options.branch():"S01","firstHsInWindow",hs && !restart,
+            "waveWindowId",wave?windowId:null,"takeoffSource",wave?opener:null,"branch",wave?options.branch():gps.trackingStage(),"firstHsInWindow",hs && !restart,
             "tapHsStarts",tapHsStarts,"speedHsStarts",speedHsStarts);
         if (check != null) acceptReference(fix,source,applied,check,"GoTo Start acknowledged");
     }

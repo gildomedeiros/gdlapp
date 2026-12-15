@@ -6,14 +6,14 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class CameraSettingsFileTest {
-    @Test public void legacyMasterOffMigratesOnceAndIndependentRideLeadSurvivesReload() throws Exception {
-        var fields=new JSONObject().put("LTF use lead","false").put("LTF enable lead after takeoff","1");
+    @Test public void independentRideLeadSurvivesMissingPanSettingAndReload() throws Exception {
+        var fields=new JSONObject().put("LTF enable lead before takeoff","false").put("LTF enable lead after takeoff","1");
         var values=SettingsFile.decode(fields,FmService.DEFAULTS);
-        assertEquals("0",values[FmService.LTF_WAVE_LEAD]);
+        assertEquals("1",values[FmService.LTF_WAVE_LEAD]);
         assertEquals("HS_SAME",values[FmService.LTF_RIDE_PAN]);
         SettingsFile.upgradeSettingsFields(fields,values);
-        assertEquals("0",SettingsFile.decode(fields,FmService.DEFAULTS)[FmService.LTF_WAVE_LEAD]);
-        fields.put("LTF enable lead after takeoff","1").put("LTF pan after takeoff","GOTOF").put("LTF GOTOF opposite direction","1");
+        assertEquals("1",SettingsFile.decode(fields,FmService.DEFAULTS)[FmService.LTF_WAVE_LEAD]);
+        fields.put("LTF enable lead after takeoff","1").put("Pan after takeoff","GOTOF").put("GOTOF ride direction","1");
         var saved=SettingsFile.decode(fields,FmService.DEFAULTS);
         assertEquals("false",saved[FmService.LTF_USE_LEAD]);
         assertEquals("1",saved[FmService.LTF_WAVE_LEAD]);
@@ -86,7 +86,7 @@ public class CameraSettingsFileTest {
 
     @Test public void upgradesMissingAndQuotedCameraFieldsOnce() throws Exception {
         JSONObject fields=new JSONObject();
-        fields.put("Canon clip limit (minutes)","3");
+        fields.put("Video clip limit (minutes, 0 = continuous)","3");
         fields.put("other","preserved");
         fields.put(mappingKey,defaults[CameraSettings.MAPPING]);
         fields.put(scalesKey,"1.5,2");
@@ -95,7 +95,7 @@ public class CameraSettingsFileTest {
         assertEquals(23,fields.getJSONObject(bandsKey).getJSONArray("bands").length());
         assertEquals(102,fields.getJSONArray(mappingKey).length());
         assertEquals(1.5,fields.getJSONArray(scalesKey).getDouble(0),0);
-        assertEquals("3",fields.getString("Canon clip limit (minutes)"));
+        assertEquals("3",fields.getString("Video clip limit (minutes, 0 = continuous)"));
         assertEquals("preserved",fields.getString("other"));
         assertFalse(SettingsFile.upgradeSettingsFields(fields,SettingsFile.decode(fields,defaults)));
     }
@@ -106,11 +106,11 @@ public class CameraSettingsFileTest {
         assertFalse(FmService.tiltDisabled(migrated));
         SettingsFile.upgradeSettingsFields(old,migrated);
         assertFalse(old.has("Live HS pan speed (× sidereal)"));
-        assertEquals(Boolean.FALSE,old.get("tilt-disable"));
-        old.put("tilt-disable",true);
+        assertEquals(Boolean.FALSE,old.get("Disable tilt motor"));
+        old.put("Disable tilt motor",true);
         String[] enabled=SettingsFile.decode(old,defaults);
         assertTrue(FmService.tiltDisabled(enabled));
-        assertEquals(Boolean.TRUE,SettingsFile.settingsDocument(enabled).getJSONObject("settings").get("tilt-disable"));
+        assertEquals(Boolean.TRUE,SettingsFile.settingsDocument(enabled).getJSONObject("settings").get("Disable tilt motor"));
     }
 
     @Test public void livePanMultiplierMigratesAndRoundTrips() throws Exception {
@@ -184,12 +184,12 @@ public class CameraSettingsFileTest {
         fields.getJSONObject(bandsKey).put("bufferMetres",2);
         fields.getJSONArray(mappingKey).getJSONObject(1).put("ccapiValue",2);
         fields.put(scalesKey,new JSONArray("[1.5]"));
-        fields.put("Canon clip limit (minutes)",7);
+        fields.put("Video clip limit (minutes, 0 = continuous)",7);
         String[] loaded=SettingsFile.decode(fields,defaults);
         JSONObject saved=SettingsFile.settingsDocument(loaded).getJSONObject("settings");
         assertEquals(2,saved.getJSONObject(bandsKey).getInt("bufferMetres"));
         assertEquals(2,saved.getJSONArray(mappingKey).getJSONObject(1).getInt("ccapiValue"));
         assertEquals(1.5,saved.getJSONArray(scalesKey).getDouble(0),0);
-        assertEquals(7,saved.getInt("Canon clip limit (minutes)"));
+        assertEquals(7,saved.getInt("Video clip limit (minutes, 0 = continuous)"));
     }
 }
