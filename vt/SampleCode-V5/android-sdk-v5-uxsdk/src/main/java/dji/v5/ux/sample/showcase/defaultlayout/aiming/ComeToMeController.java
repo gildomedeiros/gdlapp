@@ -77,6 +77,8 @@ public final class ComeToMeController {
     public long rejectedSpeedJumps;
     public final RideDetector ride=new RideDetector();
     public WaveLinePositioning positioning;
+    final TapPositioning taps=new TapPositioning();
+    boolean tapRoute;
     public double right,projectedSeparation=Double.NaN,alignmentError=Double.NaN;
     public String journeyKind="none";
     public double initialCentralLat=Double.NaN,initialCentralLon=Double.NaN;
@@ -120,12 +122,14 @@ public final class ComeToMeController {
     /** Begin a new explicit session. Automatic excursions never recapture central. */
     public void start(ComeToMeSettings config,long now) {
         cancel(); positioning=null; settings=config; runEnabled=config.enabled;
+        taps.reset();
         phase=runEnabled ? Phase.WAITING : Phase.OFF; reason=runEnabled ? "capture_central" : "disabled";
         inactiveSince=-1;
     }
 
     /** Invalidate the whole plan on Stop/control loss; no implicit flight back. */
     public void cancel() {
+        taps.discard(this,"session_ended");
         finishJourney("cancelled","session_reset");
         gpsPaused=false; hasFilmed=false; qualificationStatus="idle"; qualificationEvent="none";
         phase=Phase.OFF; reason="off"; returnReason="none"; runEnabled=false; captureRequired=true;
@@ -140,6 +144,7 @@ public final class ComeToMeController {
 
     /** Pauses retain the destination and attempt clock; manual intervention requires a new anchor. */
     public void pause(boolean manual,long now) {
+        taps.discard(this,"paused");
         gpsPaused=false; forward=right=0; resetQualification(manual ? "manual" : "other_pause"); slowMs=0; ride.clearEvidence("pause"); speedKmh=Double.NaN;
         approachAligned=false; returnAligned=false;
         if(manual) {
@@ -423,8 +428,23 @@ public final class ComeToMeController {
             failedClearance=c.clearance;failedBoundary=c.boundary;failedExcursion=c.excursion;return false;}
         pathCheckStatus="allowed";pathBlockReason="none";return true;
     }
+    // Only a resolved gesture can replace the frozen destination. Preserve the
+    // anchor, ride history and no-ride timer, and use the ordinary planner below.
+    void selectTapAngle(double target) {
+        finishJourney("cancelled","tap_reposition");
+        clearApproach();
+        forward=right=0;
+        phase=Phase.WAITING;
+        positioning=positioning.withAngle(target);
+        tapRoute=true;
+    }
+
     private void updateAngle(AimingSession.Inputs in,long now,boolean freshSurfer) {
         projectedSeparation=Double.NaN;alignmentError=Double.NaN;
+        // Retreat, return, timeout and ride checks have already run this cycle.
+        long previousAttempt=approaching()?attemptSince:-1;
+        if(freshSurfer && distance>=1e-6 && centralDistance<settings.excursionStop())
+            taps.resolve(this,in);
         angleErrorDegrees=positioning.angleError(in);
         if(!approaching()) {
             if(phase!=Phase.WAITING&&phase!=Phase.HOLDING)return;
@@ -432,6 +452,8 @@ public final class ComeToMeController {
             if(distance<1e-6){reason="coincident_position_hold";return;}
             boolean close=distance>approachStartThreshold()+.000001;
             if(!close&&Math.abs(angleErrorDegrees)<=positioning.angleTolerance+.000001){
+                tapRoute=false;
+                attemptSince=-1;
                 if(!hasFilmed)enterFilmingHold(now);else {phase=Phase.HOLDING;reason="within_distance_and_angle_tolerance";}return;}
             double radius=close?settings.filmingDistance:distance;
             double[] target=positioning.destination(in,radius);
@@ -446,7 +468,9 @@ public final class ComeToMeController {
             approachHeading=YawAimingMath.bearingToTarget(in.lat,in.lon,target[0],target[1]);
             approachDistance=p.length;approachProgress=0;destinationFixTime=in.target.time;
             journeyKind=close?"direct_distance_reapproach":"angle_alignment_preserve_direct_distance";
-            openJourney();routeStatus="planned";approachAligned=true;phase=Phase.APPROACHING;attemptSince=now;event="fixed_route_planned";reason=journeyKind;return;
+            openJourney();routeStatus="planned";approachAligned=true;phase=Phase.APPROACHING;
+            attemptSince=previousAttempt>=0?previousAttempt:now;
+            event="fixed_route_planned";reason=journeyKind;return;
         }
         double remaining=YawAimingMath.distance(in.lat,in.lon,waypointLat(),waypointLon());
         if(remaining<=ComeToMeSettings.COMPLETION_TOLERANCE && boundaryAt(in)>=-1e-6 && angleLegAllowed(in)){
@@ -489,6 +513,7 @@ public final class ComeToMeController {
     /** Record arrival once. Subsequent band exits and arrivals cannot erase an active countdown. */
 
     private void enterFilmingHold(long now) {
+        tapRoute=false;
         finishJourney("arrived","fixed_destination_arrived");
         hasFilmed=true;
         phase=Phase.HOLDING; reason="filming_distance_reached"; attemptSince=-1; forward=right=0;
@@ -496,6 +521,7 @@ public final class ComeToMeController {
     }
 
     private void clearApproach() {
+        tapRoute=false;
         route=null;routeIndex=0;routeStatus="none";routeSurferLat=routeSurferLon=angleErrorDegrees=Double.NaN;
         clockwiseFailure=anticlockwiseFailure="none";clockwiseFailureValues=anticlockwiseFailureValues=null;failedSegment=-1;failedClearance=failedBoundary=failedExcursion=Double.NaN;
         approachTargetLat=approachTargetLon=Double.NaN;
@@ -643,6 +669,7 @@ public final class ComeToMeController {
                 inactiveMs/1000,settings.inactivityMs/1000,attemptElapsedMs/1000)
                 +"\nRide policy: fixed duration; initial detection accepted immediately"
                 +String.format(Locale.US,"%nReturn progress %.1f/%.1f m; completion distance to central %.1f m",
-                        returnProgress,returnDistance,returnCompletionCentralDistance);
+                        returnProgress,returnDistance,returnCompletionCentralDistance)
+                +taps.details();
     }
 }

@@ -6,7 +6,9 @@ public final class VtSettingsConfig {
     public final ComeToMeSettings movement;
     public final String mode,waveLineId,sidewaysSide;
     public final double alignmentTolerance,angle,angleTolerance,extraClearance,planningAllowance,yawTargetOffsetDegrees;
-    private VtSettingsConfig(ComeToMeSettings movement,String mode,String id,String side,double tolerance,double angle,double angleTolerance,double extraClearance,double planningAllowance,double yawTargetOffsetDegrees) {
+    public final double positioningAngleStepDegrees;
+    private VtSettingsConfig(ComeToMeSettings movement,String mode,String id,String side,double tolerance,double angle,double angleTolerance,double extraClearance,double planningAllowance,double yawTargetOffsetDegrees,double step) {
+        positioningAngleStepDegrees=step;
         this.movement=movement;this.mode=mode;waveLineId=id;sidewaysSide=side;alignmentTolerance=tolerance;this.angle=angle;this.angleTolerance=angleTolerance;this.extraClearance=extraClearance;this.planningAllowance=planningAllowance;this.yawTargetOffsetDegrees=yawTargetOffsetDegrees;
     }
     /** VT 4.0.9: use the configured sign directly, independently of positioning angle. */
@@ -19,6 +21,7 @@ public final class VtSettingsConfig {
     public static VtSettingsConfig parse(String raw,RetreatSettings retreat) {
         JsonObject o=StrictConfigJson.object(raw);
         double angle=optional(o,"positioningAngleDegrees",45,-90,90);
+        double step=optional(o,"positioningAngleStepDegrees",WaveLinePositioning.DEFAULT_STEP,0.1,80);
         double yawOffset=optional(o,"yawTargetOffsetDegrees",0,-180,180);
         double angleTolerance=optional(o,"positioningAngleToleranceDegrees",5,.1,45);
         double extra=optional(o,"extraPathClearanceMetres",0,0,50);
@@ -26,6 +29,7 @@ public final class VtSettingsConfig {
         double excursion=optional(o,"maxExcursionMetres",300,10,1000);
         double standOff=optional(o,"returnBoundaryStandOffMetres",10,1,100);
         JsonObject required=o.deepCopy();
+        required.remove("positioningAngleStepDegrees");
         for(String k:new String[]{"yawTargetOffsetDegrees","positioningAngleDegrees","positioningAngleToleranceDegrees","extraPathClearanceMetres","maxExcursionMetres","routePlanningAllowanceMetres","returnBoundaryStandOffMetres"})required.remove(k);
         VtJsonFields.keys(required,"version","enabled","filmingSeparationMetres","reapproachMarginMetres","maxMovementSpeedMetresPerSecond",
             "lineupWidthMetres","rideStartKmh","rideDurationSeconds","noRideTimeoutSeconds","maxYawRateDegreesPerSecond",
@@ -42,6 +46,6 @@ public final class VtSettingsConfig {
             VtJsonFields.number(o,"maxMovementSpeedMetresPerSecond",.1,5),excursion,standOff);
         if(c.enabled&&retreat.enabled&&c.filmingDistance<retreat.minimumDistance+5)
             throw new IllegalArgumentException("filmingSeparationMetres must be >= retreat minimumDistanceMetres + 5 m for all modes; required "+(retreat.minimumDistance+5));
-        return new VtSettingsConfig(c,mode,id,side,VtJsonFields.number(o,"alignmentToleranceMetres",1,20),angle,angleTolerance,extra,planningAllowance,yawOffset);
+        return new VtSettingsConfig(c,mode,id,side,VtJsonFields.number(o,"alignmentToleranceMetres",1,20),angle,angleTolerance,extra,planningAllowance,yawOffset,step);
     }
 }

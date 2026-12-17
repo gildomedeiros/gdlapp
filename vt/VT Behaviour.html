@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="An illustrated guide to VT 4.0.10. Explore flight positioning, the wave line, the central boundary, aiming, retreat, ride detection and return.">
+<title>VT 4.0.10 | How VT films a surfer</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172f2e;--pine:#163e38;--green:#006351;--muted:#486761;--line:#c9dbd5;--orange:#a34612;--blue:#126396;--light:#edf6f2;--paper:#f5f8f7}
+html{background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif;scroll-padding-top:1.1rem}
+body,h1,h2,h3,p,figure,ol,ul{margin:0}
+main{max-width:62rem;padding:2.3rem clamp(1rem,4vw,2rem) 3rem;margin:auto}
+header{border-top:4px solid #285b53;padding-top:1rem}
+.kicker,.num,.eyebrow{font-size:.78rem;letter-spacing:.105em;text-transform:uppercase;color:#396a61;font-weight:700}
+.flex,.toc,footer,.controls,.switch{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.flex,footer{justify-content:space-between}
+h1,h2,h3{color:var(--pine);line-height:1.22;letter-spacing:-.022em}
+h1{font-size:clamp(1.85rem,4.6vw,2.55rem);margin:.5rem 0}
+h2{font-size:clamp(1.35rem,3.25vw,1.65rem);display:flex;gap:.75rem;align-items:baseline;margin-bottom:.75rem}
+.num{color:#47756a;font-variant-numeric:tabular-nums}
+h3{font-size:1.12rem;margin:1.3rem 0 .5rem}
+p+p,li+li{margin-top:.55rem}
+.intro{font-size:1.08rem;max-width:49rem;color:#34524d}
+a{color:#115d53;text-underline-offset:.18em;text-decoration-thickness:1px}
+.toc{column-gap:1.16rem;row-gap:.4rem;border-block:1px solid var(--line);margin:1.25rem 0;padding:.83rem 0;font-size:.91rem}
+.toc a{text-decoration:none;font-weight:600}
+a:hover,.toc a:hover{text-decoration:underline}
+section{margin-top:2.65rem;border-top:1px solid var(--line);padding-top:1.55rem}
+#map{margin-top:1.65rem;border:0;padding-top:0}
+strong,.hold{color:var(--pine);font-weight:680}
+.hold{color:var(--green)}
+.motion{color:var(--orange);font-weight:670}
+ol,ul{padding-left:1.35rem;margin:.85rem 0}
+li::marker{color:#217361;font-weight:700}
+code,.mono{font-family:Consolas,"Liberation Mono",monospace;font-size:.91em;overflow-wrap:anywhere;color:#24514a}
+table{width:100%;border-collapse:collapse;background:white;font-size:.95rem;line-height:1.45;margin:1rem 0;font-variant-numeric:tabular-nums}
+td,th{text-align:left;vertical-align:top;padding:.66rem .78rem;border:1px solid var(--line);overflow-wrap:anywhere}
+thead th{background:#284c47;color:#fff;border-color:#44665f;font-weight:600}
+tbody th{color:var(--pine);font-weight:650;width:23%}
+tbody tr:nth-child(even){background:#f0f6f4}
+tbody tr:target>*{background:#fff1b9}
+tbody a{font-weight:650}
+.compact th,.compact td{width:auto;text-align:center;padding:.55rem .4rem}
+.small,figcaption,footer{font-size:.9rem;color:var(--muted)}
+.note{padding:.78rem 1rem;background:#e6f2ec;border-left:3px solid #377866;margin:1rem 0}
+.note.amber{background:#fff4e2;border-color:#c37732}
+figure,.explore{background:white;border:1px solid #bfD4ce;border-radius:.62rem;margin:1rem 0;overflow:hidden}
+figcaption{padding:.8rem 1rem;border-top:1px solid var(--line)}
+.controls{padding:.8rem 1rem;justify-content:space-between}
+.controls .eyebrow{letter-spacing:.08em}
+.switch{gap:.32rem}
+button,select{font:600 .9rem/1.3 "Segoe UI",system-ui,sans-serif;color:#214b44;background:white;padding:.48rem .8rem;border:1px solid #b8cec8;border-radius:.38rem;cursor:pointer}
+button:hover,select:hover{background:var(--light)}
+button[aria-pressed=true]{color:white;border-color:#20594f;background:#20594f}
+button.print{font-weight:550;padding:.32rem .7rem;background:transparent;border-color:var(--line);font-size:.85rem}
+button.print:hover{background:#e5f2ef}
+:focus-visible{outline:3px solid #c57126;outline-offset:3px}
+svg.chart{display:block;width:100%;height:auto;font:600 17px "Segoe UI",system-ui,sans-serif;fill:var(--pine);background:#eef7f7}
+svg .axis{font-size:14px;letter-spacing:2px;fill:#496963;font-weight:700}
+svg .halo{paint-order:stroke;stroke:#eef7f7;stroke-width:6px;stroke-linejoin:round}
+svg .water{fill:#116695}
+svg .rust{fill:#9b420c}
+svg .surfer{fill:#ae3238}
+svg .meter{font-size:16px;fill:#285b53}
+svg .route{stroke:#b25316;stroke-width:3.5;fill:none}
+.readout{display:block;padding:.9rem 1rem;background:#f1f8f5;line-height:1.47;border-top:1px solid var(--line)}
+.readout strong{display:block;font-size:1.04rem;margin-bottom:.18rem}
+.readout span{display:block}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);margin:1.05rem 0;border-block:1px solid var(--line)}
+.steps div{padding:1rem 1rem 1rem 0}
+.steps div+div{border-left:1px solid var(--line);padding-left:1rem}
+.steps strong{display:block;margin-bottom:.3rem}
+.steps p{font-size:.95rem}
+#distance-panel .controls{border-bottom:1px solid var(--line)}
+.ranger{padding:.9rem 1.15rem 1.25rem}
+output.value{font-weight:700;font-size:1.25rem;color:var(--pine);font-variant-numeric:tabular-nums}
+.track{position:relative;height:4.2rem;margin:1.1rem .62rem .6rem;font-size:.88rem}
+.band{position:absolute;top:1.5rem;display:flex;height:2.15rem;justify-content:center;align-items:center;font-weight:650}
+#near{left:0;background:#fbe3cc;color:#913906;border-radius:.3rem 0 0 .3rem}
+#still{background:#d6efe1;color:#11583c}
+#far{background:#dbeef7;color:#195777;border-radius:0 .3rem .3rem 0;right:0}
+.tick{position:absolute;top:-.3rem;transform:translateX(-50%);font-variant-numeric:tabular-nums}
+#mark{position:absolute;top:1.06rem;height:3.1rem;width:3px;transform:translateX(-50%);background:linear-gradient(#193d34 0 21%,transparent 21% 76%,#193d34 76%)}
+.up{color:#396a61;font-size:.95rem;flex:none;line-height:1.22;margin-left:auto;align-self:center;text-decoration:none;padding:.16rem .5rem;border:1px solid var(--line);border-radius:.35rem}
+.up:hover{background:white;text-decoration:none}
+#mark:before{content:"";position:absolute;top:-2px;left:-4px;border:6px solid transparent;border-top:8px solid #193d34}
+input[type=range]{accent-color:#216556;display:block;width:100%;margin:.35rem 0;cursor:pointer;height:1.5rem}
+.ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.82rem}
+.split{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+.split svg.chart{height:100%;min-height:15rem}
+.split .readout{border:0;background:white;padding:1.2rem}
+.split .readout p{margin-top:.55rem}
+footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
+@media(max-width:43rem){
+ main{padding-top:1rem}h1{margin-top:.8rem}.toc{column-gap:.88rem}
+ .controls,.ranger{padding:.75rem}.switch{gap:.27rem}
+ button,select{font-size:.85rem;padding:.52rem .62rem}
+ .steps,.split{display:block}.steps div{padding:.75rem 0}.steps div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+ .split svg.chart{min-height:0;max-height:17rem}
+ .track{font-size:.76rem}
+ #route .chart{font-size:21px}
+ table{font-size:.86rem}th,td,.compact th,.compact td{padding:.5rem .37rem}
+ tbody th{width:26%}section{margin-top:2rem;padding-top:1.35rem}
+ .kicker{font-size:.68rem}.print{display:none}figcaption{padding:.7rem}
+}
+@media(max-width:25rem){.track{font-size:.7rem}.switch button{padding:.5rem}.toc{font-size:.85rem}}
+@page{size:A4;margin:13mm}
+@media print{
+ html{background:white;font-size:9.45pt;line-height:1.33;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #start,#position,#route,#retreat,#ride,#yaw-rates,#return,#gps,#logs{break-before:page}
+ .up{display:none}
+ #retreatPlot{max-height:58mm}
+ #gps,#stop{font-size:9pt;line-height:1.28}
+ #gps td,#gps th,#stop td,#stop th{padding:.27rem .46rem}
+ #gps li+li{margin-top:.35rem}
+ main{max-width:none;padding:0}nav.toc,.print,footer a,input[type=range],.ends,button[aria-pressed=false]{display:none}
+ h1{font-size:1.7rem}h2{font-size:1.25rem;margin-bottom:.4rem}h3{font-size:1.05rem}
+ section,#map{margin-top:1rem;padding-top:.65rem}figure,.explore,table,.note,.steps{margin:.6rem 0}
+ h1,h2,h3,thead{break-after:avoid}tr,figure,.explore,.steps,.note{break-inside:avoid}
+ th,td,.compact th,.compact td{padding:.35rem .5rem}
+ .controls,.readout,figcaption,.ranger{padding:.5rem .75rem}
+ svg.chart{max-height:77mm}.split svg.chart{min-height:0;max-height:52mm}
+ .track{margin-top:.8rem;margin-bottom:0}.steps div{padding:.5rem}
+ a{text-decoration:none;color:inherit}
+}
+/* Offline settings reference */
+#settings{margin-top:1.2rem;scroll-margin-top:.25rem}
+#settings h3{margin:0 0 .45rem}
+.find-settings{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.7rem 0;background:var(--paper);border-bottom:1px solid var(--line);margin-top:.35rem}
+.find-settings input,.find-settings select{min-width:0;max-width:100%;padding:.55rem .7rem;border:1px solid #99b9b2;border-radius:.38rem;font:inherit;font-size:.9rem;line-height:1.35;color:var(--pine);background:#fff}
+.find-settings input{flex:1 1 14rem}
+.find-settings label{font-size:.9rem;font-weight:650}
+.find-settings button{padding:.55rem .85rem}
+#matches{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+#no-settings{padding:1rem;background:white;border-bottom:1px solid var(--line)}
+.ref-group{margin:1.55rem 0}
+.ref-group h4{font-size:1.1rem;color:var(--pine);margin:0}
+.ref-group .flex{align-items:baseline;gap:.3rem 1rem;margin-bottom:.55rem}
+.ref-group .flex code{font-size:.86rem}
+.ref-group .flex a{font-size:.875rem}
+.ref-table{table-layout:fixed;margin:0;font-size:.925rem}
+.ref-table th,.ref-table td{padding:.7rem .8rem}
+.ref-table thead th:first-child,.ref-table tbody th{width:32%}
+.ref-table thead th:nth-child(2){width:18%}
+.ref-table tbody th{font-weight:600}
+.ref-table tbody th code{display:block;font-weight:400;color:#355e57;line-height:1.4;margin-top:.19rem;font-size:.84rem}
+.ref-table .value{font-weight:700;color:#006351}
+.ref-table .value .pending-default{display:block;margin-top:.45rem;border-left:3px solid #c37732;background:#fff4e2;color:#88400f;padding:.3rem .45rem;font-size:.9em}
+.pending-default b{display:block;font-size:1.08em}
+#settings-mode{scroll-margin-top:5rem}
+@media screen and (max-width:32rem){#positions{display:grid;grid-template-columns:repeat(3,1fr);width:100%}}
+.ref-table small{display:block;color:var(--muted);font-weight:400;margin-top:.18rem;font-size:.84em}
+.ref-table .pairs{display:grid;grid-template-columns:max-content 1em max-content;gap:.08rem .23rem;font-weight:600;font-size:.93em;line-height:1.5}
+.pairs span:nth-child(3n+1){text-align:right}
+.ref-rule{color:var(--muted);font-size:.91rem;margin-top:.5rem}
+@media screen and (min-width:48rem) and (min-height:38rem){
+ .find-settings{position:sticky;top:0;z-index:3}
+}
+@media screen and (max-width:48rem){
+ .find-settings label{flex-basis:100%}
+ .find-settings input{flex-basis:100%}
+ .find-settings select{flex:1 1 11rem}
+ .ref-group .flex{align-items:flex-start;flex-direction:column}
+ .ref-table,.ref-table tbody{display:block;width:100%}
+ .ref-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .ref-table tr:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(6.2rem,34%);border:1px solid var(--line);margin-top:-1px;padding:.7rem .75rem;gap:.5rem .6rem}
+ .ref-table tbody th,.ref-table td{width:auto;border:none;padding:0}
+ .ref-table td:last-child{grid-column:1/-1}
+ .ref-table .value{text-align:right}
+ .ref-table .value:before{content:"Default";display:block;font-size:.75rem;color:var(--muted);font-weight:500}
+ .ref-table .profile-field .value:before{content:"On save"}
+ .ref-table .pairs{justify-content:end;font-size:.82rem}
+ .ref-table tbody th code{font-size:.82rem}
+}
+@media print{
+ .find-settings,#no-settings,.ref-group .flex a{display:none}
+ .ref-group[hidden]{display:block}
+ .ref-table tr[hidden]{display:table-row}
+ .ref-group{margin:.8rem 0}
+ .ref-group h4{font-size:1rem}
+ .ref-group .flex{break-after:avoid;margin-bottom:.3rem}
+ .ref-table{font-size:9pt;line-height:1.3}
+ .ref-table td,.ref-table th{padding:.32rem .42rem}
+ .ref-table tbody th code{font-size:8pt;line-height:1.2}
+ .ref-table .pairs{font-size:8pt}
+ .ref-table small{margin-top:.1rem}
+ .ref-rule{break-before:avoid}
+ #ref-group-2,#ref-group-4,#ref-group-6{break-before:page}
+ #ref-group-1 .ref-table{line-height:1.28}
+ #ref-group-1 .ref-table td,#ref-group-1 .ref-table th{padding:.25rem .42rem}
+}
+/* Two illustrated reference plates. All links work offline. */
+#moves{margin-top:1.65rem;padding-top:0;border-top:none}
+.vt-plate{margin:1rem 0 .7rem;background:white;overflow:hidden}
+.vt-scroll{overflow:auto;overscroll-behavior-x:contain}
+.vt-page .vt-plate svg{display:block;height:auto;width:100%;font:600 17px "Segoe UI",system-ui,sans-serif;fill:#193f39}
+.vt-page .vt-plate .vt-flow{max-width:53rem;margin:auto}
+.vt-over{font-size:14px;font-weight:700;letter-spacing:1.65px;fill:#456660}
+.vt-small{font-size:15px;font-weight:500;fill:#355b53}
+.vt-blue{fill:#105e8c}
+.vt-rust{fill:#a34612}
+.vt-hair{stroke:#678c86;stroke-width:1.45;fill:none}
+.vt-course,.vt-retreat,.vt-return,.vt-look,.vt-connect path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.vt-course{stroke:#14735f;stroke-width:3.4;marker-end:url(#vt-go)}
+.vt-retreat{stroke:#ba5217;stroke-width:4;marker-end:url(#vt-back)}
+.vt-return{stroke:#654887;stroke-width:3.8;marker-end:url(#vt-home)}
+.vt-look{stroke:#14638c;stroke-width:2.8}
+.vt-connect path{stroke:#367369;stroke-width:2.45;marker-end:url(#vt-next)}
+.vt-transitions{font-size:15px;font-weight:600;fill:#385e57}
+.vt-green{--tone:#156553;--wash:#e6f4ef}
+.vt-orange{--tone:#9f4610;--wash:#fff2dc}
+.vt-purple{--tone:#624585;--wash:#f2edfa}
+.vt-blue-pin{--tone:#145b85;--wash:#e8f4fb}
+.vt-slate{--tone:#405e5a;--wash:#f4f9f7}
+.vt-deep{--tone:#fff;--wash:#20584c}
+.vt-atlas a,.vt-flow a{cursor:pointer;text-decoration:none}
+.vt-tag{font-size:16px;fill:var(--tone);font-weight:650}
+.vt-tag .vt-no{font-size:15px;fill:white;font-weight:700}
+.vt-tag .vt-code{fill:var(--tone)}
+.vt-tag .vt-box{fill:#fff;stroke:var(--tone);stroke-width:1.3}
+.vt-stage .vt-box{fill:var(--wash);stroke:var(--tone);stroke-width:1.6}
+.vt-stage text{fill:var(--tone);text-anchor:middle}
+.vt-stage .vt-head{font-size:17px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.vt-stage .vt-line,.vt-flow-body,.vt-parallel{font-size:16px;font-weight:500}
+.vt-stage:not(.vt-deep) .vt-line{fill:#224944}
+.vt-parallel a{fill:#155c7e;text-decoration:underline;font-weight:700}
+.vt-plate a:is(:focus-visible,:hover,:target) .vt-box{stroke:#933d0b;stroke-width:3;fill:#fff2c7}
+.vt-plate .vt-deep:is(:focus-visible,:hover,:target) text{fill:#1a4d44}
+.vt-plate a:focus-visible{outline:none}
+.vt-plate a:focus-visible text,.vt-plate a:hover text{text-decoration:underline}
+.vt-plate a,.vt-key tr{scroll-margin-top:6rem}
+.vt-key{margin-top:.85rem}
+.vt-key summary{font-weight:650;color:#175f53;cursor:pointer;background:#e5f2ed;border:1px solid var(--line);padding:.65rem 1rem;border-radius:.38rem}
+.vt-key table{margin:.55rem 0}
+.vt-key tbody th{width:24%}
+.vt-key tbody th span{display:block;font-size:.88em;margin-top:.2rem}
+.vt-key tbody th a{font:700 .94rem/1.3 Consolas,monospace}
+.vt-plate figcaption{font-size:.91rem}
+.vt-plate figcaption a{white-space:nowrap}
+.vt-bar{padding:.65rem 1rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem .75rem;border-bottom:1px solid var(--line);font-size:.87rem;color:#3e625b}
+.vt-bar label{font-weight:650;cursor:pointer;display:inline-flex;align-items:center;gap:.28rem}
+.vt-bar input{accent-color:#20594f;width:1rem;height:1rem}
+.vt-page .vt-plate:has(input:checked) .vt-scroll svg{width:1150px;max-width:none}
+@media screen and (max-width:45rem){
+ .vt-bar{font-size:.8rem;padding:.55rem .7rem}
+ .vt-page .vt-plate:has(input:checked) .vt-scroll svg{width:800px}
+ .vt-key tbody th{width:29%}
+}
+@media print{
+ .vt-bar,.vt-key summary,.vt-help{display:none}
+ .vt-scroll{overflow:visible}
+ #stages,#map,.vt-key{break-before:page}
+ #E01{break-before:page;padding-top:0;margin-top:0;border:0;font-size:9pt;line-height:1.28}
+ #E01 h3{margin:.75rem 0 .35rem}
+ #E01 table,#E01 .steps{margin:.5rem 0}
+ #E01 td,#E01 th{padding:.24rem .48rem;line-height:1.25}
+ #E01 .steps div{padding:.55rem}
+ #E01 .note{padding:.5rem .75rem}
+ #moves,#stages{margin-top:0;padding-top:0;border:0}
+ .vt-plate{margin:.6rem 0;break-inside:avoid}
+ .vt-page .vt-plate .vt-scroll svg{max-height:170mm;width:100%!important}
+ .vt-page .vt-plate .vt-scroll .vt-flow{max-height:201mm}
+ .vt-key::details-content{content-visibility:visible;display:block}
+ .vt-key table{margin-top:0;line-height:1.28}
+ .vt-key tbody th a{font-size:9pt}
+ .vt-key tbody th span{font-size:9pt}
+ .vt-key td,.vt-key th{padding:.38rem .52rem}
+ .vt-plate figcaption{padding:.45rem .7rem}
+}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<div class="flex"><div class="kicker">VT &nbsp; / &nbsp; Flight behaviour &nbsp; · &nbsp; 4.0.10</div><button class="print" id="print">Print guide</button></div>
+<h1>How VT films a surfer</h1>
+<p class="intro">VT decides where to fly, which way to turn and how far to tilt the camera. The drone can hold its position while it turns and tilts to follow the surfer.</p>
+</header>
+<nav class="toc" aria-label="Guide sections">
+<a href="#moves">Movement map</a><a href="#stages">Stage flow</a><a href="#E01">Tap positioning</a>
+<a href="#map">Wave line &amp; boundary</a><a href="#start">Start</a><a href="#position">Positioning</a><a href="#distance">Distance</a><a href="#route">Routes</a><a href="#retreat">Retreat</a><a href="#ride">Rides</a><a href="#aim">Aiming</a><a href="#gimbal">Gimbal</a><a href="#return">Return</a><a href="#gps">GPS &amp; taps</a><a href="#stop">Pause &amp; Stop</a><a href="#logs">Settings &amp; logs</a>
+</nav>
+<section id="moves" class="vt-page">
+<h2><span class="num">A</span> Tracking movements at a glance</h2>
+<p>The yellow drone is holding <strong>36 m from the surfer at +35°</strong>. Each arrow shows a possible move at a different moment. The drone can travel and turn at the same time while the gimbal adjusts pitch separately.</p>
+<figure class="vt-plate">
+<div class="vt-bar"><span>Select a movement ID to see what triggers it.</span><label><input type="checkbox">Enlarge map</label></div>
+<div class="vt-scroll" tabindex="0" aria-label="Movement map. Scroll across when enlarged."><svg class="vt-atlas" viewBox="0 0 840 815" role="group" aria-labelledby="mv-title mv-desc">
+<title id="mv-title">Tracking movements on one map with a camera side view</title>
+<desc id="mv-desc">The drone holds 36 metres away at positive 35 degrees. Green routes are approaches. Orange shows retreat. Purple returns to a line ten metres seaward of the first central point. A lower diagram shows gimbal pitch and zero vertical speed.</desc>
+<defs>
+<pattern id="vt-squares" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M0 36V0H36" fill="none" stroke="#d3e7e6" stroke-width="1"/></pattern>
+<g id="vt-drone"><path d="M0 -18L13 13 0 8 -13 13Z" fill="#ffce50" stroke="#76491a" stroke-width="2" stroke-linejoin="round"/><path d="M0 -7V6" stroke="#946115" stroke-width="2"/></g>
+<g id="vt-turn"><circle r="4.5" fill="white" stroke="#14735f" stroke-width="2"/></g>
+<g id="vt-goal"><circle r="7" fill="white" stroke="#654887" stroke-width="2.5"/><circle r="3" fill="#654887"/></g>
+<marker id="vt-go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#14735f"/></marker>
+<marker id="vt-back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#ba5217"/></marker>
+<marker id="vt-home" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#654887"/></marker>
+<marker id="vt-yaw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="3.8" markerHeight="3.8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#14638c"/></marker>
+</defs>
+<rect width="840" height="815" fill="#eff8f8"/>
+<rect width="840" height="485" fill="url(#vt-squares)"/>
+<rect y="426" width="840" height="57" fill="#dceee5"/>
+<rect y="483" width="840" height="61" fill="#fbefdd"/>
+<text x="24" y="31" class="vt-over">TOP VIEW</text>
+<text x="420" y="31" text-anchor="middle" class="vt-over">↑ SEAWARD</text>
+<path d="M693 24h115m-115 -5v10m115 -10v10" class="vt-hair"/>
+<text x="750" y="46" text-anchor="middle" class="vt-small">20 m</text>
+<path d="M0 72H840" stroke="#1975a9" stroke-width="3"/>
+<g fill="white" stroke="#1975a9" stroke-width="2.5"><circle cx="105" cy="72" r="5"/><circle cx="735" cy="72" r="5"/></g>
+<g text-anchor="middle" class="vt-blue"><text x="105" y="60">A</text><text x="735" y="60">B</text><text x="420" y="61">Wave line</text></g>
+<path d="M0 426H840" stroke="#3c7767" stroke-dasharray="8 5" stroke-width="2"/>
+<path d="M0 483H840" stroke="#254c47" stroke-width="3"/>
+<text x="818" y="451" text-anchor="end">Return line · +10 m</text>
+<text x="818" y="474" text-anchor="end">Boundary · 0 m</text>
+<text x="734" y="522" text-anchor="middle" class="vt-over">↓ BEACHWARD</text>
+<!-- These are alternative paths. One grid metre is 5.75 viewBox units. -->
+<path d="M180.25 142A189.75 189.75 0 0 0 559.75 142" stroke="#73a9a0" stroke-width="2" stroke-dasharray="5 5" fill="#cee9e4" fill-opacity=".44"/>
+<path d="M191.75 142A178.25 178.25 0 0 0 548.25 142" stroke="#cc8959" stroke-width="1.8" fill="#faead9" fill-opacity=".84"/>
+<path d="M370 142V310" class="vt-hair" stroke-dasharray="4 5"/>
+<path d="M370 206A64 64 0 0 0 406.7 194.4" class="vt-hair"/>
+<text x="381" y="227" fill="#805325">+35°</text>
+<text x="292" y="249" text-anchor="middle" class="vt-rust">31 m</text>
+<text x="292" y="269" text-anchor="middle" class="vt-small">retreat trigger</text>
+<path d="M188 197H110" class="vt-hair"/>
+<text x="30" y="192" class="vt-small">33 m plan</text>
+<path d="M370 142L489 312" class="vt-look" stroke-dasharray="6 4"/>
+<text x="454" y="220" class="vt-blue">36 m</text>
+<circle cx="370" cy="142" r="13" fill="#fad5d3"/><circle cx="370" cy="142" r="8" fill="#cc4044" stroke="#963031" stroke-width="1.5"/>
+<text x="370" y="114" text-anchor="middle" fill="#aa3032">Surfer</text>
+<path d="M795 378L518 319" class="vt-course"/>
+<circle cx="795" cy="378" r="6" fill="white" stroke="#14735f" stroke-width="2"/>
+<path d="M571 192L506 286" class="vt-course"/>
+<circle cx="571" cy="192" r="6" fill="white" stroke="#14735f" stroke-width="2"/>
+<path d="M130 151L189 238 243 299 305 333 370 344 431 334 459 323" stroke-dasharray="9 4" class="vt-course"/>
+<g><use href="#vt-turn" x="130" y="151"/><use href="#vt-turn" x="189" y="238"/><use href="#vt-turn" x="243" y="299"/><use href="#vt-turn" x="305" y="333"/><use href="#vt-turn" x="370" y="344"/><use href="#vt-turn" x="431" y="334"/></g>
+<path d="M507 338L559 411" class="vt-retreat"/>
+<path d="M464 331L350 420" class="vt-return"/>
+<path d="M342 426L268 483" class="vt-hair" stroke-dasharray="4 4"/>
+<path d="M80 518V437" class="vt-return"/>
+<circle cx="80" cy="518" r="5" fill="#fff" stroke="#654887" stroke-width="2"/>
+<use href="#vt-goal" x="80" y="426"/><use href="#vt-goal" x="342" y="426"/>
+<text x="360" y="451" text-anchor="middle" fill="#654887" stroke="#dceee5" stroke-width="5" paint-order="stroke">Return goal</text>
+<circle cx="268" cy="483" r="8" fill="white" stroke="#254c47" stroke-width="2.5"/><circle cx="268" cy="483" r="3" fill="#254c47"/>
+<text x="268" y="473" text-anchor="end">First central</text>
+<path d="M451 304A39 39 0 0 1 502 275" class="vt-look" marker-start="url(#vt-yaw)" marker-end="url(#vt-yaw)"/>
+<circle cx="489" cy="312" r="24" stroke="#14735f" stroke-width="2" fill="#fff"/>
+<use href="#vt-drone" transform="translate(489 312) rotate(-35)"/>
+<g transform="translate(410 374) rotate(52.3) scale(.75)"><use href="#vt-drone"/></g>
+<path d="M420 362A21 21 0 0 1 430 380" fill="none" stroke="#654887" stroke-width="2.4" marker-end="url(#vt-home)"/>
+<g class="vt-hair"><path d="M690 339V355M602 208L553 218M125 268L194 244M628 275L517 305M609 390L545 391M310 385H394M126 515H89M536 132L426 218M474 438L420 385"/></g>
+<a href="#M01" id="pin-M01" class="vt-tag vt-green" aria-label="M01 Approach"><title>M01 · Approach</title><g transform="translate(606 299)"><rect class="vt-box" width="168" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M01</text><text x="109.5" y="22.5" text-anchor="middle">Approach</text></g></a>
+<a href="#M02" id="pin-M02" class="vt-tag vt-green" aria-label="M02 Correct alignment"><title>M02 · Correct alignment</title><g transform="translate(598 191)"><rect class="vt-box" width="188" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M02</text><text x="119.5" y="22.5" text-anchor="middle">Realign</text></g></a>
+<a href="#M03" id="pin-M03" class="vt-tag vt-green" aria-label="M03 Go around"><title>M03 · Go around</title><g transform="translate(39 268)"><rect class="vt-box" width="160" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M03</text><text x="105.5" y="22.5" text-anchor="middle">Detour</text></g></a>
+<a href="#M04" id="pin-M04" class="vt-tag vt-green" aria-label="M04 Hold position"><title>M04 · Hold position</title><g transform="translate(613 247)"><rect class="vt-box" width="154" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M04</text><text x="102.5" y="22.5" text-anchor="middle">Hold</text></g></a>
+<a href="#M05" id="pin-M05" class="vt-tag vt-orange" aria-label="M05 Retreat"><title>M05 · Retreat</title><g transform="translate(604.5 373)"><rect class="vt-box" width="171" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M05</text><text x="111" y="22.5" text-anchor="middle">Retreat</text></g></a>
+<a href="#M06" id="pin-M06" class="vt-tag vt-purple" aria-label="M06 Return towards central"><title>M06 · Return towards central</title><g transform="translate(120.5 368)"><rect class="vt-box" width="193" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M06</text><text x="122" y="22.5" text-anchor="middle">Return</text></g></a>
+<a href="#M07" id="pin-M07" class="vt-tag vt-purple" aria-label="M07 Recover seaward"><title>M07 · Recover seaward</title><g transform="translate(113.5 501)"><rect class="vt-box" width="183" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M07</text><text x="117" y="22.5" text-anchor="middle">Recover</text></g></a>
+<a href="#M08" id="pin-M08" class="vt-tag vt-blue-pin" aria-label="M08 Aim at surfer"><title>M08 · Aim at surfer</title><g transform="translate(441.5 104)"><rect class="vt-box" width="177" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M08</text><text x="114" y="22.5" text-anchor="middle">Aim · yaw</text></g></a>
+<a href="#M09" id="pin-M09" class="vt-tag vt-purple" aria-label="M09 Align for return"><title>M09 · Align for return</title><g transform="translate(428 438)"><rect class="vt-box" width="178" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M09</text><text x="114.5" y="22.5" text-anchor="middle">Return yaw</text></g></a>
+<rect y="544" width="840" height="222" fill="#f7fbfc"/>
+<path d="M0 544H840" stroke="#c6dcd8" stroke-width="2"/>
+<text x="24" y="573" class="vt-over">SIDE VIEW</text>
+<text x="816" y="573" class="vt-small" text-anchor="end">Example height · 12 m above water</text>
+<rect y="722" width="840" height="44" fill="#dcefee"/>
+<path d="M0 722H840" stroke="#39889c" stroke-width="2"/>
+<path d="M210 602V722M204 602H216M204 722H216" class="vt-hair"/>
+<text x="224" y="674">12 m</text>
+<path d="M210 602H429M210 602L570 722" stroke="#6b9895" stroke-width="1.7" stroke-dasharray="6 4"/>
+<path d="M210 602L418 722" stroke="#ba5217" stroke-width="3.4"/>
+<path d="M292 602A82 82 0 0 1 281 643" fill="none" stroke="#ba5217" stroke-width="2.5" marker-end="url(#vt-back)"/>
+<text x="308" y="628" class="vt-rust">−30°</text>
+<path d="M210 744H570M210 738V750M570 738V750" class="vt-hair"/>
+<rect x="358" y="732" width="64" height="23" fill="#dcefee"/>
+<text x="390" y="750" text-anchor="middle">36 m</text>
+<g transform="translate(210 602)" fill="#ffca46" stroke="#80571d" stroke-width="2" stroke-linecap="round">
+<path d="M-26 -8H-4L0 -4 4 -8H26M-33 -12H-18M18 -12H33M-26 -12V-8M26 -12V-8" fill="none"/><rect x="-14" y="-9" width="28" height="9" rx="4"/><circle cx="2" cy="1" r="4" fill="#285b53"/></g>
+<g stroke="#ad393e" stroke-width="3" stroke-linecap="round" fill="none"><circle cx="570" cy="703" r="3" fill="#c44246"/><path d="M570 708V714M563 711H577M565 720L570 714 576 720M554 721H588"/></g>
+<text x="603" y="713" fill="#a23539">Surfer</text>
+<path d="M181 650H207M472 660L357 687" class="vt-hair"/>
+<rect y="766" width="840" height="49" fill="#f2f5f3"/>
+<a href="#M10" id="pin-M10" class="vt-tag vt-orange" aria-label="M10 Tilt the camera"><title>M10 · Tilt the camera</title><g transform="translate(464 633)"><rect class="vt-box" width="190" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M10</text><text x="120.5" y="22.5" text-anchor="middle">Gimbal tilt</text></g></a>
+<a href="#M11" id="pin-M11" class="vt-tag vt-slate" aria-label="M11 Keep altitude command at zero"><title>M11 · Keep altitude command at zero</title><g transform="translate(16 633)"><rect class="vt-box" width="178" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M11</text><text x="114.5" y="22.5" text-anchor="middle">0 m/s vertical</text></g></a>
+<a href="#M12" id="pin-M12" class="vt-tag vt-slate" aria-label="M12 Neutral command"><title>M12 · Neutral command</title><g transform="translate(22.5 773)"><rect class="vt-box" width="175" height="34" rx="7"/><rect class="vt-code" x="4" y="4" width="46" height="26" rx="4"/><text class="vt-no" x="27" y="22.5" text-anchor="middle">M12</text><text x="113" y="22.5" text-anchor="middle">Neutral</text></g></a>
+<path d="M0 766H840" stroke="#c4d4cf"/>
+<text x="220" y="797" class="vt-small">Zero travel and yaw when permitted. Stop also requests control release.</text>
+</svg></div>
+<figcaption><strong>Read the arrows.</strong> Green shows positioning, blue shows yaw, orange shows retreat or tilt, and purple shows return. <a href="#M05">M05</a> starts only below 31 m. The retreat arrow shows direction. The lower view shows the startup pitch, with the camera pointing down independently of aircraft height.</figcaption>
+</figure>
+<details class="vt-key" id="movement-key">
+<summary>Movement key · M01–M12</summary>
+<table><thead><tr><th scope="col">Movement · ID</th><th scope="col">What VT commands</th></tr></thead>
+<tbody>
+<tr id="M01"><th scope="row"><a href="#pin-M01" title="Back to M01 on the diagram">M01 ↑</a><span>Approach</span></th><td>Above 41 m, VT can plan a move to 36 m at +35°. Front and Sideways use projected distance. Diagonal uses the direct horizontal gap. Body-relative forward and sideways commands combine to follow the route. <a href="#distance">Details</a></td></tr>
+<tr id="M02"><th scope="row"><a href="#pin-M02" title="Back to M02 on the diagram">M02 ↑</a><span>Correct alignment</span></th><td>At 31–41 m, an angle outside +30° to +40° can trigger a move to +35° at the same radius. Front and Sideways instead correct an error above 3 m while preserving the selected separation. <a href="#position">Details</a></td></tr>
+<tr id="M03"><th scope="row"><a href="#pin-M03" title="Back to M03 on the diagram">M03 ↑</a><span>Go around</span></th><td>Diagonal can follow straight legs around the saved surfer. The route can include an outward escape or a new plan after a blocked leg. VT slows at each waypoint and briefly requests zero movement between legs. <a href="#route">Details</a></td></tr>
+<tr id="M04"><th scope="row"><a href="#pin-M04" title="Back to M04 on the diagram">M04 ↑</a><span>Hold position</span></th><td>Zero horizontal movement. A completed route shows <em>HOLDING · fixed destination arrived</em> when the drone is within 1 m of its saved goal and passes the route checks. Holding can also mean the drone is already in tolerance or at an excursion limit. <a href="#route">Details</a></td></tr>
+<tr id="M05"><th scope="row"><a href="#pin-M05" title="Back to M05 on the diagram">M05 ↑</a><span>Retreat</span></th><td>Below 31 m, fly backwards relative to the nose at up to 2 m/s for 1 s. Recheck for a repeat. The boundary can slow or block the move. This overrides approach and return, including during rides. <a href="#retreat">Details</a></td></tr>
+<tr id="M06"><th scope="row"><a href="#pin-M06" title="Back to M06 on the diagram">M06 ↑</a><span>Return towards central</span></th><td>From beyond +10 m, head towards first central but finish on the +10 m line. Inside the 0 to +10 m strip, reset without travel. This automatic return is separate from aircraft RTH. <a href="#return">Details</a></td></tr>
+<tr id="M07"><th scope="row"><a href="#pin-M07" title="Back to M07 on the diagram">M07 ↑</a><span>Recover seaward</span></th><td>When automatic return begins beachward of the boundary, move straight out to the nearest point on the +10 m line. A beachward Diagonal start instead needs a first leg that improves boundary distance. <a href="#return">Details</a></td></tr>
+<tr id="M08"><th scope="row"><a href="#pin-M08" title="Back to M08 on the diagram">M08 ↑</a><span>Aim at surfer</span></th><td>Yaw left or right towards the current GPS bearing plus the signed offset, here 0°. Normal and riding use different speeds. A blocked reversal or a zero curve request produces zero yaw. <a href="#aim">Details</a></td></tr>
+<tr id="M09"><th scope="row"><a href="#pin-M09" title="Back to M09 on the diagram">M09 ↑</a><span>Align for return</span></th><td>Turn the tail towards the saved return goal. Align within 3° and keep that heading during return travel. Surfer yaw resumes when navigation releases the heading. <a href="#return">Details</a></td></tr>
+<tr id="M10"><th scope="row"><a href="#pin-M10" title="Back to M10 on the diagram">M10 ↑</a><span>Tilt the camera</span></th><td>Gimbal pitch moves up or down independently of aircraft yaw. At 36 m, startup selects −30°. Moving out from the closer band can keep −33° through 38 m. <a href="#gimbal">Details</a></td></tr>
+<tr id="M11"><th scope="row"><a href="#pin-M11" title="Back to M11 on the diagram">M11 ↑</a><span>Keep altitude command at zero</span></th><td>VT always requests 0 m/s vertically. Changing gimbal pitch rotates the camera. The example height shows the geometry and is not an altitude target. <a href="#start">Details</a></td></tr>
+<tr id="M12"><th scope="row"><a href="#pin-M12" title="Back to M12 on the diagram">M12 ↑</a><span>Neutral command</span></th><td>If control permits, VT can request zero forward, sideways, vertical and yaw rates during pause or Stop. A normal hold zeros horizontal movement but still allows aiming. <a href="#stop">Details</a></td></tr>
+</tbody></table>
+</details>
+</section>
+<section id="stages" class="vt-page">
+<h2><span class="num">B</span> How tracking changes stage</h2>
+<p>Read from Start downwards. At <strong>S02</strong>, read the branches from left to right. A ride can overlap retreat or a return already in progress. The IDs are guide references. VT logs use their own status names.</p>
+<p class="small"><strong style="color:#8c2858">Dashed pink arrows · <a href="#E01" style="color:inherit">Tap event E01</a>.</strong> Wait up to 2 s for a second single tap. A pair counts as one double. The default step is 10° in either direction.</p>
+<figure class="vt-plate">
+<div class="vt-bar"><span>Select a stage or the tap event for details.</span><label><input type="checkbox">Enlarge flow</label></div>
+<div class="vt-scroll" tabindex="0" aria-label="Stage flow. Scroll across when enlarged."><svg class="vt-flow" viewBox="0 0 840 1132" role="group" aria-labelledby="sf-title sf-desc">
+<title id="sf-title">VT tracking stages and priorities</title>
+<desc id="sf-desc">Start captures central if movement is enabled. Every cycle checks for retreat, then return, the ride window and ordinary positioning. All branches feed back to the checks. Pause, movement timeout and Stop are separate interruptions. The E01 event connects Position and Hold to S02. By default, one single tap adds 10 degrees after two seconds. Two singles within two seconds or one double tap subtract 10 degrees once. The step is configurable.</desc>
+<defs><marker id="vt-next" viewBox="0 0 10 10" refX="9" refY="5" markerHeight="4" markerWidth="4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#367369"/></marker><marker id="vt-tap-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerHeight="4.6" markerWidth="4.6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#9b3564"/></marker></defs>
+<rect x="0" y="0" width="840" height="1132" fill="#fff"/>
+<g class="vt-connect">
+<path d="M245 103V147"/><path d="M398 64H623V93"/><path d="M245 227V271"/>
+<path d="M245 351V402H136V460"/><path d="M245 402H328V460"/><path d="M328 402H520V460"/><path d="M520 402H712V460"/>
+<path d="M136 575V640"/><path d="M328 575V640"/><path d="M712 575V640"/>
+<path d="M136 755V813"/><path d="M328 755V813"/><path d="M520 575V813"/><path d="M712 755V813"/>
+<path d="M712 816H19V312H90"/>
+</g>
+<g class="vt-transitions">
+<text x="258" y="131">Movement on</text>
+<text x="502" y="50">Movement off</text>
+<text x="258" y="256">Ready</text>
+<text x="257" y="384" class="vt-over">TRAVEL PRIORITY · LEFT TO RIGHT</text>
+<text x="148" y="438">Below 31 m</text>
+<text x="340" y="438">Return</text>
+<text x="532" y="438">Ride</text>
+<text x="724" y="438">Else</text>
+<text x="147" y="613">Finished</text>
+<text x="339" y="613">Aligned</text>
+<text x="723" y="604">Arrived</text><text x="723" y="622">or in range</text>
+<text x="147" y="792">Elapsed</text>
+<text x="339" y="792">Reset</text>
+<text x="533" y="792">Expired</text>
+<text x="723" y="792">Recheck</text>
+<text x="31" y="372">Next</text><text x="31" y="390">check</text>
+</g>
+<g fill="none" stroke="#9b3564" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="6 4" aria-hidden="true">
+<path d="M803 698H821V282H785" marker-end="url(#vt-tap-arrow)"/>
+<path d="M803 518H821"/>
+<path d="M464 312H400" marker-end="url(#vt-tap-arrow)"/>
+</g>
+<g fill="#9b3564" aria-hidden="true">
+<circle cx="802" cy="518" r="4"/><circle cx="802" cy="698" r="4"/>
+<path d="M815 611L821 599L827 611Z M815 409L821 397L827 409Z"/>
+<text x="820" y="440" font-size="14" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="9">Tap</text>
+</g>
+<a id="pin-E01" href="#E01" class="vt-stage" style="--tone:#8c2858;--wash:#fff2f7" aria-label="E01, tap positioning. Read how single and double taps change the target.">
+<title>E01 · Tap event in Diagonal mode</title>
+<g transform="translate(623 282)">
+<rect class="vt-box" x="-158" y="-72" width="316" height="144" rx="9" stroke-dasharray="6 4"/>
+<text y="-47" font-size="13" font-weight="700" letter-spacing="1.5">LOKO · DIAGONAL ONLY</text>
+<text class="vt-head" y="-21">E01 · Tap to reposition</text>
+<text y="5" font-size="17" font-weight="700">Single +1 step  ·  Double −1 step</text>
+<text class="vt-line" y="30">2 singles within 2 s = 1 double</text>
+<text class="vt-line" y="53">Cancel S04, then recheck S02.</text>
+</g></a>
+<rect x="30" y="837" width="780" height="72" rx="9" fill="#f4f8fb" stroke="#a5c3cf" stroke-dasharray="5 4"/>
+<text x="420" y="861" class="vt-over" text-anchor="middle">IN PARALLEL</text>
+<g class="vt-parallel">
+<a href="#M08"><text x="50" y="889">M08</text></a><text x="93" y="889">Aim at surfer</text>
+<a href="#M09"><text x="226" y="889">M09</text></a><text x="269" y="889">Yaw on return</text>
+<a href="#M10"><text x="415" y="889">M10</text></a><text x="458" y="889">Gimbal pitch</text>
+<a href="#M11"><text x="598" y="889">M11</text></a><text x="641" y="889">Vertical speed 0</text>
+</g>
+<g text-anchor="middle" class="vt-flow-body">
+<rect x="436" y="609" width="168" height="129" rx="7" fill="#fff" stroke="#b8d2db" stroke-dasharray="4 4"/>
+<text x="520" y="635" class="vt-blue" font-weight="700">Ride trigger</text>
+<text x="520" y="658">8–40 km/h</text>
+<text x="520" y="680">over 1–2 s</text>
+<text x="520" y="702">Any direction</text>
+<text x="520" y="724">No early expiry</text>
+</g>
+<g transform="translate(0 88)">
+<rect x="0" y="842" width="840" height="202" fill="#f1f6f4"/>
+<text x="420" y="869" class="vt-over" text-anchor="middle">INTERRUPTIONS AND EXIT</text>
+<path d="M154 911V889H686V911M420 889V911" fill="none" stroke="#79968d" stroke-width="2" stroke-dasharray="5 4"/>
+</g>
+<a href="#S00" id="pin-S00" class="vt-stage vt-green" aria-label="S00 Start"><title>S00 · Start</title><g transform="translate(245 64)"><rect class="vt-box" x="-153" y="-38" width="306" height="76" rx="9"/><text class="vt-head" y="-6">S00 · Start VT</text><text class="vt-line" y="20">Validate inputs and control</text></g></a>
+<a href="#S01" id="pin-S01" class="vt-stage vt-green" aria-label="S01 Capture central"><title>S01 · Capture central</title><g transform="translate(245 188)"><rect class="vt-box" x="-153" y="-38" width="306" height="76" rx="9"/><text class="vt-head" y="-6">S01 · Capture central</text><text class="vt-line" y="20">Steady hover · fix the boundary</text></g></a>
+<a href="#S02" id="pin-S02" class="vt-stage vt-deep" aria-label="S02 Check movement"><title>S02 · Check movement</title><g transform="translate(245 312)"><rect class="vt-box" x="-153" y="-38" width="306" height="76" rx="9"/><text class="vt-head" y="-6">S02 · Recheck movement</text><text class="vt-line" y="20">Check priorities on each cycle</text></g></a>
+<a href="#S03" id="pin-S03" class="vt-stage vt-blue-pin" aria-label="S03 Aim only"><title>S03 · Aim only</title><g transform="translate(623 134)"><rect class="vt-box" x="-158" y="-38" width="316" height="76" rx="9"/><text class="vt-head" y="-6">S03 · Aiming only</text><text class="vt-line" y="20">M08 · M10 · no automatic travel</text></g></a>
+<a href="#S04" id="pin-S04" class="vt-stage vt-green" aria-label="S04 Position"><title>S04 · Position</title><g transform="translate(712 518)"><rect class="vt-box" x="-90" y="-56" width="180" height="112" rx="9"/><text class="vt-head" y="-27">S04 · Position</text><text class="vt-line" y="-1">M01 · M02 · M03</text><text class="vt-line" y="20">Above 41 m or</text><text class="vt-line" y="41">angle error > 5°</text></g></a>
+<a href="#S05" id="pin-S05" class="vt-stage vt-green" aria-label="S05 Hold and track"><title>S05 · Hold and track</title><g transform="translate(712 698)"><rect class="vt-box" x="-90" y="-56" width="180" height="112" rx="9"/><text class="vt-head" y="-27">S05 · Hold</text><text class="vt-line" y="-1">M04 · no travel</text><text class="vt-line" y="20">Track the surfer</text><text class="vt-line" y="41">Recheck live GPS</text></g></a>
+<a href="#S06" id="pin-S06" class="vt-stage vt-blue-pin" aria-label="S06 Ride active"><title>S06 · Ride active</title><g transform="translate(520 518)"><rect class="vt-box" x="-90" y="-56" width="180" height="112" rx="9"/><text class="vt-head" y="-27">S06 · Ride active</text><text class="vt-line" y="-1">20 s · M08 + M10</text><text class="vt-line" y="20">Cancel approach</text><text class="vt-line" y="41">Retreat available</text></g></a>
+<a href="#S07" id="pin-S07" class="vt-stage vt-orange" aria-label="S07 Retreat"><title>S07 · Retreat</title><g transform="translate(136 518)"><rect class="vt-box" x="-90" y="-56" width="180" height="112" rx="9"/><text class="vt-head" y="-27">S07 · Retreat</text><text class="vt-line" y="-1">M05 · 2 m/s for 1 s</text><text class="vt-line" y="20">Repeat if still</text><text class="vt-line" y="41">close and eligible</text></g></a>
+<a href="#S08" id="pin-S08" class="vt-stage vt-orange" aria-label="S08 Cooldown"><title>S08 · Cooldown</title><g transform="translate(136 698)"><rect class="vt-box" x="-90" y="-56" width="180" height="112" rx="9"/><text class="vt-head" y="-27">S08 · Cooldown</text><text class="vt-line" y="-1">Wait 5 s</text><text class="vt-line" y="20">Another retreat</text><text class="vt-line" y="41">can start sooner</text></g></a>
+<a href="#S09" id="pin-S09" class="vt-stage vt-purple" aria-label="S09 Prepare return"><title>S09 · Prepare return</title><g transform="translate(328 518)"><rect class="vt-box" x="-90" y="-56" width="180" height="112" rx="9"/><text class="vt-head" y="-27">S09 · Plan return</text><text class="vt-line" y="-1">100 min or pending</text><text class="vt-line" y="20">No active ride</text><text class="vt-line" y="41">M09 · align tail</text></g></a>
+<a href="#S10" id="pin-S10" class="vt-stage vt-purple" aria-label="S10 Return travel"><title>S10 · Return travel</title><g transform="translate(328 698)"><rect class="vt-box" x="-90" y="-56" width="180" height="112" rx="9"/><text class="vt-head" y="-27">S10 · Return</text><text class="vt-line" y="-1">M06 or M07</text><text class="vt-line" y="20">+10 m goal</text><text class="vt-line" y="41">Can overlap a ride</text></g></a>
+<a href="#S11" id="pin-S11" class="vt-stage vt-slate" aria-label="S11 Pause and recover"><title>S11 · Pause and recover</title><g transform="translate(154 1060)"><rect class="vt-box" x="-124" y="-53" width="248" height="106" rx="9"/><text class="vt-head" y="-18">S11 · Pause</text><text class="vt-line" y="8">M12 if permitted</text><text class="vt-line" y="29">Recover → S01 or S02</text></g></a>
+<a href="#S12" id="pin-S12" class="vt-stage vt-slate" aria-label="S12 Movement timeout"><title>S12 · Movement timeout</title><g transform="translate(420 1060)"><rect class="vt-box" x="-124" y="-53" width="248" height="106" rx="9"/><text class="vt-head" y="-18">S12 · Move timeout</text><text class="vt-line" y="8">5 min · travel stops</text><text class="vt-line" y="29">Aiming can continue</text></g></a>
+<a href="#S13" id="pin-S13" class="vt-stage vt-slate" aria-label="S13 Stop and release"><title>S13 · Stop and release</title><g transform="translate(686 1060)"><rect class="vt-box" x="-124" y="-53" width="248" height="106" rx="9"/><text class="vt-head" y="-18">S13 · Stop</text><text class="vt-line" y="8">M12 if permitted</text><text class="vt-line" y="29">Release · restart at S00</text></g></a>
+</svg></div>
+<figcaption><strong>Example.</strong> A ride begins during <a href="#S04">S04</a>. VT drops the positioning route and tracks the surfer in <a href="#S06">S06</a>. Below 31 m it can retreat in <a href="#S07">S07</a>. The 20 s ride clock keeps running through retreat and cooldown. When both end, VT checks the latest position again.</figcaption>
+</figure>
+<details class="vt-key" id="stage-key">
+<summary>Stage key · S00–S13</summary>
+<table><thead><tr><th scope="col">Stage · ID</th><th scope="col">What happens next</th></tr></thead>
+<tbody>
+<tr id="S00"><th scope="row"><a href="#pin-S00" title="Back to S00 on the diagram">S00 ↑</a><span>Start</span></th><td>Check recording, aircraft, GPS and configuration. Acquire advanced Virtual Stick. Movement enabled leads to S01. With movement off, go to S03. A failed Start never begins tracking. <a href="#start">Details</a></td></tr>
+<tr id="S01"><th scope="row"><a href="#pin-S01" title="Back to S01 on the diagram">S01 ↑</a><span>Capture central</span></th><td>Wait for steady hover. The first capture sets the boundary and working centre. After manual repositioning only the working centre moves. Continue to S02. <a href="#boundary">Details</a></td></tr>
+<tr id="S02"><th scope="row"><a href="#pin-S02" title="Back to S02 on the diagram">S02 ↑</a><span>Check movement</span></th><td>The controller rechecks inputs and movement priority each cycle. If eligible, retreat takes priority. A running return keeps its heading. A ride blocks new ordinary positioning. A due return can supersede an ordinary approach. <a href="#distance">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · Recheck the confirmed target.</td></tr>
+<tr id="S03"><th scope="row"><a href="#pin-S03" title="Back to S03 on the diagram">S03 ↑</a><span>Aim only</span></th><td>With movement disabled, VT can still detect rides, yaw and tilt. No approach, retreat or automatic return. Start a new session with movement enabled to position again. <a href="#start">Details</a></td></tr>
+<tr id="S04"><th scope="row"><a href="#pin-S04" title="Back to S04 on the diagram">S04 ↑</a><span>Position</span></th><td>Start or continue the saved route. Use <a href="#M01">M01</a>, <a href="#M02">M02</a> or <a href="#M03">M03</a>. A blocked path can mean waiting or replanning. Final arrival leads to S05. A ride cancels ordinary positioning. <a href="#route">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · A confirmed gesture replaces the route.</td></tr>
+<tr id="S05"><th scope="row"><a href="#pin-S05" title="Back to S05 on the diagram">S05 ↑</a><span>Hold and track</span></th><td>No ordinary travel is needed. <a href="#M04">M04</a> still allows yaw and gimbal tracking. The first filming hold or arrival starts the no-ride timer. Recheck distance, angle, ride and retreat as new fixes arrive. <a href="#position">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · A tap can request a move from hold.</td></tr>
+<tr id="S06"><th scope="row"><a href="#pin-S06" title="Back to S06 on the diagram">S06 ↑</a><span>Ride active</span></th><td>A valid GPS speed of 8–40 km/h starts a 20 s window. Cancel ordinary positioning and the no-ride timer. Use riding yaw when aiming at the surfer. Retreat still works. An active return can continue. Expiry releases the positioning restriction. <a href="#ride">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · Keep the confirmed target and ignore taps during the ride.</td></tr>
+<tr id="S07"><th scope="row"><a href="#pin-S07" title="Back to S07 on the diagram">S07 ↑</a><span>Retreat</span></th><td>Use <a href="#M05">M05</a> below 31 m when eligible. Recheck every 1 s. Repeat immediately while still close and allowed. An approach is cancelled. An interrupted return becomes pending. <a href="#retreat">Details</a></td></tr>
+<tr id="S08"><th scope="row"><a href="#pin-S08" title="Back to S08 on the diagram">S08 ↑</a><span>Cooldown</span></th><td>After the final period, wait 5 s before positioning or returning. A new close encounter can start S07 sooner. Keep tracking the surfer. Then recheck S02, including any remaining ride time. <a href="#retreat-cooldown">Details</a></td></tr>
+<tr id="S09"><th scope="row"><a href="#pin-S09" title="Back to S09 on the diagram">S09 ↑</a><span>Prepare return</span></th><td>When the 6,000 s no-ride timer expires, or for a pending return, check the stand-off and excursion limit. In the restart strip, reset without travel. Otherwise use <a href="#M09">M09</a> to align for the saved destination. <a href="#return">Details</a></td></tr>
+<tr id="S10"><th scope="row"><a href="#pin-S10" title="Back to S10 on the diagram">S10 ↑</a><span>Return travel</span></th><td>Use <a href="#M06">M06</a> or <a href="#M07">M07</a>. On arrival, resume movement checks. After a retreat interruption, recompute the goal when eligible and preserve the original 5-minute deadline. <a href="#return">Details</a></td></tr>
+<tr id="S11"><th scope="row"><a href="#pin-S11" title="Back to S11 on the diagram">S11 ↑</a><span>Pause and recover</span></th><td>A recoverable fault or pilot stick input pauses control and cancels active retreat. After recovery, manual repositioning needs S01 if movement is enabled. Otherwise recheck the retained plan. GPS-only stale recovery can be immediate. Other pauses need 2 healthy seconds. <a href="#pause">Details</a></td></tr>
+<tr id="S12"><th scope="row"><a href="#pin-S12" title="Back to S12 on the diagram">S12 ↑</a><span>Movement timeout</span></th><td>A 5-minute movement attempt timeout stops automatic horizontal commands, including retreat. Aiming can continue. Manual repositioning or a new session can reset movement. <a href="#route">Details</a></td></tr>
+<tr id="S13"><th scope="row"><a href="#pin-S13" title="Back to S13 on the diagram">S13 ↑</a><span>Stop and release</span></th><td>Stop, takeover, leaving the screen, aircraft RTH or landing ends tracking. Neutralise if permitted and release control. Check Details if release is unconfirmed. Resuming requires a new Start. <a href="#stop-action">Details</a></td></tr>
+</tbody></table>
+</details>
+</section>
+<section id="E01">
+<h2><span class="num" style="color:#8c2858">E01</span> Tap to reposition the drone</h2>
+<p class="note" style="background:#fff2f7;border-color:#9b3564"><strong>Diagonal mode with Loko Ground.</strong> Set <a href="#settings-positioningAngleStepDegrees"><code>positioningAngleStepDegrees</code></a> in <code>vt_settings.json</code> to change both directions. If omitted, the step is 10°. The <a href="#pin-E01">stage diagram</a> shows when VT replans.
+<p>Tap while the drone moves or holds. You don’t need to wait for S02. With the default step, looking out to sea, +10° moves the target right and −10° moves it left. Zero is directly beachward of the surfer. Aiming and tilt continue as usual.</p>
+<h3>Which gesture counts?</h3>
+<table><thead><tr><th scope="col">What VT receives</th><th scope="col">When VT decides</th><th scope="col" style="white-space:nowrap">From<br>+35°</th></tr></thead><tbody>
+<tr><th scope="row">One single tap</th><td>If no second single arrives within 2 seconds of receipt, apply <strong>+10°</strong> once.</td><td><strong>+45°</strong></td></tr>
+<tr style="background:#fff2f7"><th scope="row">Two single taps within 2 seconds</th><td>On the second tap, apply <strong>one double tap (−10°)</strong>. Neither single adds 10°. Exactly 2 seconds counts.</td><td><strong>+25°</strong></td></tr>
+<tr><th scope="row">One double tap from Loko</th><td>Apply <strong>−10°</strong> immediately. Discard any unconfirmed single.</td><td><strong>+25°</strong></td></tr>
+</tbody></table>
+<p class="small">Pair distinct events from the same transmitter and boot. Filter retries by device ID, boot ID and event number first. A third single starts a fresh window.</p>
+<div class="steps">
+<div><strong>1 · Remember the angle</strong><p>On the first tap, capture the actual angle around the surfer from fresh GPS and the wave line. Keep the current route while waiting.</p></div>
+<div><strong>2 · Set the target</strong><p>During a tap move, adjust the last requested target. After arrival, use the actual angle again. Keep the target between −80° and +80°.</p></div>
+<div><strong>3 · Recheck movement</strong><p>Once the gesture is confirmed, cancel any S04 route. S02 immediately rechecks distance, angle, boundary and clearance before replanning.</p></div>
+</div>
+<h3>When does VT accept a tap?</h3>
+<table><thead><tr><th scope="col">Stage</th><th scope="col">Response to the gesture</th></tr></thead><tbody>
+<tr><th scope="row"><a href="#S02">S02</a> · Check<br><a href="#S04">S04</a> · Position<br><a href="#S05">S05</a> · Hold</th><td><strong>Accept</strong> with automatic movement enabled, Diagonal selected and a valid live angle. VT can replan before reaching S05. At +75° a single sets +80°. With a 5° tolerance and no distance trigger, the drone can stay where it is.</td></tr>
+<tr><th scope="row"><a href="#S06">S06</a> · Ride</th><td><strong>Ignore new taps.</strong> A ride cancels the route but keeps the last confirmed target. Aiming, gimbal tracking and retreat remain available. Once the ride and any retreat cooldown end, S02 checks the latest positions before planning again.</td></tr>
+<tr><th scope="row">All other stages</th><td><strong>Ignore without queuing.</strong> This covers setup, aiming only, retreat, cooldown, return, pause, timeout and Stop. If a ride starts or eligibility is lost during the 2-second window, discard the pending single.</td></tr>
+</tbody></table>
+<h3>Two separate singles, then a wave ride</h3>
+<p>These singles arrive <strong>3 seconds apart</strong>. Just 1 second apart, they would set +25° together.</p>
+<table class="compact"><thead><tr><th scope="col">Event</th><th scope="col" style="white-space:nowrap">Actual<br>angle</th><th scope="col" style="white-space:nowrap">Target</th><th scope="col">What VT does</th></tr></thead><tbody>
+<tr><th scope="row">Single at 0 s</th><td>+35°</td><td><strong>+45°</strong></td><td>Apply at 2 s from the captured +35°.</td></tr>
+<tr><th scope="row">Single at 3 s</th><td>+38°</td><td><strong>+55°</strong></td><td>At 5 s, add 10° to the previous target.</td></tr>
+<tr><th scope="row">Ride starts</th><td>+42°</td><td>+55°</td><td>Cancel the route. Keep the target.</td></tr>
+<tr><th scope="row">Double during ride</th><td>+30°</td><td>+55°</td><td>Ignore it. No delayed move.</td></tr>
+<tr><th scope="row">Ride ends</th><td>+15°</td><td>+55°</td><td>Recheck the route to +55°.</td></tr>
+<tr><th scope="row">Double after arrival</th><td>+54°</td><td><strong>+44°</strong></td><td>Subtract 10° from the actual angle.</td></tr>
+</tbody></table>
+<p class="small">The target lasts for one session. A new Start reads <a href="#settings-positioningAngleDegrees"><code>positioningAngleDegrees</code></a> from the saved file.</p>
+<p class="small"><strong>Details and logs.</strong> Check <code>tap_positioning</code> for the decision and old and new angles. Check <code>movement_cycle</code> for the route.</p>
+</section>
+<section id="map">
+<h2><span class="num">01</span> The wave line and the boundary</h2>
+<p>The <strong>wave line</strong> gives VT the direction of the coast. The <strong>boundary</strong> runs parallel to it through the drone’s first steady hover after Start. Switch the filming position below and watch which points stay fixed.</p>
+<figure>
+<div class="controls"><span class="eyebrow">Filming position</span>
+<div class="switch" id="positions" role="group" aria-label="Choose a filming position">
+<button data-angle="0" aria-pressed="true">Front</button><button data-angle="-90" aria-pressed="false">Left side</button><button data-angle="90" aria-pressed="false">Right side</button><button data-angle="-45" aria-pressed="false">−45°</button><button data-angle="35" aria-pressed="false">+35°</button><button data-angle="45" aria-pressed="false">+45°</button></div></div>
+<svg class="chart" id="shore" viewBox="0 0 760 402" role="img" aria-labelledby="mapTitle mapDesc">
+<title id="mapTitle">Filming positions seen from above, facing out to sea</title>
+<desc id="mapDesc">A blue wave line spans A to B. Below the surfer are the dashed return line and the fixed boundary through the first central point. The yellow arrow is the drone at the selected filming position.</desc>
+<defs>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 40V0H40" fill="none" stroke="#d5e9e7" stroke-width="1"/></pattern>
+<g id="aircraft" stroke="#815316" stroke-linejoin="round" stroke-width="1.8"><path d="M0 -16L12 12 0 7 -12 12Z" fill="#ffcb48"/><path d="M0 -6V5" stroke="#a46a1a"/></g>
+<g id="central"><circle r="8" stroke="#254d45" stroke-width="2.5" fill="white"/><circle r="3" fill="#254d45"/></g>
+<g id="person"><circle r="12" fill="#f9d9d8"/><circle r="7.5" fill="#cd4144" stroke="#932930" stroke-width="1.3"/></g>
+<path id="ripples" d="M0 0q7 -6 14 0t14 0t14 0t14 0m-47 9q7 -6 14 0t14 0t14 0" fill="none" stroke="#94c4c7" stroke-width="1.65"/>
+</defs>
+<rect width="760" height="402" fill="url(#grid)"/>
+<rect y="300" width="760" height="40" fill="#d4eae0" opacity=".8"/>
+<rect y="340" width="760" height="62" fill="#fbefdd"/>
+<use href="#ripples" x="105" y="36"/><use href="#ripples" x="591" y="35"/>
+<text x="380" y="32" class="axis" text-anchor="middle">↑ SEAWARD</text>
+<path d="M0 76H760" stroke="#1774ac" stroke-width="3"/>
+<g fill="white" stroke="#1774ac" stroke-width="3"><circle cx="124" cy="76" r="5"/><circle cx="636" cy="76" r="5"/></g>
+<g class="water" text-anchor="middle"><text x="124" y="64">A</text><text x="636" y="64">B</text><text x="380" y="64">Wave line</text></g>
+<path d="M268 148 A112 112 0 0 0 492 148" fill="none" stroke="#95b6b1" stroke-width="1.8" stroke-dasharray="4 5"/>
+<path id="leg" d="M380 148L380 260" stroke="#377466" stroke-width="2.6" stroke-dasharray="6 4"/>
+<text id="legValue" class="halo meter" x="392" y="209">28 m</text>
+<use href="#person" x="380" y="148"/><text x="380" y="123" text-anchor="middle" class="surfer halo">Surfer</text>
+<g id="drone" transform="translate(380 260)"><use href="#aircraft"/></g>
+<text id="droneText" class="rust halo" x="403" y="266">Drone</text>
+<path d="M0 300H760" stroke="#367863" stroke-dasharray="8 5" stroke-width="2.4"/>
+<text data-left="48" x="48" y="290" class="halo">Return line · +10 m</text>
+<path d="M0 340H760" stroke="#284c47" stroke-width="3"/>
+<text data-left="48" x="48" y="329">Boundary · 0 m</text>
+<use href="#central" x="380" y="340"/><text x="398" y="329">First central</text>
+<text x="380" y="380" class="axis" text-anchor="middle">↓ BEACHWARD</text>
+</svg>
+<div class="readout" aria-live="polite"><strong id="where">Front · 28 m towards the beach from the surfer</strong><span id="why">The drone sits between the surfer and the beach. Its nose points out to sea with zero aiming offset.</span></div>
+<figcaption>Top view with the sea above. The red dot marks the surfer. The yellow nose shows where the drone would face after aiming. This diagram uses 28 m to compare positions. The guide defaults are Diagonal at +35°, 36 m from the surfer, with a 10 m return stand-off.</figcaption>
+</figure>
+<table>
+<thead><tr><th>Reference</th><th>How VT uses it</th></tr></thead><tbody>
+<tr id="wave-line"><th><a href="#wave-line">Wave line A–B</a></th><td>Two saved GPS points and a choice of sea side define alongshore and seaward. The points can be offshore. VT uses their direction even far beyond A and B.</td></tr>
+<tr id="boundary"><th><a href="#boundary">Boundary</a></th><td>Zero passes through the first central point. A reading of +12 m means 12 m seaward, −4 m means 4 m beachward. Driving the drone sideways along this line leaves the reading unchanged.</td></tr>
+<tr id="stand-off"><th><a href="#stand-off">Return line</a></th><td>The dashed line lies a fixed distance seaward of the boundary. It sets the destination for an <a href="#return">automatic return</a>. It does not trigger retreat.</td></tr>
+<tr id="excursion"><th><a href="#excursion">Excursion limit</a></th><td>VT also measures distance in every direction from the current working central point. With a 800 m limit, its movement checks use a 799 m stop distance. Manual repositioning can move this centre. The original boundary stays fixed.</td></tr>
+</tbody></table>
+<p class="note"><strong>Which moves respect the boundary?</strong> Diagonal positioning checks its route. Retreat can slow down or stop at the line. Automatic return uses the stand-off in every mode. Front and Sideways have their own straight-path and excursion checks, so the line is not a universal fence.</p>
+</section>
+<section id="start">
+<h2><span class="num">02</span> From setup to Start</h2>
+<p>Use the overflow menu while VT is stopped. This guide uses the <a href="#settings">five files in New folder</a> as its defaults. VT reads the folder selected on your phone when you press Start.</p>
+<ol>
+<li><strong>Choose Configuration folder.</strong> The app suggests <code>Download/VT</code>. VT validates <a href="#logs">five JSON files</a> together on Start and keeps those settings for the session. Fix a rejected file and press Start again.</li>
+<li><strong>Choose the source of the surfer’s position.</strong> Use Loko Ground over Wi-Fi or the phone’s GPS with precise location permission. Phone mode tracks the phone itself. Check the source and fix in Details.</li>
+<li><strong>Save and select a wave line</strong> if movement is enabled. Open <em>Wave lines</em>, enter coordinates or capture A and B with LoRa, then choose which side is sea when looking from A to B. Reversing A and B also requires flipping that side. The example folder has four profiles and selects <strong>seaworld</strong>.</li>
+<li><strong>Check the aircraft and camera.</strong> VT expects an airborne hover, centred sticks, aircraft GPS level 4 or 5, valid compass and heading, and a supported mode (<code>GPS_NORMAL</code>, <code>APAS</code> or <code>VIRTUAL_STICK</code>). Start video recording before pressing Start.</li>
+<li><strong>Press Start.</strong> At entry, surfer GPS must be no older than 3 s, aircraft telemetry no older than 1.5 s and recording confirmation no older than 2 s. VT requests advanced Virtual Stick control. If it cannot confirm control within 5 s, the start attempt ends.</li>
+</ol>
+<p><strong>Central capture.</strong> With movement enabled, the first steady hover establishes both central points. Horizontal speed and absolute vertical speed must each be at most 0.5 m/s. VT commands horizontal movement and yaw, with zero vertical speed. It does not take off, choose a flying height or land the aircraft.</p>
+<p><strong>Touch lock.</strong> Start locks the screen controls. Hold the unlock control for 3 seconds to use the screen again. The physical controller still works. Unlocking alone leaves the session running.</p>
+<h3>How to capture A and B</h3>
+<p>Choose two points along the same stretch of coast, ideally 50–100 m apart. VT accepts 30 m to 10 km. Keep the LoRa transmitter still at each point. Each capture needs 10 distinct fresh fixes over at least 4 s, all within 5 m of their mean. A stale or missing fix clears the batch. Capture times out after 120 s.</p>
+<p class="note"><strong>Aiming only.</strong> Setting <code>enabled</code> to <code>false</code> in <code>vt_settings.json</code> leaves surfer yaw, gimbal bands and ride detection available. Come-to-me, retreat and automatic return stay off. The wave line file must still be valid, but no profile needs to be selected.</p>
+<h3>Which instruction wins?</h3>
+<table><thead><tr><th>Check in order</th><th>What happens to horizontal movement</th></tr></thead><tbody>
+<tr><th>1 · Control</th><td>Stop, loss of control or a failed input check can veto a command, including a retreat. VT checks again immediately before sending.</td></tr>
+<tr><th>2 · Retreat</th><td>A close surfer can interrupt an approach or return. During the cooldown, both wait. Aiming can continue.</td></tr>
+<tr><th>3 · Return</th><td>An active return has its own heading. A due or pending return can take priority over positioning when there is no active ride.</td></tr>
+<tr><th>4 · Position</th><td>A ride suspends ordinary positioning. Otherwise VT can follow a saved route, plan a move or hold. The gimbal checks its own distance bands.</td></tr>
+</tbody></table>
+</section>
+
+<section id="position">
+<h2><span class="num">03</span> Where Come-to-me puts the drone</h2>
+<p>Think of the surfer as the centre of a clock with the sea at 12 and the beach at 6. The filming position tells VT <strong>where the drone belongs</strong>. A separate <a href="#aim">aiming offset</a> tells it which way to face.</p>
+<table>
+<thead><tr><th>Mode</th><th>Distance used for approach</th><th>How it corrects alignment</th></tr></thead><tbody>
+<tr id="front"><th><a href="#front">Front</a><br>6 o’clock</th><td>Only the beachward part of the drone’s separation from the surfer counts.</td><td>Slide along the coast if sideways error exceeds 3 m. Keep the same beachward separation unless also closing in.</td></tr>
+<tr id="sideways"><th><a href="#sideways">Sideways</a><br>9 or 3 o’clock</th><td>Only the distance along the coast on the selected side counts. Left and right are as you look out to sea.</td><td>Move seaward or beachward if the cross-shore error exceeds 3 m. Keep the alongshore separation unless also closing in.</td></tr>
+<tr id="diagonal"><th><a href="#diagonal">Diagonal</a><br>−90° to +90°</th><td>Direct horizontal distance. Zero is beachward. Negative angles go left and positive angles go right.</td><td>If the angle error exceeds 5°, plan a new point at the requested angle. Keep the current radius unless also closing in.</td></tr>
+</tbody></table>
+<p>Front and Sideways hold if the drone has zero or negative separation on the chosen axis. They won’t cut across the surfer to get to the other side. Diagonal can plan around the surfer. At coincident positions it has no angle to use.</p>
+<p class="note"><strong>Why can the map say 37.9 m when VT sees 36 m?</strong> In Front mode a drone 36 m beachward and 12 m sideways is about 37.9 m away in a straight line. It can correct the 12 m alignment error while keeping the 36 m separation. In Diagonal mode, VT uses the direct 37.9 m gap, as do retreat and gimbal selection.</p>
+<h3>What the lineup width does</h3>
+<p>VT draws an imaginary strip through the surfer along the drone-to-surfer bearing when it creates the strip. A 150 m width allows 75 m either side. The strip keeps its orientation as the drone turns. If a fresh fix lands outside, VT centres a new strip on the surfer. There is no waiting period to qualify again. An existing journey can continue, and the reset alone triggers neither retreat nor return.</p>
+</section>
+
+<section id="distance">
+<h2><span class="num">04</span> When VT holds, approaches or retreats</h2>
+<p>Choose <strong>36 / 31 m</strong> to try the guide defaults. Assume the drone is already aligned on the correct side, with a fresh fix, clear route and no active journey, ride or cooldown. This shows the next distance decision.</p>
+<div class="explore" id="distance-panel">
+<div class="controls"><label for="preset" class="eyebrow">Filming / retreat</label><select id="preset">
+<option value="28">28 / 23 m · example</option><option value="31">31 / 26 m · example</option><option value="36">36 / 31 m · defaults</option>
+</select></div>
+<div class="ranger">
+<div class="flex"><label for="metres"><strong>Surfer to drone</strong></label><output class="value" id="metreValue" for="metres">28 m</output></div>
+<div class="track" aria-hidden="true">
+<div class="band" id="near">Retreat</div><div class="band" id="still">Hold</div><div class="band" id="far">Approach</div>
+<span class="tick" id="low">23 m</span><span class="tick" id="mid">28 m</span><span class="tick" id="high">33 m</span><span id="mark"></span>
+</div>
+<input id="metres" type="range" min="10" max="55" step=".5" value="28">
+<div class="ends"><span>10 m · closer</span><span>55 m · farther</span></div>
+</div>
+<div class="readout" aria-live="polite"><strong id="decision">Hold position</strong><span id="explanation"></span></div>
+</div>
+<div class="steps">
+<div><strong>Below 31 m</strong><p>Request retreat using the current horizontal distance. At exactly 31 m a new retreat does not start.</p></div>
+<div><strong>31 to 41 m inclusive</strong><p>Hold if aligned. The filming target is 36 m. Drifting nearer or farther within this interval does not by itself start a move.</p></div>
+<div><strong>Above 41 m</strong><p>Plan an approach to 36 m. The 5 m reapproach margin determines when the approach starts. It is never added to the destination.</p></div>
+</div>
+<p><strong>Why two gaps?</strong> When movement and retreat are on, VT requires the filming target to be at least 5 m above the retreat threshold. That is a configuration check. The independently adjustable <code>reapproachMarginMetres</code> adds room on the far side. Both happen to be 5 m here.</p>
+<p>At 32 m and +35°, the drone can hold. At 32 m and +45°, it can correct the angle without closing the gap. The <a href="#return">no-ride timer</a> is a separate reason to move.</p>
+</section>
+
+<section id="route">
+<h2><span class="num">05</span> What happens after a move starts</h2>
+<p>At planning time VT saves the surfer’s position <strong>S0</strong> and a destination <strong>P3</strong>. The drone flies towards that saved destination. New GPS fixes update aiming, retreat and ride detection while the destination stays put. This is why the drone can keep moving after the live distance falls below the approach threshold.</p>
+<figure>
+<svg class="chart" viewBox="0 0 760 272" role="img" aria-labelledby="routeTitle routeDesc">
+<title id="routeTitle">A diagonal route around the saved surfer position</title>
+<desc id="routeDesc">The straight route crosses the circle around S0. An example detour connects the drone to P3 by two waypoints. The live surfer has moved away from S0.</desc>
+<rect width="760" height="272" fill="url(#grid)"/>
+<circle cx="380" cy="115" r="100" fill="#d5e9e7" stroke="#378278" stroke-width="2" stroke-dasharray="6 5"/>
+<circle cx="380" cy="115" r="92" fill="#fae7d7" stroke="#b1622a" stroke-width="2"/>
+<path d="M142 135L459 194" stroke="#a56344" stroke-width="2.3" stroke-dasharray="7 5"/>
+<path d="M142 135L295 232H426L459 194" class="route"/>
+<g stroke="#ac4f1d" stroke-width="2" fill="white"><circle cx="295" cy="232" r="5"/><circle cx="426" cy="232" r="5"/><circle cx="459" cy="194" r="7"/></g>
+<use href="#aircraft" transform="translate(142 135) rotate(80)"/>
+<text x="142" y="109" text-anchor="middle">Drone</text>
+<text x="479" y="200" class="rust">P3 · saved goal</text>
+<text x="380" y="257" text-anchor="middle" class="rust">Example detour</text>
+<text x="380" y="79" text-anchor="middle">S0 · saved fix</text>
+<circle cx="380" cy="115" r="7" fill="white" stroke="#a63b33" stroke-width="2"/>
+<text x="380" y="141" text-anchor="middle" class="rust">23 m</text>
+<path d="M386 112L559 62" stroke="#a24c45" stroke-width="1.8" stroke-dasharray="3 5"/>
+<use href="#person" x="559" y="62"/><text x="577" y="68" class="surfer">Live surfer</text>
+<path d="M300 54H238" stroke="#378278" stroke-width="2"/><text x="226" y="60" text-anchor="end">25 m plan</text>
+</svg>
+<figcaption>This detour example uses 25 m for planning and 23 m for execution. The guide defaults use <strong>33 m for planning</strong> and <strong>31 m for execution</strong> around S0. Retreat separately checks the 31 m gap to the live surfer.</figcaption>
+</figure>
+<aside class="note amber" id="wrong-side">
+<strong>Why does the drone sometimes take so long to get around the surfer?</strong>
+<p>Look out to sea in the diagram above. The surfer starts to the drone’s right. With Diagonal set to +45°, the drone needs to finish on the surfer’s right. It can already be aiming at the surfer while it flies the longer path around S0 to reach P3.</p>
+<p>VT slows down for <strong>each waypoint</strong>. With the 4 m/s cap, a 5 m leg starts at only 1 m/s and slows to 0.4 m/s with 2 m left. Several short legs add up. If neither route passes the checks, VT holds. Front and Sideways also hold when starting on the wrong side.</p>
+</aside>
+<h3>How VT chooses the path</h3>
+<ol>
+<li><strong>Front and Sideways</strong> check a single straight path against the enabled retreat radius around the captured surfer and the excursion limit. If blocked, VT holds. These modes have no detour planner.</li>
+<li><strong>Diagonal</strong> tries a direct leg from the correct quadrant. If needed it compares clockwise and anticlockwise paths made of straight legs and chooses the shorter valid option. Every waypoint, including P3, must be on or seaward of the original boundary and within the excursion limit.</li>
+<li><strong>From a beachward start</strong> the first diagonal leg can recover towards a permitted waypoint. The actual command must make progress seaward. At the boundary it cannot point beachward. A first leg inside the clearance circle can escape only if distance from S0 increases throughout and the remaining path passes its checks.</li>
+<li><strong>During travel</strong> VT checks the remaining diagonal leg and actual command direction again. A blocked leg gets zero movement while VT replans from the new aircraft position. S0, P3 and the original deadline stay fixed. A failed retry waits at least 1 s. VT never shifts an invalid P3 to make a route pass.</li>
+</ol>
+<p><code>routePlanningAllowanceMetres</code> adds space when planning the diagonal route. It does not move the retreat trigger. The older <code>extraPathClearanceMetres</code> is ignored for Diagonal. Turning retreat off removes the retreat-based clearance circles.</p>
+<h3>Speed, arrival and timeout</h3>
+<p>With the supplied 4 m/s cap, the approach or return slows as the destination or current waypoint gets closer. VT requests about 0.2 m/s per metre remaining, capped at 4 m/s. Near the excursion limit it can reduce approach speed further.</p>
+<table class="compact"><thead><tr><th>Remaining</th><th>25 m</th><th>10 m</th><th>5 m</th><th>2 m</th><th>≤ 1 m</th></tr></thead>
+<tbody><tr><th>Request</th><td>4 m/s</td><td>2 m/s</td><td>1 m/s</td><td>0.4 m/s</td><td>Arrive*</td></tr></tbody></table>
+<p class="small">* A diagonal arrival also needs a permitted actual position and a clear remaining leg. VT briefly sends zero movement between legs. A 5-minute attempt timeout stops automatic movement, including retreat, while aiming can continue. Manual repositioning or a new session can reset movement.</p>
+</section>
+
+<section id="retreat">
+<h2><span class="num">06</span> Retreat takes priority</h2>
+<p>Retreat can start <strong>even when Ride detected says NO</strong>. It uses the direct horizontal distance between drone and surfer. It needs movement and retreat enabled, central captured, movement available, usable inputs and room within the excursion limit.</p>
+<table>
+<thead><tr><th>Example</th><th>What VT does with the guide defaults</th></tr></thead>
+<tbody>
+<tr id="retreat-start"><th><a href="#retreat-start">0 s · 30 m</a></th><td>Below 31 m, VT cancels an approach or interrupts a return. It requests up to 2 m/s backwards for 1 second. The nose keeps tracking the surfer, so the path can curve.</td></tr>
+<tr><th>1 s · 30.5 m</th><td>The drone is still below 31 m. If eligible, VT starts another 1-second period immediately. There is no cooldown between consecutive retreat periods.</td></tr>
+<tr><th>2 s · 32 m</th><td>The drone is now at least 31 m away. VT ends retreat and starts the 5-second Come-to-me cooldown.</td></tr>
+<tr id="retreat-cooldown"><th><a href="#retreat-cooldown">Cooldown</a></th><td>Ordinary movement and return wait. Aiming continues. A fresh close encounter can start another retreat before the cooldown ends. After cooldown VT checks the current conditions again.</td></tr>
+</tbody></table>
+<h3>Why “Retreat active” can mean zero speed</h3>
+<p>VT checks how much of the backward command points towards the beach. It looks 1 second ahead and keeps a 0.5 m reserve. A parallel or seaward retreat is unaffected by that test. The diagram uses a higher <strong>5 m/s example</strong> to show the difference between headings. The folder sets 2 m/s.</p>
+<figure>
+<div class="controls"><span class="eyebrow">Direction of backward travel</span>
+<div class="switch" id="backward" role="group" aria-label="Choose the direction the tail points">
+<button data-back="0" aria-pressed="true">Beachward</button><button data-back="45" aria-pressed="false">Diagonal</button><button data-back="90" aria-pressed="false">Parallel</button><button data-back="180" aria-pressed="false">Seaward</button></div></div>
+<svg class="chart" id="retreatPlot" viewBox="0 0 760 258" role="img" aria-labelledby="backTitle backDesc">
+<title id="backTitle">How heading changes the permitted retreat speed</title>
+<desc id="backDesc">A drone is two and a half metres seaward of the boundary. The arrow starts at the drone and shows the backward distance requested over one second.</desc>
+<rect width="760" height="258" fill="url(#grid)"/>
+<rect y="211" width="760" height="47" fill="#fbefdd"/>
+<rect y="198" width="760" height="13" fill="#f7d7b3"/>
+<path d="M0 211H760" stroke="#284c47" stroke-width="3"/>
+<path d="M0 198H760" stroke="#9f6028" stroke-dasharray="5 5" stroke-width="1.7"/>
+<text x="68" y="42" class="axis" data-left="68">↑ SEAWARD</text>
+<text x="68" y="186" class="rust" data-left="68">0.5 m reserve</text>
+<text x="68" y="240" data-left="68">Boundary · 0 m</text>
+<path d="M303 146h14m-7 0v65m-7 0h14" stroke="#44665f" stroke-width="1.5" fill="none"/>
+<text x="296" y="158" text-anchor="end" class="halo">+2.5 m</text>
+<path id="backLine" d="M380 146V198" class="route" marker-end="url(#arrow)"/>
+<g id="backNose" transform="translate(380 146)"><use href="#aircraft"/></g>
+<text id="backSpeed" class="rust halo" x="410" y="170">2 m/s</text>
+</svg>
+<div class="readout" aria-live="polite"><strong id="backResult"></strong><span id="backReason"></span></div>
+<figcaption>Example at 5 m/s. The yellow nose faces forward. The orange arrow shows the backward request over 1 s. At the same +2.5 m position, the folder’s 2 m/s request fits within the available room for all four headings.</figcaption>
+</figure>
+<p>With the <strong>2 m/s default</strong> and the tail pointing directly towards the beach, the limit changes with distance.</p>
+<table class="compact"><thead><tr><th>Boundary reading</th><th>+2.5 m</th><th>+1.5 m</th><th>+0.5 m</th><th>−1 m</th></tr></thead>
+<tbody><tr><th>Backward limit</th><td>2 m/s</td><td>1 m/s</td><td>0</td><td>0</td></tr></tbody></table>
+<p>The period clock keeps running when the boundary blocks movement. At full speed the request would cover 2 m in 1 s. The change in separation also depends on the surfer, aircraft response and direction. Check the <a href="#logs">submitted command</a> before interpreting an active flag as movement.</p>
+</section>
+
+<section id="ride">
+<h2><span class="num">07</span> How VT recognises a wave ride</h2>
+<p>VT calculates speed from the surfer’s net GPS displacement over a real sample interval between 1 and 2 seconds. It uses the newest suitable earlier fix. The direction of travel and the image in the camera do not enter the decision.</p>
+<div class="steps">
+<div><strong>Detect</strong><p>At least 8 km/h starts a ride. For example, 2.5 m in 1 second gives 9 km/h and qualifies. A jump above 40 km/h is rejected as ride evidence.</p></div>
+<div><strong>Ride for 20 s</strong><p>VT uses the riding yaw curve, cancels ordinary positioning and clears the no-ride timer. Retreat remains available. A return already underway can continue.</p></div>
+<div><strong>Expire</strong><p>Slowing down does not end the ride early. More fast fixes cannot extend it. At expiry VT clears the evidence and needs new samples for another ride.</p></div>
+</div>
+<h3>What happens to my filming angle when a ride starts?</h3>
+<p>Suppose the drone is moving from +35° to +55° when the surfer takes off. <a href="#S06">S06</a> cancels the saved positioning route. VT keeps aiming and tilting but makes no sideways correction to maintain +55°. It can still retreat if the surfer gets too close. An active return keeps its own heading.</p>
+<p>VT keeps the last confirmed angle. It discards a single tap still waiting for its second tap and ignores new taps throughout the ride. After the ride and any retreat cooldown, <a href="#S02">S02</a> checks the latest GPS and the saved angle. If it needs to move, it plans a new route.</p>
+<p><strong>What happens after expiry?</strong> Ordinary planning can resume when its other conditions allow it. Expiry alone does not send the drone back. Lowering <code>rideStartKmh</code> can classify fast paddling or GPS drift as a ride, changing aiming and delaying positioning for the whole ride period.</p>
+</section>
+
+<section id="aim">
+<h2><span class="num">08</span> Aiming and left or right framing</h2>
+<p>VT takes the bearing from the drone to the surfer, adds <code>yawTargetOffsetDegrees</code> and wraps the result through 360°. It turns along the shortest direction to that heading. The offset is signed and independent of the drone’s filming position.</p>
+<figure>
+<div class="controls"><span class="eyebrow">Yaw target offset</span>
+<div class="switch" id="aimChoices" role="group" aria-label="Choose yaw target offset">
+<button data-offset="-5" aria-pressed="false">−5°</button><button data-offset="0" aria-pressed="true">0°</button><button data-offset="5" aria-pressed="false">+5°</button></div></div>
+<div class="split">
+<svg class="chart" viewBox="0 0 400 250" role="img" aria-labelledby="yawTitle yawDesc"><title id="yawTitle">Top view of the aiming offset</title><desc id="yawDesc">A fixed red surfer lies straight ahead. The yellow drone and orange aiming line turn with the chosen offset.</desc>
+<rect width="400" height="250" fill="url(#grid)"/>
+<path d="M200 204V45" stroke="#427567" stroke-width="2.3" stroke-dasharray="5 4"/>
+<g id="yawNose">
+<path d="M200 204L92 30H308Z" fill="#eaae50" opacity=".14"/><path d="M200 204V23" stroke="#bc5815" stroke-width="3"/>
+<use href="#aircraft" x="200" y="204"/></g>
+<use href="#person" x="200" y="49"/><text x="181" y="55" text-anchor="end" class="surfer">Surfer</text>
+<text x="200" y="236" text-anchor="middle">Drone</text>
+<text x="14" y="184" class="axis">LEFT</text><text x="386" y="184" class="axis" text-anchor="end">RIGHT</text>
+</svg>
+<div class="readout" aria-live="polite"><strong id="aimHeadline">0° · aim at the surfer</strong>
+<span id="aimCopy">The surfer is intended to sit in the centre.</span>
+<p id="aimMath" class="mono">Bearing 358° + 0° → heading 358°</p>
+<p id="aimStop" class="small">Normal stop window 355° to 1° across north.</p></div>
+</div>
+<figcaption>The orange line is the aiming target. The offset is exaggerated for clarity. This is a GPS estimate. VT has no measurement of the surfer’s exact location in the picture.</figcaption>
+</figure>
+<p><strong>For a surfer near the right edge</strong>, a positive offset turns the nose farther right and moves the surfer left in the picture. A negative offset does the opposite. This applies at both −45° and +45° filming positions. The offset stays fixed through rides and retreat. Return uses its own saved heading.</p>
+<h3 id="yaw-rates">How fast the drone turns during aiming</h3>
+<p>VT interpolates between heading errors. Both curves reach 15°/s at 33°. The rate normally changes by up to 8°/s each second.</p>
+<table class="compact"><thead><tr><th>Heading error</th><th>Normal curve</th><th>Riding curve</th><th>Extra speed in a ride</th></tr></thead>
+<tbody>
+<tr><th>0°</th><td>0</td><td>0</td><td>0</td></tr>
+<tr><th>3°</th><td>0</td><td>0</td><td>0</td></tr>
+<tr><th>5°</th><td>3°/s</td><td>8.5°/s</td><td>5.5°/s</td></tr>
+<tr><th>10°</th><td>3.5°/s</td><td>8.5°/s</td><td>5°/s</td></tr>
+<tr><th>20°</th><td>8.5°/s</td><td>8.5°/s</td><td>0</td></tr>
+<tr><th>30°</th><td>13.5°/s</td><td>13.5°/s</td><td>0</td></tr>
+<tr><th>33°</th><td>15°/s</td><td>15°/s</td><td>0</td></tr>
+</tbody></table>
+<p class="small">These requests precede acceleration and reversal checks. Riding stays at 8.5°/s from 5° to 20°. The curves match from 20° up.</p>
+<h3>Why can the drone stop turning early?</h3>
+<ul>
+<li><strong>Both curves request zero yaw within ±3°.</strong> Normal mode enforces this. The riding curve sets zero speed at 3°. A +5° offset lets the nose settle 2° to 8° right of the surfer’s bearing.</li>
+<li><strong>Reversal block.</strong> Each permitted turn request blocks the opposite direction for 2 s. Blocked requests produce zero yaw. Neither aligned nor blocked requests restart the clock. VT never turns the long way around.</li>
+<li><strong>Coincident GPS positions</strong> give no bearing, so VT requests zero surfer yaw. During return, navigation uses its own heading, with no surfer reversal block.</li>
+</ul>
+</section>
+
+<section id="gimbal">
+<h2><span class="num">09</span> How the gimbal selects a pitch</h2>
+<p>Direct horizontal distance sets the target pitch. More negative points farther down. Reported tilt shows the actual angle.</p>
+<table class="compact"><thead><tr><th>First selection</th><th>Target</th><th>Enter when closing in</th><th>Enter when moving away</th></tr></thead>
+<tbody>
+<tr><th>0–10 m</th><td>−45°</td><td>Below 10 m</td><td>—</td></tr>
+<tr><th>Over 10–20 m</th><td>−40°</td><td>Below 20 m</td><td>Above 15 m</td></tr>
+<tr><th>Over 20–33 m</th><td>−33°</td><td>Below 33 m</td><td>Above 25 m</td></tr>
+<tr><th>Over 33–40 m</th><td>−30°</td><td>Below 40 m</td><td>Above 38 m</td></tr>
+<tr><th>Over 40–50 m</th><td>−20°</td><td>Below 50 m</td><td>Above 45 m</td></tr>
+<tr><th>Over 50 m</th><td>−12°</td><td>—</td><td>Above 55 m</td></tr>
+</tbody></table>
+<p class="small">First selection includes the upper limit. Later switches require crossing the threshold from the adjacent band.</p>
+<p class="note"><strong>At 36 m, VT can select two pitches.</strong> Startup gives −30°. Coming in from 40 m, VT keeps −30° until below 33 m. Going out from 31 m, the 5 m buffer keeps −33° through 38 m.</p>
+<h3>What if the surfer crosses two bands quickly?</h3>
+<p>On startup or a band change, VT limits pitch to the camera range and sends an absolute target for differences above 0.2°. The 2 s cooldown overlaps the requested 2 s tilt. A pending response can delay the next check. VT can then skip to the current band.</p>
+<p>VT needs current attitude, pitch limits and GPS. Retreat and cooldown can use a retained fix. Explicit failures allow three attempts total. A missing response times out after 5 s. VT logs <em>reached</em> after at least 2 s and within 1° of target.</p>
+</section>
+
+<section id="return">
+<h2><span class="num">10</span> Where automatic return finishes</h2>
+<p>The first filming hold or arrival starts the <strong>100-minute no-ride timer (6,000 s)</strong>. Later approaches, arrivals while the timer runs and lineup changes do not restart it. When the timer expires VT can interrupt ordinary positioning for a return towards the original boundary. DJI Return to Home is a separate aircraft function.</p>
+<figure>
+<div class="controls"><span class="eyebrow">Starting position</span>
+<div class="switch" id="returns" role="group" aria-label="Select return start position">
+<button data-sea="40" aria-pressed="true">+40 m</button><button data-sea="5" aria-pressed="false">+5 m</button><button data-sea="-8" aria-pressed="false">−8 m</button>
+</div></div>
+<svg class="chart" id="returnChart" viewBox="0 0 740 314" role="img" aria-labelledby="retTitle retDesc">
+<title id="retTitle">Automatic return in three starting positions</title>
+<desc id="retDesc">The original central point is on the boundary. The green dashed stand-off line is ten metres seaward. Choose a start above, inside or below the strip to see the saved destination.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#b25316"/></marker></defs>
+<rect width="740" height="314" fill="url(#grid)"/>
+<rect y="185" width="740" height="45" fill="#d4eae0"/>
+<rect y="230" width="740" height="84" fill="#fbefdd"/>
+<path d="M0 185H740" stroke-dasharray="8 5" stroke="#367863" stroke-width="2.3"/>
+<path d="M0 230H740" stroke="#284c47" stroke-width="3"/>
+<text data-left="46" x="46" y="44" class="axis">↑ SEAWARD</text>
+<text data-left="46" x="46" y="175" class="halo">Return line · +10 m</text>
+<text data-left="46" x="46" y="217">Boundary · 0 m</text>
+<text data-left="46" x="46" y="286" class="axis">↓ BEACHWARD</text>
+<use href="#central" x="310" y="230"/>
+<text x="297" y="258" text-anchor="end">First central</text>
+<path d="M332.5 185L310 230" id="extension" stroke-dasharray="4 4" stroke="#366e65" stroke-width="2"/>
+<path id="travel" class="route" marker-end="url(#arrow)" d="M400 50L337 176"/>
+<g id="returnGoal"><circle id="goalPoint" cx="332.5" cy="185" r="6" fill="#fff" stroke="#a34612" stroke-width="3"/><text class="rust halo" id="goalText" x="350" y="174">Saved goal</text></g>
+<g id="returnDrone" transform="translate(400 50) rotate(26.565)"><use href="#aircraft"/></g>
+<text id="returnText" x="423" y="55">Drone · +40 m</text>
+</svg>
+<div class="readout" aria-live="polite"><strong id="returnHeadline"></strong><span id="returnCopy"></span></div>
+<figcaption>In all three examples the drone begins 20 m to the right of first central. The orange arrow shows travel. The yellow nose points away from the return destination once aligned.</figcaption>
+</figure>
+<table>
+<thead><tr><th>Signed distance</th><th>Return decision with a 10 m stand-off</th></tr></thead>
+<tbody>
+<tr><th>Above +10 m</th><td>Follow the straight line towards first central. Stop at its intersection with the +10 m line. The destination may still be off to one side of first central.</td></tr>
+<tr><th>0 to +10 m</th><td>The drone is already inside the restart zone. Complete the reset without travel, including exactly on either edge.</td></tr>
+<tr><th>Below 0 m</th><td>Save the nearest point on the +10 m line. Fly perpendicular to the boundary, keeping the same alongshore position.</td></tr>
+</tbody></table>
+<p><strong>During return</strong> VT points the tail towards the saved goal, aligns within 3° and holds that heading while travelling. A change in the drone’s reported position does not move the goal. Return uses a direct path with no waypoint detour. A goal at or beyond the excursion stop distance puts the return on hold. Arrival requires a gap of at most 1 m to the goal and an actual position on or seaward of the boundary.</p>
+<p><strong>If retreat interrupts</strong>, VT saves the outstanding return. Once cooldown ends, a fresh fix and no active ride allow a new calculation from the current position. The original 5-minute attempt deadline still applies. When return finishes VT waits, then rechecks ordinary positioning.</p>
+<p class="note"><strong>When does the timer restart?</strong> A ride cancels the no-ride timer. Simply finishing a ride or remaining in an existing hold does not rearm it. A new filming arrival can start the clock again. Manual repositioning resets the filming history, so a new first hold also qualifies.</p>
+</section>
+
+<section id="gps">
+<h2><span class="num">11</span> GPS, Loko Ground and taps</h2>
+<p>VT expects one surfer transmitter. Over Wi-Fi it sends <code>HELLO</code> from UDP port 5005 to <code>192.168.4.1:5006</code> about every 5 s. Loko Ground replies to the last client that sent HELLO. A second app polling the same receiver can take over the feed.</p>
+<table>
+<thead><tr><th>Latest Loko record</th><th>What changes in VT</th></tr></thead><tbody>
+<tr><th><code>RX,GPS</code><br>13 fields</th><td>Accepted fixes supply the position and its timestamp. The last two fields carry the device ID and battery voltage in millivolts. Duplicate or out-of-order packets do not make the fix newer.</td></tr>
+<tr><th><code>RAW,NOFIX</code><br>11 fields</th><td>Clears the live fix immediately. Device ID and battery still arrive, even before the first fix. The previous valid measurement keeps its original timestamp.</td></tr>
+<tr><th><code>RX,EVENT</code><br>7 fields</th><td>Single and double taps appear in Details and the full log, even with no GPS fix. VT recognises repeats by device ID, boot ID and event number. A double tap is one event. With a fresh fix in Diagonal mode, taps can <a href="#E01">change the filming position</a>. They never operate the shutter.</td></tr>
+</tbody></table>
+<p>The receiver reads each line in a datagram separately. After a transmitter restart, VT looks for three consecutive increasing packets with both sequence and sender time below the old values. A reading of <code>4219</code> means 4.219 V. Zero displays as unavailable. This is the surfer transmitter’s battery. The latest protocol includes the device ID before the battery in both position records.</p>
+<h3>When the surfer’s position stops updating</h3>
+<ul>
+<li><strong>Silence with the last fix still present.</strong> After 3 s that position is stale. During active tracking VT can keep aiming at the last acquired point with current drone telemetry. A saved journey can continue. A stale fix cannot start a new ordinary approach or count as ride evidence. VT does not extrapolate the surfer’s path.</li>
+<li><strong>Missing fix or explicit NOFIX.</strong> Outside the retreat exception, VT pauses when the live position disappears. A new battery reading or a tap cannot restore the fix.</li>
+<li><strong>Retreat exception.</strong> With a previously acquired target, VT can retain that position during retreat, during cooldown or when the last known position is close enough to trigger retreat. Aircraft and control checks still apply.</li>
+<li><strong>Limit on repeats.</strong> The configured <code>maxStartsWithoutFreshGps</code> allows one start or repeat without fresh GPS. A period already running can finish. A newer valid fix restores the allowance. A new session also resets it.</li>
+</ul>
+</section>
+
+<section id="stop">
+<h2><span class="num">12</span> Pause, manual control and Stop</h2>
+<p>Read the aiming status separately from the movement status. <strong>AIMING + HOLDING</strong> means VT can turn while holding position. <strong>AIMING + STOPPED</strong> can mean a movement attempt timed out while tracking remains active.</p>
+<table>
+<thead><tr><th>What happened</th><th>What to expect</th></tr></thead>
+<tbody>
+<tr id="pause"><th><a href="#pause">Temporary pause</a></th><td>Invalid telemetry, heading, connection, GPS, hover or stick input can pause control. VT cancels active retreat and requests neutral when permitted. A non-manual pause generally keeps the saved destination and its deadline.</td></tr>
+<tr id="manual"><th><a href="#manual">Pilot moves a stick</a></th><td>A stick reading over 30 units in either direction interrupts VT. It clears the journey, pending return, ride and inactivity timer. After recovery a steady hover establishes a new working central point. First central and the original boundary remain in place.</td></tr>
+<tr id="recovery"><th><a href="#recovery">Inputs recover</a></th><td>A pause caused solely by <code>stale_gps</code> can resume immediately on a valid fix. Missing GPS, a stick intervention or mixed causes require 2 s of continuous healthy inputs. Telemetry or connection loss also requires control revalidation. Yaw restarts from zero.</td></tr>
+<tr id="stop-action"><th><a href="#stop-action">Stop or leave the flight screen</a></th><td>VT cancels the session and any automatic recovery, requests neutral where permitted and releases Virtual Stick. Stop does not fly back to central. Returning to the screen requires another Start.</td></tr>
+<tr id="takeover"><th><a href="#takeover">Control lost</a></th><td>An aircraft takeover, loss of advanced control, landing, RTH, leaving a permitted flight mode or no longer being airborne ends the session. VT does not automatically reacquire control.</td></tr>
+<tr id="release"><th><a href="#release">Release unconfirmed</a></th><td>VT has requested release without confirmation, or the release failed. Check the reported control owner and enabled state in Details. Treat this separately from a confirmed <code>STOPPED</code> state.</td></tr>
+</tbody></table>
+<p class="small">While translating, the measured horizontal speed check normally allows the configured movement cap plus 0.4 m/s. A recently submitted faster retreat can raise that allowance. The vertical limit remains 0.5 m/s.</p>
+</section>
+
+<section id="logs">
+<h2><span class="num">13</span> Tracking settings and flight logs</h2>
+<div id="settings">
+<h3>Settings and default values</h3>
+<p>Guide defaults come from <code>C:\Users\gildo\temp\New folder</code>. The five files select <strong>seaworld</strong> and <strong>Diagonal at +35°</strong>, with 36 m filming and 31 m retreat. Your phone uses the folder selected in VT at Start.</p>
+<p class="small">The tables cover 37 top-level settings and the selected wave line. New configuration folders start in Diagonal mode at +45° with a 10° tap step, 28 m filming distance and 23 m retreat. Existing files keep their values.</p>
+<div class="find-settings" id="setting-tools" role="search" aria-label="Filter the settings reference">
+<label for="find-setting">Find a setting</label>
+<input type="search" id="find-setting" placeholder="Try yaw, retreat or filming distance" autocomplete="off" aria-controls="setting-list">
+<select id="setting-file" aria-label="Configuration file" aria-controls="setting-list">
+<option value="">All five files</option>
+<option>vt_settings.json</option>
+<option>vt_retreat_settings.json</option>
+<option>vt_rotation_speeds.json</option>
+<option>vt_gimbal_bands.json</option>
+<option>vt_wave_lines.json</option>
+</select>
+<button type="button" id="clear-settings">Clear</button>
+<output id="matches" for="find-setting setting-file" aria-live="polite"></output>
+</div>
+<p id="no-settings" hidden>No matching settings. Try a shorter term or clear the file filter.</p>
+<div id="setting-list">
+<div class="ref-group" id="ref-group-1" data-file="vt_settings.json">
+<div class="flex"><h4 id="ref-label-1">Movement and filming position</h4><code>vt_settings.json</code><a href="#position">Positioning ↑</a></div>
+<table class="ref-table" aria-labelledby="ref-label-1">
+<thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">How it affects tracking</th></tr></thead>
+<tbody>
+<tr id="settings-version" data-setting="version"><th scope="row">File format<code>version</code></th><td class="value">1</td><td>VT accepts version 1 of this file. Changing it blocks Start.</td></tr>
+<tr id="settings-enabled" data-setting="enabled"><th scope="row">Automatic movement<code>enabled</code></th><td class="value">true</td><td>Turns on positioning, retreat eligibility and automatic return. With false, VT can still aim, tilt the camera and detect rides.</td></tr>
+<tr id="settings-mode" data-setting="mode"><th scope="row">Filming mode<code>mode</code></th><td class="value">"diagonal"<small>Folder default</small></td><td>Only <strong>Diagonal</strong> uses <code>positioningAngleDegrees</code> to place the drone at an angle around the surfer. Front measures beachward separation. Sideways measures along the coast. Both ignore the angle.</td></tr>
+<tr id="settings-waveLineId" data-setting="waveLineId"><th scope="row">Selected wave line<code>waveLineId</code></th><td class="value">seaworld<small>a3b59e80-0b62-4962-bd5c-e6f79c205536</small></td><td>The selected profile sets the direction of the coast and the seaward side. The first steady hover fixes the boundary’s location.</td></tr>
+<tr id="settings-filmingSeparationMetres" data-setting="filmingSeparationMetres"><th scope="row">Filming distance<code>filmingSeparationMetres</code></th><td class="value">36 m<small>10–200 m</small></td><td>A larger value puts the planned filming point farther from the surfer. When movement and retreat are on, keep at least 5 m above the retreat threshold.</td></tr>
+<tr id="settings-reapproachMarginMetres" data-setting="reapproachMarginMetres"><th scope="row">Extra gap before approach<code>reapproachMarginMetres</code></th><td class="value">5 m<small>0–200 m</small></td><td>VT starts closing only above 36 + 5 = 41 m when otherwise eligible. Increasing the margin lets the surfer move farther away before another approach. The target stays at 36 m.</td></tr>
+<tr id="settings-maxMovementSpeedMetresPerSecond" data-setting="maxMovementSpeedMetresPerSecond"><th scope="row">Approach and return speed<code>maxMovementSpeedMetresPerSecond</code></th><td class="value">4 m/s<small>0.1–5 m/s</small></td><td>Caps travel on approaches, alignment moves and returns. Raising it can shorten long legs. VT still slows near each waypoint. Retreat has its own speed.</td></tr>
+<tr id="settings-sidewaysSide" data-setting="sidewaysSide"><th scope="row">Sideways position<code>sidewaysSide</code></th><td class="value">"left"</td><td>Select left or right as you face out to sea. Only Sideways mode uses this setting. In Diagonal mode, +35° places the drone on the right even with this value set to left.</td></tr>
+<tr id="settings-alignmentToleranceMetres" data-setting="alignmentToleranceMetres"><th scope="row">Front and Sideways alignment<code>alignmentToleranceMetres</code></th><td class="value">3 m<small>1–20 m</small></td><td>VT corrects sideways drift in Front mode or cross-shore drift in Sideways mode above this error. A larger tolerance allows more drift before a correction.</td></tr>
+<tr id="settings-positioningAngleDegrees" data-setting="positioningAngleDegrees"><th scope="row">Diagonal position<code>positioningAngleDegrees</code></th><td class="value">35°<small>−90° to +90°</small></td><td>With <code>"mode": "diagonal"</code>, 0° places the drone directly beachward of the surfer. Looking out to sea, positive angles place it right and negative angles left. The camera’s yaw offset stays independent. <a id="show-diagonal-35" href="#map">See +35° on the diagram</a>. <a href="#E01">Tap adjustments</a> apply for one session only.</td></tr>
+<tr id="settings-positioningAngleStepDegrees" data-setting="positioningAngleStepDegrees"><th scope="row">Loko tap step<code>positioningAngleStepDegrees</code></th><td class="value">10°<small>0.1°–80°</small></td><td><a href="#E01">E01</a> adds one step for a single and subtracts one for a double. The same value applies in both directions. VT uses 10° if omitted. A step within the alignment tolerance may leave the drone in place.</td></tr>
+<tr id="settings-positioningAngleToleranceDegrees" data-setting="positioningAngleToleranceDegrees"><th scope="row">Diagonal alignment<code>positioningAngleToleranceDegrees</code></th><td class="value">5°<small>0.1°–45°</small></td><td>In Diagonal mode, a +35° target with 5° tolerance allows <strong>+30° through +40°</strong> without an angle-only move. Outside that range VT can plan a correction towards +35°. A distance-triggered approach still targets +35°.</td></tr>
+<tr id="settings-routePlanningAllowanceMetres" data-setting="routePlanningAllowanceMetres"><th scope="row">Diagonal planning clearance<code>routePlanningAllowanceMetres</code></th><td class="value">2 m<small>0–50 m</small></td><td>With retreat enabled, VT plans ordinary legs at least 31 + 2 = 33 m from the saved surfer. More clearance can lengthen or block a route. The live retreat threshold stays at 31 m.</td></tr>
+<tr id="settings-extraPathClearanceMetres" data-setting="extraPathClearanceMetres"><th scope="row">Older clearance setting<code>extraPathClearanceMetres</code></th><td class="value">2 m<small>0–50 m</small></td><td>No effect on tracking in 4.0.10. VT still validates this field. Use <code>routePlanningAllowanceMetres</code> to change Diagonal planning clearance.</td></tr>
+</tbody></table>
+</div>
+<div class="ref-group" id="ref-group-2" data-file="vt_settings.json">
+<div class="flex"><h4 id="ref-label-2">Lineup, rides, return and aiming</h4><code>vt_settings.json</code><a href="#ride">Ride detection ↑</a></div>
+<table class="ref-table" aria-labelledby="ref-label-2">
+<thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">How it affects tracking</th></tr></thead>
+<tbody>
+<tr id="settings-lineupWidthMetres" data-setting="lineupWidthMetres"><th scope="row">Full width of the lineup strip<code>lineupWidthMetres</code></th><td class="value">150 m<small>20–200 m</small></td><td>At 150 m, moving farther than 75 m to either side resets the lineup reference. A narrower strip resets more often. The reset alone starts no movement.</td></tr>
+<tr id="settings-rideStartKmh" data-setting="rideStartKmh"><th scope="row">Ride detection speed<code>rideStartKmh</code></th><td class="value">8 km/h<small>1–100 km/h</small></td><td>Reaching this speed over a 1–2 s sample starts a ride. Lower values can classify paddling as riding. VT rejects speeds above 40 km/h as jumps, so a threshold above 40 cannot trigger a ride.</td></tr>
+<tr id="settings-rideDurationSeconds" data-setting="rideDurationSeconds"><th scope="row">Ride time<code>rideDurationSeconds</code></th><td class="value">20 s<small>1–600 s</small></td><td>Keeps riding yaw active and ordinary positioning suspended for the full period. A longer time delays normal positioning even if the surfer slows. Retreat remains available.</td></tr>
+<tr id="settings-noRideTimeoutSeconds" data-setting="noRideTimeoutSeconds"><th scope="row">Wait before automatic return<code>noRideTimeoutSeconds</code></th><td class="value">6000 s<small>60–7,200 s</small></td><td>The first filming hold or arrival starts a 100-minute timer. Shortening it brings the return forward. A detected ride cancels the timer.</td></tr>
+<tr id="settings-maxExcursionMetres" data-setting="maxExcursionMetres"><th scope="row">Travel limit<code>maxExcursionMetres</code></th><td class="value">800 m<small>10–1,000 m</small></td><td>VT uses a stop distance 1 m inside this radius, measured from the working central point. Reducing it can block routes or return targets.</td></tr>
+<tr id="settings-returnBoundaryStandOffMetres" data-setting="returnBoundaryStandOffMetres"><th scope="row">Return stand-off<code>returnBoundaryStandOffMetres</code></th><td class="value">10 m<small>1–100 m</small></td><td>A higher value moves the return line farther seaward and widens the zone where return needs no travel. It must be below the excursion limit minus 1 m.</td></tr>
+<tr id="settings-yawTargetOffsetDegrees" data-setting="yawTargetOffsetDegrees"><th scope="row">Left or right framing<code>yawTargetOffsetDegrees</code></th><td class="value">0°<small>−180° to +180°</small></td><td>Adds a signed bias to the surfer bearing. +5° turns the nose right and places the surfer farther left in the image. −5° does the reverse. Zero aims at the GPS bearing.</td></tr>
+<tr id="settings-maxYawRateDegreesPerSecond" data-setting="maxYawRateDegreesPerSecond"><th scope="row">Maximum turn rate<code>maxYawRateDegreesPerSecond</code></th><td class="value">15°/s<small>1–30°/s</small></td><td>Caps both yaw curves and navigation turns. Both curves reach 15°/s at 33° of error. Raising this cap alone would leave both curves unchanged.</td></tr>
+<tr id="settings-yawAccelerationDegreesPerSecondSquared" data-setting="yawAccelerationDegreesPerSecondSquared"><th scope="row">Change in turn rate<code>yawAccelerationDegreesPerSecondSquared</code></th><td class="value">8°/s²<small>0.5–30°/s²</small></td><td>A higher value reaches the requested turn rate sooner. A lower value smooths changes but can let the surfer drift farther across the frame. Stop and reversal rules still apply.</td></tr>
+</tbody></table>
+</div>
+<div class="ref-group" id="ref-group-3" data-file="vt_retreat_settings.json">
+<div class="flex"><h4 id="ref-label-3">Retreat</h4><code>vt_retreat_settings.json</code><a href="#retreat">Retreat examples ↑</a></div>
+<table class="ref-table" aria-labelledby="ref-label-3">
+<thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">How it affects tracking</th></tr></thead>
+<tbody>
+<tr id="retreat-version" data-setting="version"><th scope="row">File format<code>version</code></th><td class="value">1</td><td>VT accepts version 1. This field has no effect on movement.</td></tr>
+<tr id="retreat-enabled" data-setting="enabled"><th scope="row">Retreat switch<code>enabled</code></th><td class="value">true</td><td>Allows retreat when main movement is enabled. Turning it off also removes the route clearance checks based on the retreat distance.</td></tr>
+<tr id="retreat-minimumDistanceMetres" data-setting="minimumDistanceMetres"><th scope="row">Retreat threshold<code>minimumDistanceMetres</code></th><td class="value">31 m<small>1–200 m</small></td><td>Retreat starts strictly below this direct horizontal distance, even outside a ride. Raising it starts retreat earlier and enlarges the clearance circle.</td></tr>
+<tr id="retreat-durationSeconds" data-setting="durationSeconds"><th scope="row">Length of each retreat<code>durationSeconds</code></th><td class="value">1 s<small>1–60 s</small></td><td>A period runs for this long even if the gap opens. Increasing it can carry the drone farther before VT decides whether to repeat. Control and boundary limits still apply.</td></tr>
+<tr id="retreat-speedMetresPerSecond" data-setting="speedMetresPerSecond"><th scope="row">Backward speed<code>speedMetresPerSecond</code></th><td class="value">2 m/s<small>0.1–5 m/s</small></td><td>A higher request backs away faster along the current aircraft heading. The boundary can reduce the request to zero. At 2 m/s for 1 s, the nominal travel is 2 m per period.</td></tr>
+<tr id="retreat-comeToMeCooldownSeconds" data-setting="comeToMeCooldownSeconds"><th scope="row">Wait after retreat<code>comeToMeCooldownSeconds</code></th><td class="value">5 s<small>0–60 s</small></td><td>Delays ordinary movement and return after the final retreat period. A longer wait can prevent an immediate approach. A new close encounter can interrupt the wait.</td></tr>
+<tr id="retreat-maxStartsWithoutFreshGps" data-setting="maxStartsWithoutFreshGps"><th scope="row">Retreats on an old fix<code>maxStartsWithoutFreshGps</code></th><td class="value">1<small>0–100, whole numbers</small></td><td>Counts new retreat starts and repeats without fresh GPS. Zero prevents starting another period on old data. A newer valid fix restores the allowance.</td></tr>
+</tbody></table>
+</div>
+<div class="ref-group" id="ref-group-4" data-file="vt_rotation_speeds.json">
+<div class="flex"><h4 id="ref-label-4">Yaw speed curves</h4><code>vt_rotation_speeds.json</code><a href="#yaw-rates">Yaw calculation ↑</a></div>
+<table class="ref-table" aria-labelledby="ref-label-4">
+<thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">How it affects tracking</th></tr></thead>
+<tbody>
+<tr id="rotation-version" data-setting="version"><th scope="row">File format<code>version</code></th><td class="value">1</td><td>VT accepts version 1. The two curves below set how strongly VT reacts to heading error.</td></tr>
+<tr id="rotation-normal" data-setting="normal"><th scope="row">Normal yaw<code>normal</code><code>headingErrorDeg → speedDegPerSec</code></th><td class="value"><span class="pairs"><span>0°</span><span>→</span><span>0°/s</span><span>3°</span><span>→</span><span>0°/s</span><span>5°</span><span>→</span><span>3°/s</span><span>10°</span><span>→</span><span>3.5°/s</span><span>20°</span><span>→</span><span>8.5°/s</span><span>33°</span><span>→</span><span>15°/s</span></span><small>2–32 points</small></td><td>Used outside a ride and for return alignment. VT requests zero rotation within 3° of the target. Raise the speeds above 3° for faster corrections at the corresponding errors.</td></tr>
+<tr id="rotation-riding" data-setting="riding"><th scope="row">Riding yaw<code>riding</code><code>headingErrorDeg → speedDegPerSec</code></th><td class="value"><span class="pairs"><span>0°</span><span>→</span><span>0°/s</span><span>3°</span><span>→</span><span>0°/s</span><span>5°</span><span>→</span><span>8.5°/s</span><span>10°</span><span>→</span><span>8.5°/s</span><span>20°</span><span>→</span><span>8.5°/s</span><span>33°</span><span>→</span><span>15°/s</span></span><small>2–32 points</small></td><td>Used for surfer aiming during a detected ride. At 5° error the curve asks for 8.5°/s versus 3°/s in Normal mode. Faster corrections can increase overshoot. The yaw cap and acceleration still apply.</td></tr>
+</tbody></table>
+<p class="ref-rule">Each pair shows heading error → requested turn rate. VT interpolates between points. The first point must be 0° → 0°/s. Errors must rise up to 180°, speeds must stay level or rise within 0–30°/s, and Normal must include 3° → 0°/s.</p>
+</div>
+<div class="ref-group" id="ref-group-5" data-file="vt_gimbal_bands.json">
+<div class="flex"><h4 id="ref-label-5">Gimbal tilt</h4><code>vt_gimbal_bands.json</code><a href="#gimbal">Band changes ↑</a></div>
+<table class="ref-table" aria-labelledby="ref-label-5">
+<thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">How it affects tracking</th></tr></thead>
+<tbody>
+<tr id="gimbal-bufferMetres" data-setting="bufferMetres"><th scope="row">Outward switching buffer<code>bufferMetres</code></th><td class="value">5 m<small>0–100 m</small></td><td>Delays changes only as the gap grows. For the 33 m boundary, VT switches out above 38 m and back in below 33 m. A larger buffer keeps the steeper pitch longer on the way out.</td></tr>
+<tr id="gimbal-bands" data-setting="bands"><th scope="row">Distance and pitch<code>bands</code><code>maxDistanceMetres → pitchDegrees</code></th><td class="value"><span class="pairs"><span>10 m</span><span>→</span><span>−45°</span><span>20 m</span><span>→</span><span>−40°</span><span>33 m</span><span>→</span><span>−33°</span><span>40 m</span><span>→</span><span>−30°</span><span>50 m</span><span>→</span><span>−20°</span><span>null</span><span>→</span><span>−12°</span></span><small>1–32 bands</small></td><td>Each upper distance selects the pitch beside it on first use. A more negative pitch points down farther and moves the surfer up in the image. The final null covers all greater distances.</td></tr>
+</tbody></table>
+<p class="ref-rule">Each pair shows the upper distance → target pitch. Distances must increase from above zero to at most 10,000 m, with null last. Pitches can range from −90° to 0°. VT also respects the camera’s pitch limits.</p>
+</div>
+<div class="ref-group" id="ref-group-6" data-file="vt_wave_lines.json">
+<div class="flex"><h4 id="ref-label-6">Wave line library</h4><code>vt_wave_lines.json</code><a href="#map">Boundary diagram ↑</a></div>
+<table class="ref-table" aria-labelledby="ref-label-6">
+<thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">How it affects tracking</th></tr></thead>
+<tbody>
+<tr id="wave-version" data-setting="version"><th scope="row">File format<code>version</code></th><td class="value">1</td><td>VT accepts version 1 of the wave line library.</td></tr>
+<tr id="wave-waveLines" data-setting="waveLines"><th scope="row">Saved profiles<code>waveLines</code></th><td class="value">4 profiles<small>Up to 100 profiles</small></td><td>The folder contains vc2, home, ovalrob2, <strong>seaworld</strong>. The rows below describe the selected profile, seaworld.</td></tr>
+<tr id="wave-id" class="profile-field" data-setting="id"><th scope="row">Profile identifier<code>id</code></th><td class="value">a3b59e80-0b62-4962-bd5c-e6f79c205536</td><td>Must be unique. VT matches it to <code>waveLineId</code> in the main settings. A missing match blocks Start with movement enabled.</td></tr>
+<tr id="wave-name" class="profile-field" data-setting="name"><th scope="row">Display name<code>name</code></th><td class="value">seaworld</td><td>Helps you choose the right location. Renaming a profile keeps its geometry and ID.</td></tr>
+<tr id="wave-pointA" class="profile-field" data-setting="pointA,pointB"><th scope="row">Wave line endpoints<code>pointA</code><code>pointB</code><code>latitude, longitude</code></th><td class="value">A · -27.95062, 153.42910<small>B · -27.95108, 153.42910</small></td><td>The direction from A to B defines the alongshore axis. Each point contains latitude and longitude. Keep the points 30 m to 10 km apart.</td></tr>
+<tr id="wave-seaSide" class="profile-field" data-setting="seaSide"><th scope="row">Sea direction<code>seaSide</code></th><td class="value">leftOfAToB</td><td>From A to B the saved line heads south. Left of that direction is east, so VT treats east as seaward. Reversing the endpoints requires flipping the side.</td></tr>
+<tr id="wave-captureMethod" class="profile-field" data-setting="captureMethod"><th scope="row">Source of the points<code>captureMethod</code></th><td class="value">lora</td><td>Records lora or manual. Both use the same geometry for tracking.</td></tr>
+<tr id="wave-capturedAt" class="profile-field" data-setting="capturedAt"><th scope="row">Capture time<code>capturedAt</code></th><td class="value">2026-10-30<small>13:48:47 AEST</small></td><td>Records when the profile was created. Its age does not change tracking.</td></tr>
+<tr id="wave-quality-pointAFixes" class="profile-field" data-setting="quality.pointAFixes,quality.pointBFixes"><th scope="row">Samples at A and B<code>quality.pointAFixes</code><code>quality.pointBFixes</code></th><td class="value">A · 10, B · 10<small>0–10,000 each</small></td><td>Records how many GPS fixes contributed to each endpoint. These counts describe the capture and do not change live tracking.</td></tr>
+<tr id="wave-quality-pointAScatterMetres" class="profile-field" data-setting="quality.pointAScatterMetres,quality.pointBScatterMetres"><th scope="row">GPS spread at A and B<code>quality.pointAScatterMetres</code><code>quality.pointBScatterMetres</code></th><td class="value">Both &lt; 0.001 m<small>0–100 m each</small></td><td>Describes how far the captured fixes spread around their mean. Live tracking uses the saved coordinates. Manual entry records zero for both spread and sample counts.</td></tr>
+</tbody></table>
+<p class="ref-rule">The coordinates are rounded to five decimal places. VT uses the full values in the selected profile. The wave line sets orientation. The session’s first central point sets the boundary.</p>
+</div>
+</div>
+</div>
+<h3 id="flight-logs">Check the active configuration</h3>
+<p>In the overflow menu, open <strong>Details</strong> for the current reason and telemetry. Enable <strong>Full Log</strong> before Start for per-cycle records and the session configuration. VT writes JSONL files under <code>Download/CAM3</code>. Minimal logging keeps selected diagnostics.</p>
+<h3>How to investigate one video frame</h3>
+<ol>
+<li><strong>Find the time and fix.</strong> Match the recording time to <code>lora_packet</code>, then check for <code>lora_no_fix</code>. Match <code>lora_tap</code> to <code>tap_positioning</code> by device, boot and event number. Use the session’s logged settings to interpret the thresholds.</li>
+<li><strong>Check movement first.</strong> Compare <code>movement_cycle</code> and <code>retreat_cycle</code> for the phase, reason, distance, boundary and cooldown. Check the saved destination if an approach was already active.</li>
+<li><strong>Check yaw.</strong> In <code>aiming_cycle</code>, compare <code>subjectBearingDeg</code> with <code>targetAimingHeadingDeg</code> and <code>appliedYawOffset</code>. The raw <code>relativeBearingDeg</code> can differ from <code>remainingAngleDeg</code>, the error to the adjusted target.</li>
+<li><strong>Check what actually went out.</strong> Match the session and cycle. Look at <code>submitted</code> and <code>yaw_command</code>. A computed command may have failed a final input or control check. Submission alone cannot prove actual aircraft motion.</li>
+<li><strong>Check tilt in order.</strong> Compare <code>gimbal_band_switch</code>, <code>gimbal_pitch_command</code>, <code>gimbal_pitch_result</code> and <code>gimbal_pitch_reached</code>. An accepted request can precede the measured angle by several frames.</li>
+</ol>
+</section>
+<footer><span>VT 4.0.10 · Build 33 &nbsp; / &nbsp; Offline guide. The examples do not control VT or edit its files.</span><a href="#top">Back to top ↑</a></footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function attr(id, options) {
+  for (const [name, value] of Object.entries(options)) $(id).setAttribute(name, value);
+}
+function label(id, value) { $(id).textContent = value; }
+// The table is static so all defaults are also available without JavaScript.
+const settingGroups = Array.from(document.querySelectorAll('#settings .ref-group'));
+const settingTerms = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const indexedSettings = settingGroups.map(group => ({
+  group,
+  rows:Array.from(group.querySelectorAll('tbody tr'), row => ({
+    row,
+    text:settingTerms(group.dataset.file+' '+group.querySelector('h4').textContent+' '+row.textContent)
+  }))
+}));
+function filterSettings(event) {
+  const words = $('find-setting').value.trim().split(/\s+/).map(settingTerms).filter(Boolean);
+  const file = $('setting-file').value;
+  let count = 0, total = 0;
+  for (const {group,rows} of indexedSettings) {
+    const inFile = !file || group.dataset.file === file;
+    let visible = 0;
+    for (const {row,text} of rows) {
+      row.hidden = !inFile || !words.every(term => text.includes(term));
+      if (!row.hidden) visible++;
+    }
+    group.hidden = !visible;
+    count += visible;
+    total += rows.length;
+  }
+  label('matches', count+' of '+total+' rows');
+  $('no-settings').hidden = count !== 0;
+  if (event && $('setting-tools').getBoundingClientRect().top <= 1) $('settings').scrollIntoView();
+}
+$('find-setting').addEventListener('input', filterSettings);
+$('setting-file').addEventListener('change', filterSettings);
+$('clear-settings').addEventListener('click', () => {
+  $('find-setting').value = '';
+  $('setting-file').value = '';
+  filterSettings(true);
+  $('find-setting').focus({preventScroll:true});
+});
+filterSettings();
+
+function choices(group, key, render) {
+  const buttons = Array.from($(group).querySelectorAll('button'));
+  function select(button) {
+    for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+    render(Number(button.dataset[key]));
+  }
+  for (const item of buttons) item.addEventListener('click', () => select(item));
+  select(buttons.find(item => item.getAttribute('aria-pressed') === 'true'));
+}
+$('print').addEventListener('click', () => window.print());
+for (const heading of document.querySelectorAll('section:not(#map) h2')) {
+  const link = document.createElement('a');
+  link.href = '#top';
+  link.className = 'up';
+  link.textContent = '↑';
+  link.title = 'Back to contents';
+  link.setAttribute('aria-label',link.title);
+  heading.append(link);
+}
+
+choices('positions', 'angle', angle => {
+  const radians = angle * Math.PI / 180;
+  const x = 380 + 112 * Math.sin(radians), y = 148 + 112 * Math.cos(radians);
+  const side = Math.sign(angle) || 1, left = angle < 0;
+  attr('drone', { transform:'translate('+x+' '+y+') rotate('+(-angle)+')' });
+  attr('leg', { d:'M380 148L'+x+' '+y });
+  attr('droneText', { x:x+side*24, y:y+6, 'text-anchor':left?'end':'start' });
+  attr('legValue', { x:(380+x)/2+(angle===0?14:side*3), y:(148+y)/2+(angle===0?5:29), 'text-anchor':angle===0?'start':'middle' });
+  const sideName = left?'left':'right';
+  if (angle === 0) {
+    label('where','Front · 28 m towards the beach from the surfer');
+    label('why','The drone sits between the surfer and the beach. Its nose points out to sea with zero aiming offset.');
+  } else if (Math.abs(angle) === 90) {
+    label('where','Sideways · 28 m to the '+sideName+' of the surfer');
+    label('why','Look out to sea to identify the '+sideName+' side. The drone sits along the wave line’s direction, level with the surfer.');
+  } else {
+    const beachward = (28*Math.cos(radians)).toFixed(1);
+    const alongshore = (28*Math.abs(Math.sin(radians))).toFixed(1);
+    label('where','Diagonal '+(left?'−':'+')+Math.abs(angle)+'° · 28 m from the surfer');
+    label('why','The drone is about '+beachward+' m beachward and '+alongshore+' m to the '+sideName+'. '+(angle===35?'With a 5° tolerance, +30° through +40° needs no angle-only correction.':'Changing sides can require a detour. The filming angle does not set the yaw offset.'));
+  }
+});
+$('show-diagonal-35').addEventListener('click', () => {
+  document.querySelector('#positions [data-angle="35"]').click();
+});
+
+function distanceDecision() {
+  const target = Number($('preset').value), threshold = target-5, start = target+5;
+  const d = Number($('metres').value), pct = n => (n-10)*100/45;
+  $('near').style.width = pct(threshold)+'%';
+  $('still').style.left = pct(threshold)+'%';
+  $('still').style.width = (pct(start)-pct(threshold))+'%';
+  $('far').style.width = (100-pct(start))+'%';
+  for (const [id, n] of Object.entries({low:threshold,mid:target,high:start,mark:d})) {
+    $(id).style.left = pct(n)+'%';
+    if (id !== 'mark') label(id, n+' m');
+  }
+  label('metreValue', d+' m');
+  attr('metres', {'aria-valuetext':d+' metres'});
+  let outcome, reason;
+  if (d < threshold) {
+    outcome='Request retreat';
+    reason='The gap is '+(threshold-d)+' m below the '+threshold+' m trigger. The boundary can still reduce or block backward travel.';
+  } else if (d > start) {
+    outcome='Plan an approach to '+target+' m';
+    reason='The gap exceeds '+start+' m. VT plans to close '+(d-target)+' m towards the saved filming point if the route is allowed.';
+  } else {
+    outcome='Hold position';
+    reason='Retreat starts below '+threshold+' m. A new approach starts above '+start+' m. '+(d===target?'The drone is at the filming target.':d===threshold||d===start?'Exactly on this threshold, VT holds.':'The gap is inside the hold range.');
+  }
+  label('decision',outcome);
+  label('explanation',reason);
+}
+$('metres').addEventListener('input',distanceDecision);
+$('preset').addEventListener('change',distanceDecision);
+distanceDecision();
+
+choices('backward','back',angle => {
+  const r = angle*Math.PI/180, towardBeach = Math.cos(r);
+  const speed = towardBeach>1e-6 ? Math.min(5, (2.5-0.5)/towardBeach) : 5;
+  const dx = speed*26*Math.sin(r), dy = speed*26*towardBeach;
+  attr('backNose',{transform:'translate(380 146) rotate('+(-angle)+')'});
+  attr('backLine',{d:'M380 146L'+(380+dx)+' '+(146+dy)});
+  attr('backSpeed',{x:angle===90?450:413+dx,y:angle===90?128:146+dy/2+3});
+  label('backSpeed',Number(speed.toFixed(2))+' m/s');
+  label('backResult',angle<90?'Slowing · 2 m of beachward room':'Allowed · full 5 m/s request');
+  label('backReason',angle===0?'The tail points straight at the beach. VT limits the request to 2 m/s to leave the 0.5 m reserve.':
+    angle===45?'At 45°, 2.83 m/s backwards gives about 2 m/s towards the beach and 2 m/s along the coast.':
+    angle===90?'The tail points along the coast. The command uses none of the beachward room.':
+    'The tail points out to sea. The command increases the distance from the boundary.');
+});
+
+choices('aimChoices','offset',offset => {
+  const right = offset>0, noun = right?'right':'left', frame = right?'left':'right';
+  const heading = (358+offset+360)%360;
+  const lo = (heading+357)%360, hi = (heading+3)%360;
+  const signed = offset<0?'−5°':offset>0?'+5°':'0°';
+  attr('yawNose',{transform:'rotate('+(offset*3)+' 200 204)'});
+  label('aimHeadline',signed+' · '+(offset?'turn '+noun+' of the surfer':'aim at the surfer'));
+  label('aimCopy',offset?'The surfer moves '+frame+' of centre in the picture, leaving more space on the '+noun+'.':'The intended framing puts the surfer in the centre.');
+  label('aimMath','Bearing 358° '+(offset<0?'− 5°':'+ '+offset+'°')+' → heading '+heading+'°');
+  label('aimStop','Normal stop window '+lo+'° to '+hi+'°'+(lo>hi?' across north.':'.'));
+});
+
+choices('returns','sea',sea => {
+  const moving = sea>10 || sea<0;
+  const goalX = sea>10?310+90*10/sea:400;
+  const y = 230-4.5*sea, dx=goalX-400, dy=185-y;
+  const len=Math.hypot(dx,dy), angle = moving?Math.atan2(-dx,dy)*180/Math.PI:0;
+  attr('returnDrone',{transform:'translate(400 '+y+') rotate('+angle+')'});
+  attr('returnText',{y:y+6});
+  label('returnText','Drone · '+(sea<0?'−':'+')+Math.abs(sea)+' m');
+  attr('extension',{visibility:sea>10?'visible':'hidden'});
+  attr('returnGoal',{visibility:moving?'visible':'hidden'});
+  attr('goalPoint',{cx:goalX});
+  attr('goalText',{x:goalX+18});
+  attr('travel',{visibility:moving?'visible':'hidden',d:'M400 '+y+'L'+(goalX-10*dx/len)+' '+(185-10*dy/len)});
+  if (sea>10) {
+    label('returnHeadline','Follow the line towards first central');
+    label('returnCopy','From +40 m seaward and 20 m alongshore, VT saves the point +10 m seaward and 5 m alongshore. The planned leg is about 33.5 m.');
+  } else if (sea<0) {
+    label('returnHeadline','Recover straight out to sea');
+    label('returnCopy','From 8 m beachward, the nearest point on the return line is 18 m seaward. The drone keeps its 20 m alongshore offset.');
+  } else {
+    label('returnHeadline','Reset here · no return travel');
+    label('returnCopy','At +5 m the drone is already between the boundary and the return line. VT completes the reset and can reassess ordinary positioning.');
+  }
+});
+
+// Keep labels legible on a narrow screen while preserving the scale of the geometry.
+const narrow = window.matchMedia('(max-width: 620px)');
+function fitMaps() {
+  const small = narrow.matches;
+  attr('shore',{viewBox:small?'98 0 564 402':'0 0 760 402'});
+  attr('returnChart',{viewBox:small?'66 0 566 314':'0 0 740 314'});
+  attr('retreatPlot',{viewBox:small?'98 0 564 258':'0 0 760 258'});
+  for (const id of ['shore','returnChart','retreatPlot']) {
+    const map=$(id);
+    map.style.fontSize=small?'20px':'17px';
+    for (const t of map.querySelectorAll('.axis')) t.style.fontSize=small?'18px':'14px';
+    for (const t of map.querySelectorAll('[data-left]')) t.setAttribute('x',small?(id==='returnChart'?87:117):t.dataset.left);
+  }
+}
+narrow.addEventListener('change',fitMaps);
+fitMaps();
+</script>
+</body>
+</html>

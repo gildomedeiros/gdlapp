@@ -102,7 +102,7 @@ public final class Vt40Test {
         Path dir=Paths.get(assets);String settings=Files.readString(dir.resolve("vt_settings.json"));
         RetreatSettings retreat=RetreatSettings.defaults();VtSettingsConfig c=VtSettingsConfig.parse(settings,retreat);near(28,c.movement.filmingDistance,"new default respects23+5");
         fails(()->VtSettingsConfig.parse(settings.replace("28","27"),retreat),"filming below retreat+5 rejected");
-        fails(()->VtSettingsConfig.parse(settings.replace("\"front\"","\"other\""),retreat),"invalid mode rejected");
+        fails(()->VtSettingsConfig.parse(settings.replace("\"diagonal\"","\"other\""),retreat),"invalid mode rejected");
         fails(()->VtSettingsConfig.parse(settings.replace("\"enabled\": true","\"enabled\": \"true\""),retreat),"boolean string rejected");
         fails(()->VtSettingsConfig.parse(settings.replace("\"version\": 1","\"version\":1,\"version\":1"),retreat),"duplicate JSON key rejected");
         List<WaveLineLibrary.Profile> list=new ArrayList<>();list.add(new WaveLineLibrary.Profile("beach","Beach",shore(),"manual","2026-10-03",0,0,0,0));
@@ -116,8 +116,8 @@ public final class Vt40Test {
         files.put("vt_wave_lines.json","{\"version\":1,\"waveLines\":[]}");
         try{VtSessionConfig.load40(files::get);throw new AssertionError("empty library accepted");}catch(VtSessionConfig.WaveLineSetupRequired expected){check(expected.getMessage().contains("No saved wave lines"),"empty library gives capture action");}
         files.put("vt_settings.json",chosen);files.put("vt_wave_lines.json",library);
-        VtSessionConfig snapshot=VtSessionConfig.load40(files::get);check(snapshot.positioning.mode.equals("front"),"all five configs validate preset");
-        files.put("vt_settings.json",chosen.replace("\"front\"","\"sideways\""));check(snapshot.positioning.mode.equals("front"),"loaded session immutable after file edit");
+        VtSessionConfig snapshot=VtSessionConfig.load40(files::get);check(snapshot.positioning.mode.equals("diagonal"),"all five configs validate preset");
+        files.put("vt_settings.json",chosen.replace("\"diagonal\"","\"sideways\""));check(snapshot.positioning.mode.equals("diagonal"),"loaded session immutable after file edit");
         check(VtSessionConfig.load40(files::get).positioning.mode.equals("sideways"),"next load applies sideways");
         files.remove("vt_wave_lines.json");fails(()->VtSessionConfig.load40(files::get),"missing library blocks Start");
     }

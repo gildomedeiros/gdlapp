@@ -8,7 +8,7 @@ $test = Join-Path $projectRoot "SampleCode-V5/android-sdk-v5-uxsdk/src/test/java
 $output = Join-Path $projectRoot 'build/aiming-tests'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 # CAM3 v2.2: Exercise the shared flight-mode classification with the state-machine tests.
-& "$JavaHome/bin/javac.exe" -d $output "$source/RotationSpeedCurve.java" "$source/TranslationSpeedAllowance.java" "$source/RetreatSettings.java" "$source/RetreatController.java" "$source/ComeToMeSettings.java" "$source/ComeToMeController.java" "$source/AngleRoutePlanner.java" "$source/WaveLineGeometry.java" "$source/WaveLinePositioning.java" "$source/WaveLineCapture.java" "$source/FullLogOpenPolicy.java" "$source/YawAimingMath.java" "$source/AimingFlightModes.java" "$source/AimingSession.java" "$source/SurferYawController.java" "$source/RideDetector.java" "$source/LoRaTelemetry.java" (Join-Path (Split-Path $test) "LoRaTelemetryTest.java") $test
+& "$JavaHome/bin/javac.exe" -d $output "$source/RotationSpeedCurve.java" "$source/TranslationSpeedAllowance.java" "$source/RetreatSettings.java" "$source/RetreatController.java" "$source/ComeToMeSettings.java" "$source/ComeToMeController.java" "$source/AngleRoutePlanner.java" "$source/WaveLineGeometry.java" "$source/WaveLinePositioning.java" "$source/WaveLineCapture.java" "$source/FullLogOpenPolicy.java" "$source/YawAimingMath.java" "$source/AimingFlightModes.java" "$source/AimingSession.java" "$source/SurferYawController.java" "$source/RideDetector.java" "$source/LoRaTelemetry.java" "$source/LoRaInput.java" "$source/TapPositioning.java" "$source/FullSessionLog.java" (Join-Path (Split-Path $test) "LoRaTelemetryTest.java") $test
 if ($LASTEXITCODE -ne 0) { throw 'Aiming tests did not compile' }
 & "$JavaHome/bin/java.exe" -cp $output 'dji.v5.ux.sample.showcase.defaultlayout.aiming.AimingSessionTest'
 if ($LASTEXITCODE -ne 0) { throw 'Aiming tests failed' }
@@ -43,7 +43,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Diagnostic tests failed' }
 
 # CAM3 v2.5: Verify real session writes, boundaries, overflow/failure behavior and minimal policy.
 $fullTest = Join-Path (Split-Path $test) 'FullSessionLogTest.java'
-& "$JavaHome/bin/javac.exe" -cp $output -d $output "$source/FullSessionLog.java" "$source/MinimalLogPolicy.java" $fullTest
+& "$JavaHome/bin/javac.exe" -cp $output -d $output "$source/MinimalLogPolicy.java" $fullTest
 if ($LASTEXITCODE -ne 0) { throw 'Full log tests did not compile' }
 & "$JavaHome/bin/java.exe" -cp $output 'dji.v5.ux.sample.showcase.defaultlayout.aiming.FullSessionLogTest' $output
 if ($LASTEXITCODE -ne 0) { throw 'Full log tests failed' }
@@ -258,3 +258,17 @@ $rows409=@($v409 | Where-Object event -eq 'aiming_cycle')
 if($header409.version -ne '4.0.9-test' -or $rows409.Count -ne 5 -or $rows409[0].appliedYawOffset -ne 5 -or $rows409[0].subjectBearingDeg -ne 0 -or $rows409[0].targetAimingHeadingDeg -ne 5 -or $rows409[0].remainingAngleDeg -ne 5 -or $rows409[1].appliedYawOffset -ne -5 -or $rows409[1].targetAimingHeadingDeg -ne 355 -or $rows409[2].appliedYawOffset -ne 0 -or $null -ne $rows409[2].targetAimingHeadingDeg -or $rows409[3].appliedYawOffset -ne 0 -or $null -ne $rows409[3].targetAimingHeadingDeg -or $rows409[4].aimingMode -ne 'return' -or $rows409[4].appliedYawOffset -ne 0 -or $null -ne $rows409[4].targetAimingHeadingDeg){throw 'VT409 independent yaw-offset log validation failed'}
 Write-Output 'PASS: independent JSON parser verifies VT409 version, signed offsets, original/adjusted headings and inactive/navigation reset'
 
+# VT 4.0.10: real Loko records, receipt-time pairing and guarded diagonal replanning.
+& "$JavaHome/bin/javac.exe" -cp "$output;$gsonJar" -d $output (Join-Path (Split-Path $test) 'Vt410Test.java')
+if ($LASTEXITCODE -ne 0) { throw 'VT410 compile failed' }
+& "$JavaHome/bin/java.exe" -cp "$output;$gsonJar" 'dji.v5.ux.sample.showcase.defaultlayout.aiming.Vt410Test' (Join-Path $projectRoot 'SampleCode-V5/android-sdk-v5-uxsdk/src/main/assets') $output
+if ($LASTEXITCODE -ne 0) { throw 'VT410 tests failed' }
+$v410 = @(Get-Content (Join-Path $output 'vt410-log.jsonl') | ForEach-Object { $_ | ConvertFrom-Json })
+$tap410 = @($v410 | Where-Object event -eq 'tap_positioning')
+$move410 = @($v410 | Where-Object event -eq 'movement_cycle')[0]
+if ($tap410.Count -ne 2 -or $tap410[0].status -ne 'pending' -or $tap410[1].status -ne 'accepted' -or
+    $tap410[1].gesture -ne 'PAIRED_SINGLE' -or $tap410[1].firstEventNumber -ne 1 -or $tap410[1].eventNumber -ne 2 -or
+    [math]::Abs($tap410[1].newTargetDegrees-25) -gt .001 -or $move410.positioningAngleStepDegrees -ne 10 -or
+    $move410.tapPending -ne $false -or $move410.tapPositioningRoute -ne $true -or
+    [math]::Abs($move410.positioningAngleDegrees-25) -gt .001) { throw 'VT410 gesture/route log validation failed' }
+Write-Output 'PASS: independent JSON parser verifies VT410 paired taps and live route target'

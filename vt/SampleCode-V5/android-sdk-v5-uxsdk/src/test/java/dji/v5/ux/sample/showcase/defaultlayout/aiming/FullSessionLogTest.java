@@ -14,7 +14,7 @@ public final class FullSessionLogTest {
         check(!log.busy(), "Writer did not settle");
     }
     private static LoRaTelemetry packet(long seq) {
-        return LoRaTelemetry.parse("RX,GPS,"+seq+","+(seq*500)+",-28.1,153.2,9,0.8,-100,2.5,0");
+        return LoRaTelemetry.parse("RX,GPS,"+seq+","+(seq*500)+",-28.1,153.2,9,0.8,-100,2.5,0,1,4219");
     }
     public static void main(String[] args) throws Exception {
         List<ByteArrayOutputStream> files = new ArrayList<>();

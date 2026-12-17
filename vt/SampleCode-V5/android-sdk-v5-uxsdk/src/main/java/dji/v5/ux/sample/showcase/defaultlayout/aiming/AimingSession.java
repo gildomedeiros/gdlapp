@@ -20,6 +20,8 @@ public final class AimingSession {
             sendYaw(yaw);
         }
         default WaveLinePositioning positioningSettings() {return null;}
+        default LoRaInput tapInput() {return null;}
+        default void tapDecision(TapPositioning.Decision decision) { }
         default void sendMotion(double yaw,double forward,double right) {
             if(right!=0)throw new IllegalStateException("Lateral translation port not implemented");sendMotion(yaw,forward);
         }
@@ -214,7 +216,11 @@ public final class AimingSession {
         return !port.controlLost() && enableSucceeded && advancedRequested && a != beforeAdvanced && a.enabled && a.advanced
                 && (a.owner == Owner.MSDK || (a.owner == Owner.UNKNOWN && !observedMsdk));
     }
-    public AimingSession(Port port) { this.port = port; movement.outcomeListener=port::journeyOutcome; }
+    public AimingSession(Port port) {
+        this.port = port;
+        movement.outcomeListener=port::journeyOutcome;
+        movement.taps.listener=port::tapDecision;
+    }
     public State state() { return state; }
     public String reason() { return reason; }
     // CAM3 v2.1: Expose session identity for correlating callbacks and readiness snapshots.
@@ -293,6 +299,7 @@ public final class AimingSession {
         appliedYawOffset=0; targetAimingHeadingDeg=Double.NaN;
         cycleMultiplier=1; cycleRequestedYaw=Double.NaN; cycleRequestedForward=cycleRequestedRight=0; cycleDecision="no_command";
         try {
+            movement.taps.beginTick(port.tapInput(),movement,state,maySendYaw(),retreat,cycleAt);
             if (state == State.STOPPING || state == State.RELEASE_UNCONFIRMED) {
                 settleRelease(); return;
             }
@@ -461,6 +468,9 @@ public final class AimingSession {
         // CAM3 v2.1: Record loop exceptions before the same fail-safe stop path.
         } catch (RuntimeException ex) {
             diagnostic("loop_exception", ex.getClass().getSimpleName()); stopAiming("sdk_error");
+        } finally {
+            // A skipped diagonal planning cycle must never defer a tap until a later stage.
+            movement.taps.endTick(movement,state,retreat,port.now());
         }
     }
     public void stopAiming(String why) {

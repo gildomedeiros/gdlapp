@@ -60,6 +60,10 @@ public final class YawAimingController implements AimingSession.Port {
     private double lastSubmittedForward,lastSubmittedRight;
     private volatile WaveLinePositioning positioningConfig;
     @Override public WaveLinePositioning positioningSettings(){return positioningConfig;}
+    @Override public LoRaInput tapInput(){return usePhone || !foreground || yielding ? null : lora.tapInput();}
+    @Override public void tapDecision(TapPositioning.Decision decision) {
+        decision.record(fullLog,session.sessionId(),session.cycleId);
+    }
     private volatile ComeToMeSettings movementConfig=ComeToMeSettings.defaults();
     // VT 3.5: Separate persisted retreat controls; existing movement preferences are untouched.
     private volatile RetreatSettings retreatConfig=RetreatSettings.defaults();
@@ -121,9 +125,10 @@ public final class YawAimingController implements AimingSession.Port {
     private AimingSession.Fix getTargetFix() { return usePhone ? phone.getLatestFix() : lora.getLatestFix(); }
     public String targetSummary(AimingSession.Fix fix, long at) {
         String source = usePhone ? "Phone GPS" : "LoRa GPS";
-        return fix == null ? source + " unavailable - see Details"
-                : String.format(java.util.Locale.US, "%s - %.1f s old - Gimbal distance tilt", source, Math.max(0, at - fix.time) / 1000.0)
-                + (usePhone ? "" : "\n" + lora.signalSummary());
+        String battery = usePhone ? "" : " · " + lora.batterySummary();
+        if (fix == null) return source + " unavailable" + battery + " - see Details";
+        return String.format(java.util.Locale.US, "%s - %.1f s old", source, Math.max(0, at - fix.time) / 1000.0)
+                + battery + " - Gimbal distance tilt" + (usePhone ? "" : "\n" + lora.signalSummary());
     }
     private final VtCameraControl camera;
     private final AircraftAimingTelemetry aircraft;
@@ -376,7 +381,7 @@ public final class YawAimingController implements AimingSession.Port {
                 String retreatStatus=session.retreat.summary(now());
                 if(!retreatStatus.isEmpty()) { movementScreen=retreatStatus; movementDetails+="\n"+retreatStatus; }
                 if(state==AimingSession.State.OFF || state==AimingSession.State.STOPPED)
-                    movementScreen="VT 4.0 · JSON configuration loads on Start";
+                    movementScreen="VT 4.0.10 · JSON configuration loads on Start";
                 if(state==AimingSession.State.PAUSED) movementScreen="Come to me: PAUSED — "+session.reason();
                 aimingScreen=state==AimingSession.State.AIMING
                         ? (session.movement.returning() ? "Aiming: holding return heading"

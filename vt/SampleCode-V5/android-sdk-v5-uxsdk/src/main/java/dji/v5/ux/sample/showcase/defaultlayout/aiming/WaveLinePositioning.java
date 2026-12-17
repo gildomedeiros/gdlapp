@@ -2,6 +2,8 @@ package dji.v5.ux.sample.showcase.defaultlayout.aiming;
 
 /** Immutable session preset. Positive separation is on the selected filming side. */
 public final class WaveLinePositioning {
+    static final double DEFAULT_STEP=10;
+    public final double positioningAngleStepDegrees;
     public final WaveLineGeometry shore;
     public final String mode,side,waveLineId;
     public final double axisNorth,axisEast,otherNorth,otherEast,tolerance,retreatRadius,angleDegrees,angleTolerance,extraClearance,excursionStop,planningAllowance;
@@ -14,6 +16,12 @@ public final class WaveLinePositioning {
     }
     public WaveLinePositioning(WaveLineGeometry shore,String id,String mode,String side,double tolerance,double retreatRadius,
             double angle,double angleTolerance,double extra,double excursionStop,double planningAllowance) {
+        this(shore,id,mode,side,tolerance,retreatRadius,angle,angleTolerance,extra,excursionStop,planningAllowance,DEFAULT_STEP);
+    }
+    WaveLinePositioning(WaveLineGeometry shore,String id,String mode,String side,double tolerance,double retreatRadius,
+            double angle,double angleTolerance,double extra,double excursionStop,double planningAllowance,double step) {
+        if(!Double.isFinite(step)||step<0.1||step>80)throw new IllegalArgumentException("Invalid positioningAngleStepDegrees");
+        positioningAngleStepDegrees=step;
         if(!Double.isFinite(planningAllowance)||planningAllowance<0||planningAllowance>50)
             throw new IllegalArgumentException("routePlanningAllowanceMetres must be 0–50");
         this.planningAllowance=planningAllowance;
@@ -32,11 +40,19 @@ public final class WaveLinePositioning {
         else {double sign=side.equals("left")?1:-1;axisNorth=sign*shore.seaEast;axisEast=-sign*shore.seaNorth;}
         otherNorth=-axisEast;otherEast=axisNorth;
     }
+    WaveLinePositioning withAngle(double target) {
+        return new WaveLinePositioning(shore,waveLineId,mode,side,tolerance,retreatRadius,target,angleTolerance,
+            extraClearance,excursionStop,planningAllowance,positioningAngleStepDegrees);
+    }
     public boolean diagonal(){return mode.equals("diagonal");}
     public double planningClearance(){return retreatRadius>0?clearance()+planningAllowance:0;}
     public double clearance(){return retreatRadius>0?retreatRadius+extraClearance:0;}
     public double currentAngle(AimingSession.Inputs in) {
-        double[] d=shore.offset(in.lat,in.lon,in.target.lat,in.target.lon);
+        return currentAngle(in.lat,in.lon,in.target);
+    }
+    double currentAngle(double lat,double lon,AimingSession.Fix surfer) {
+        double[] d=shore.offset(lat,lon,surfer.lat,surfer.lon);
+        if(Math.hypot(d[0],d[1])<1e-6)return Double.NaN;
         return Math.toDegrees(Math.atan2(-d[0]*shore.seaEast+d[1]*shore.seaNorth,-d[0]*shore.seaNorth-d[1]*shore.seaEast));
     }
     public double angleError(AimingSession.Inputs in){return YawAimingMath.shortestHeadingError(angleDegrees,currentAngle(in));}

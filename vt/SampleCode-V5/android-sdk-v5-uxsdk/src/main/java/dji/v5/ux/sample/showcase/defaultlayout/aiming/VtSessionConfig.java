@@ -36,7 +36,7 @@ public final class VtSessionConfig {
                 if(c.waveLineId.trim().isEmpty())throw new WaveLineSetupRequired("No wave line selected. Open Wave lines and tap a saved wave line to select it.");
                 WaveLineLibrary.Profile p;
                 try{p=l.find(c.waveLineId);}catch(IllegalArgumentException missing){throw new WaveLineSetupRequired("The selected wave line is no longer available. Open Wave lines and select a saved wave line.");}
-                positioning=new WaveLinePositioning(p.geometry,p.id,c.mode,c.sidewaysSide,c.alignmentTolerance,result.retreat.enabled?result.retreat.minimumDistance:0,c.angle,c.angleTolerance,c.extraClearance,c.movement.excursionStop(),c.planningAllowance);
+                positioning=new WaveLinePositioning(p.geometry,p.id,c.mode,c.sidewaysSide,c.alignmentTolerance,result.retreat.enabled?result.retreat.minimumDistance:0,c.angle,c.angleTolerance,c.extraClearance,c.movement.excursionStop(),c.planningAllowance,c.positioningAngleStepDegrees);
             }
             return new VtSessionConfig(result.retreatJson,result.rotationJson,result.gimbalJson,result.retreat,result.rotation,result.gimbal,c.movement,positioning,settings,library,c.appliedYawOffset());
         }catch(WaveLineSetupRequired e){throw e;}catch(Exception e){throw new IllegalArgumentException("Cannot start: "+file+" — "+e.getMessage()+". Correct configuration or capture/select a wave line, then press Start.",e);}
