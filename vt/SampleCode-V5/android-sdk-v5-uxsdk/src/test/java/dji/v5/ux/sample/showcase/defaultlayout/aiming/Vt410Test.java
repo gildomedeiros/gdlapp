@@ -22,13 +22,24 @@ public final class Vt410Test {
         String raw=Files.readString(assets.resolve("vt_settings.json"));
         VtSettingsConfig defaults=VtSettingsConfig.parse(raw,RetreatSettings.defaults());
         check(defaults.mode.equals("diagonal"),"new folder default");
-        near(10,defaults.positioningAngleStepDegrees,"default step");
+        near(15,defaults.positioningAngleStepDegrees,"default step");
+        near(.3,defaults.tapArrivalSpeedPerMetre,"default tap arrival");
         JsonObject o=JsonParser.parseString(raw).getAsJsonObject();
         o.remove("positioningAngleStepDegrees");
+        o.remove("tapArrivalSpeedPerMetre");
         o.addProperty("mode","front");
         VtSettingsConfig old=VtSettingsConfig.parse(o.toString(),RetreatSettings.defaults());
         check(old.mode.equals("front"),"keep existing mode");
-        near(10,old.positioningAngleStepDegrees,"missing step");
+        near(15,old.positioningAngleStepDegrees,"missing step");
+        near(.3,old.tapArrivalSpeedPerMetre,"missing tap arrival");
+        o.addProperty("positioningAngleStepDegrees",10);
+        near(10,VtSettingsConfig.parse(o.toString(),RetreatSettings.defaults()).positioningAngleStepDegrees,"explicit 10 preserved");
+        for(String value:new String[]{"0","-1","0.41","null","true","\"0.3\"","1e400"}) {
+            o.add("tapArrivalSpeedPerMetre",JsonParser.parseString(value));
+            try { VtSettingsConfig.parse(o.toString(),RetreatSettings.defaults());throw new AssertionError(value); }
+            catch(IllegalArgumentException expected){checks++;}
+        }
+        o.addProperty("tapArrivalSpeedPerMetre",.25);
         for(String value:new String[]{"0","-3","80.1","null","true","\"5\"","1e400"}) {
             o.add("positioningAngleStepDegrees",JsonParser.parseString(value));
             try { VtSettingsConfig.parse(o.toString(),RetreatSettings.defaults());throw new AssertionError(value); }
@@ -43,6 +54,7 @@ public final class Vt410Test {
             file.equals("vt_wave_lines.json")?library:Files.readString(assets.resolve(file)));
         near(12.5,config.positioning.positioningAngleStepDegrees,"load custom step");
         near(12.5,config.positioning.withAngle(-55).positioningAngleStepDegrees,"preserve step on replan");
+        near(.25,config.positioning.withAngle(-55).tapArrivalSpeedPerMetre,"preserve custom tap slope");
     }
 
     static WaveLineGeometry shore(){return new WaveLineGeometry(0,-50*DEG,0,50*DEG,"leftOfAToB");}
@@ -61,8 +73,11 @@ public final class Vt410Test {
         AimingSession.Completion enable;
         Pilot(){this("diagonal",10,35,null);}
         Pilot(String mode,double step,double start,Path output) {
+            this(mode,step,start,output,23,60,.3);
+        }
+        Pilot(String mode,double step,double start,Path output,double minimum,double firstRadius,double slope) {
             angle=start;
-            preset=new WaveLinePositioning(shore(),"beach",mode,"left",3,23,start,5,0,299,2,step);
+            preset=new WaveLinePositioning(shore(),"beach",mode,"left",3,minimum,start,5,0,299,2,step,slope);
             log=new FullSessionLog(name->Files.newOutputStream(output.resolve("vt410-log.jsonl")),
                     error->{throw new AssertionError(error);},"4.0.10-test");
             if(output!=null)log.enable();
@@ -70,7 +85,7 @@ public final class Vt410Test {
             core.configuredYawOffset=-4;
             gps();
             // First hover establishes the boundary well behind the later filming point.
-            radius=60;
+            radius=firstRadius;
             core.startAiming();enable.complete(true);
             authority=new AimingSession.Authority(AimingSession.Owner.MSDK,true,false);core.tick();
             authority=new AimingSession.Authority(AimingSession.Owner.MSDK,true,true);core.tick();
@@ -85,7 +100,10 @@ public final class Vt410Test {
         public ComeToMeSettings movementSettings(){
             return new ComeToMeSettings(true,36,150,8,.1,1000,60000,5,2000,-25,-10,15,8,4,300,10);
         }
-        public RetreatSettings retreatSettings(){return new RetreatSettings(true,23,1000,2,1000);}
+        public RetreatSettings retreatSettings(){
+            boolean enabled=preset.retreatRadius>0;
+            return new RetreatSettings(enabled,enabled?preset.retreatRadius:23,1000,2,1000);
+        }
         public long now(){return time;}
         public AimingSession.Inputs inputs(){
             double a=Math.toRadians(angle);
@@ -112,7 +130,7 @@ public final class Vt410Test {
         TapPositioning.Decision last(){return decisions.get(decisions.size()-1);}
     }
 
-    static void singleAndAccumulation() {
+    static void singleAndReplacement() {
         Pilot p=new Pilot();
         check(p.m.phase==ComeToMeController.Phase.HOLDING,"start from hold");
         p.single(1);p.angle=38;p.advance(1999);p.target(35);
@@ -124,15 +142,15 @@ public final class Vt410Test {
         long firstRoute=p.m.journeyId;
         p.advance(1000);p.single(2);
         check(p.m.journeyId==firstRoute && p.m.approaching(),"keep current route while pending");
-        p.advance(2000);p.target(55);
+        p.advance(2000);p.target(48);
         check(p.m.journeyId>firstRoute && p.last().cancelledRoute,"replan existing route");
         check(p.outcomes.stream().anyMatch(o->o.cause.equals("tap_reposition")),"cancel logged");
         near(p.time,p.m.destinationFixTime,"new GPS snapshot");
         p.advance(100);
         check(Math.hypot(p.forward,p.right)>0,"new route sent via normal guards");
-        p.angle=54;p.advance(100);
-        check(!p.m.approaching()&&!p.m.tapRoute,"arrival ends accumulation");
-        p.twice(3);p.target(44);
+        p.angle=47;p.advance(100);
+        check(!p.m.approaching()&&!p.m.tapRoute,"arrival ends tap braking");
+        p.twice(3);p.target(37);
         p.core.stopAiming("user_stop");p.single(4);check(!p.m.taps.pending(),"no stopped tap");
         p.m.start(p.movementSettings(),p.time);p.m.positioning=p.preset;p.target(35);
     }
@@ -155,10 +173,10 @@ public final class Vt410Test {
             +"\n"+p.packet("SINGLE_TAP",1,7,13),p.time);
         p.core.tick();p.target(25);
         check(p.m.taps.pending(),"third single opens another window");
-        p.advance(2000);p.target(35);
+        p.advance(2000);p.target(45);
         p=new Pilot();
         p.single(1);p.advance(1900);p.time+=101;p.gps();p.single(2);p.target(45);
-        p.advance(2000);p.target(55);
+        p.advance(2000);p.target(45);
         p=new Pilot();
         p.single(1);p.advance(400);p.twice(2);p.target(25);p.advance(2000);p.target(25);
         p=new Pilot();
@@ -204,8 +222,8 @@ public final class Vt410Test {
         p=new Pilot("front",10,0,null);p.twice(1);p.target(0);
         check(p.last().reason.equals("diagonal_required"),"front unchanged");
         p=new Pilot("sideways",10,0,null);p.twice(1);p.target(0);
-        p=new Pilot("diagonal",12.5,-35,null);p.twice(1);p.target(-47.5);p.twice(2);p.target(-60);
-        p.twice(3);p.twice(4);p.target(-80);long journey=p.m.journeyId;
+        p=new Pilot("diagonal",12.5,-35,null);p.twice(1);p.target(-47.5);p.twice(2);p.target(-47.5);
+        p.angle=-55;p.twice(3);p.target(-67.5);p.angle=-70;p.twice(4);p.target(-80);long journey=p.m.journeyId;
         p.twice(5);p.target(-80);check(p.m.journeyId==journey,"clamp no-op leaves route alone");
         p=new Pilot("diagonal",10,75,null);p.single(1);p.advance(2000);p.target(80);
         check(!p.m.approaching(),"5 degree tolerance preserved");
@@ -231,7 +249,7 @@ public final class Vt410Test {
     }
     public static void main(String[] args)throws Exception {
         configs(Path.of(args[0]));
-        singleAndAccumulation();
+        singleAndReplacement();
         timing(Path.of(args[1]));
         gates();
         System.out.println("PASS: "+checks+" VT 4.0.10 wire, gesture, planning, ride and priority checks");

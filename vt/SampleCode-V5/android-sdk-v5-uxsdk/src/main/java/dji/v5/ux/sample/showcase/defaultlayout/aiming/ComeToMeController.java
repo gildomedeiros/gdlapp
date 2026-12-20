@@ -428,49 +428,92 @@ public final class ComeToMeController {
             failedClearance=c.clearance;failedBoundary=c.boundary;failedExcursion=c.excursion;return false;}
         pathCheckStatus="allowed";pathBlockReason="none";return true;
     }
-    // Only a resolved gesture can replace the frozen destination. Preserve the
-    // anchor, ride history and no-ride timer, and use the ordinary planner below.
-    void selectTapAngle(double target) {
+    // A candidate owns its snapshot and diagnostics until accepted. A failed tap
+    // must not change the active journey, its original deadline or its waypoint.
+    static final class AnglePlan {
+        final double radius;
+        final double[] target;
+        final AngleRoutePlanner.Plan route;
+        final String kind;
+        AnglePlan(double radius,double[] target,AngleRoutePlanner.Plan route,String kind) {
+            this.radius=radius;this.target=target;this.route=route;this.kind=kind;
+        }
+        boolean allowed(){return route==null || "none".equals(route.reason);}
+    }
+
+    private boolean withinTolerance(WaveLinePositioning preset,double error) {
+        return distance<=approachStartThreshold()+1e-6 && Math.abs(error)<=preset.angleTolerance+1e-6;
+    }
+
+    private AnglePlan planAngle(AimingSession.Inputs in,WaveLinePositioning preset,boolean tap) {
+        boolean close=distance>approachStartThreshold()+1e-6;
+        // Retreat has priority below clearance. In the planning gap, validate
+        // both the outward escape and the tail to the filming radius in one pass.
+        boolean gap=tap && distance>=preset.clearance() && distance+1e-6<preset.planningClearance();
+        double radius=close||gap?settings.filmingDistance:distance;
+        double[] target=preset.destination(in,radius);
+        AngleRoutePlanner.Plan candidate=AngleRoutePlanner.recover(preset,in,target,in.target.lat,in.target.lon,
+                in.target.time,initialCentralLat,initialCentralLon,centralLat,centralLon);
+        return new AnglePlan(radius,target,candidate,gap?"tap_outward_to_filming_distance":
+                close?"direct_distance_reapproach":"angle_alignment_preserve_direct_distance");
+    }
+
+    AnglePlan tryTapAngle(AimingSession.Inputs in,long now,double target) {
+        WaveLinePositioning candidate=positioning.withAngle(target);
+        double error=candidate.angleError(in);
+        AnglePlan plan=withinTolerance(candidate,error)
+                ?new AnglePlan(distance,null,null,"within_distance_and_angle_tolerance")
+                :planAngle(in,candidate,true);
+        if(!plan.allowed())return plan;
+        long started=approaching()?attemptSince:-1;
         finishJourney("cancelled","tap_reposition");
         clearApproach();
         forward=right=0;
-        phase=Phase.WAITING;
-        positioning=positioning.withAngle(target);
-        tapRoute=true;
+        positioning=candidate;
+        angleErrorDegrees=error;
+        if(plan.route==null){
+            enterFilmingHold(now);
+            reason=plan.kind;
+        }else{
+            tapRoute=true;
+            installAnglePlan(in,plan,started>=0?started:now);
+        }
+        return plan;
+    }
+
+    private void installAnglePlan(AimingSession.Inputs in,AnglePlan plan,long started) {
+        AngleRoutePlanner.Plan p=plan.route;
+        clockwiseFailure=p.clockwiseFailure;anticlockwiseFailure=p.anticlockwiseFailure;
+        clockwiseFailureValues=p.clockwiseFailureValues;anticlockwiseFailureValues=p.anticlockwiseFailureValues;
+        failedSegment=p.failedSegment;failedClearance=p.failedClearance;failedBoundary=p.failedBoundary;failedExcursion=p.failedExcursion;
+        pathCheckStatus=plan.allowed()?"allowed":"blocked";pathBlockReason=p.reason;
+        if(!plan.allowed()){reason=p.reason;routeStatus="blocked";return;}
+        route=p;routeIndex=0;routeSurferLat=in.target.lat;routeSurferLon=in.target.lon;
+        approachStartLat=in.lat;approachStartLon=in.lon;approachTargetLat=plan.target[0];approachTargetLon=plan.target[1];
+        approachHeading=YawAimingMath.bearingToTarget(in.lat,in.lon,approachTargetLat,approachTargetLon);
+        approachDistance=p.length;approachProgress=0;destinationFixTime=in.target.time;
+        journeyKind=plan.kind;
+        openJourney();routeStatus="planned";approachAligned=true;phase=Phase.APPROACHING;
+        attemptSince=started;
+        event="fixed_route_planned";reason=journeyKind;
     }
 
     private void updateAngle(AimingSession.Inputs in,long now,boolean freshSurfer) {
         projectedSeparation=Double.NaN;alignmentError=Double.NaN;
         // Retreat, return, timeout and ride checks have already run this cycle.
-        long previousAttempt=approaching()?attemptSince:-1;
-        if(freshSurfer && distance>=1e-6 && centralDistance<settings.excursionStop())
-            taps.resolve(this,in);
+        if(freshSurfer && distance>=1e-6 && centralDistance<settings.excursionStop()
+                && taps.resolve(this,in))return;
         angleErrorDegrees=positioning.angleError(in);
         if(!approaching()) {
             if(phase!=Phase.WAITING&&phase!=Phase.HOLDING)return;
             if(!freshSurfer){reason="waiting_fresh_planning_fix";return;}
             if(distance<1e-6){reason="coincident_position_hold";return;}
-            boolean close=distance>approachStartThreshold()+.000001;
-            if(!close&&Math.abs(angleErrorDegrees)<=positioning.angleTolerance+.000001){
+            if(withinTolerance(positioning,angleErrorDegrees)){
                 tapRoute=false;
                 attemptSince=-1;
                 if(!hasFilmed)enterFilmingHold(now);else {phase=Phase.HOLDING;reason="within_distance_and_angle_tolerance";}return;}
-            double radius=close?settings.filmingDistance:distance;
-            double[] target=positioning.destination(in,radius);
-            AngleRoutePlanner.Plan p=AngleRoutePlanner.recover(positioning,in,target,in.target.lat,in.target.lon,in.target.time,initialCentralLat,initialCentralLon,centralLat,centralLon);
-            clockwiseFailure=p.clockwiseFailure;anticlockwiseFailure=p.anticlockwiseFailure;
-            clockwiseFailureValues=p.clockwiseFailureValues;anticlockwiseFailureValues=p.anticlockwiseFailureValues;
-            failedSegment=p.failedSegment;failedClearance=p.failedClearance;failedBoundary=p.failedBoundary;failedExcursion=p.failedExcursion;
-            pathCheckStatus=p.reason.equals("none")?"allowed":"blocked";pathBlockReason=p.reason;
-            if(!p.reason.equals("none")){reason=p.reason;routeStatus="blocked";return;}
-            route=p;routeIndex=0;routeSurferLat=in.target.lat;routeSurferLon=in.target.lon;
-            approachStartLat=in.lat;approachStartLon=in.lon;approachTargetLat=target[0];approachTargetLon=target[1];
-            approachHeading=YawAimingMath.bearingToTarget(in.lat,in.lon,target[0],target[1]);
-            approachDistance=p.length;approachProgress=0;destinationFixTime=in.target.time;
-            journeyKind=close?"direct_distance_reapproach":"angle_alignment_preserve_direct_distance";
-            openJourney();routeStatus="planned";approachAligned=true;phase=Phase.APPROACHING;
-            attemptSince=previousAttempt>=0?previousAttempt:now;
-            event="fixed_route_planned";reason=journeyKind;return;
+            installAnglePlan(in,planAngle(in,positioning,false),now);
+            return;
         }
         double remaining=YawAimingMath.distance(in.lat,in.lon,waypointLat(),waypointLon());
         if(remaining<=ComeToMeSettings.COMPLETION_TOLERANCE && boundaryAt(in)>=-1e-6 && angleLegAllowed(in)){
@@ -569,12 +612,15 @@ public final class ComeToMeController {
     public boolean noRideTimerActive() { return inactiveSince>=0; }
     private static boolean aligned(double error) { return Double.isFinite(error)&&Math.abs(error)<=YawAimingMath.ALIGNMENT_DEGREES; }
 
-    /** VT 3.6: Immediate distance-limited command; blocked movement still returns zero. */
+    // Both command generation and the last pre-submission check use this slope.
+    double arrivalSpeedPerMetre() {
+        return tapRoute && approaching() && angleApproach()
+                ?positioning.tapArrivalSpeedPerMetre:ComeToMeSettings.ARRIVAL_SPEED_PER_METRE;
+    }
+
     private double arrivalSpeed(double remaining) {
-        // VT 3.2: The arrival slope is independent of cruise speed: 5 m -> 1 m/s,
-        // 2 m -> 0.4 m/s. At 3 m/s cruise, slowdown therefore begins at 15 m.
         double desired=Math.min(settings.maxMovementSpeed,
-                Math.max(0,remaining)*ComeToMeSettings.ARRIVAL_SPEED_PER_METRE);
+                Math.max(0,remaining)*arrivalSpeedPerMetre());
         // VT 3.2: Retain the existing speed profile; callers now finish within 1 m, before the final crawl.
         desired=Math.min(settings.maxMovementSpeed,Math.max(0.05,desired));
         return desired; // VT 3.6: Remove the software acceleration ramp, retain arrival braking.

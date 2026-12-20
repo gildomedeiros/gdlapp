@@ -1,0 +1,10 @@
+robocopy `
+  "C:\Users\gildo\.codex\worktrees\vt\gdlapp\vt" `
+  "C:\Users\gildo\gdlapp\vt" `
+  /E /XD .git .gradle build .idea `
+  /XF .git local.properties `
+  /R:2 /W:1
+
+
+
+Open android-sdk-v5-as in Android Studio.

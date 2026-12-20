@@ -359,3 +359,9 @@ The regression suite includes separate 27 m planning/25 m execution checks, all-
 ## VT 4.0.8 — boundary recovery
 
 Diagonal Come-to-me plans from beachward origins and validates every recovery leg, preserving S0/P3, planning/execution clearances and deadline. Arrival and final BODY submission use the same boundary recovery rules. Automatic Return to central may recover directly toward its fixed stand-off target; a beachward start uses the nearest point on the stand-off line. Retreat priority is unchanged. New boundary-flow diagnostics and deterministic logged-geometry/controller/session regressions. See Docs/VT_4.0.8.md. No new JSON settings.
+
+## VT 4.0.11 — Loko tap positioning
+
+- Each gesture starts from the actual angle captured for that gesture. The default step is 15°. Saved values, including 10°, stay in effect.
+- Check the complete tap route before replacing a valid move. In the planning gap, check an outward leg and a route to the filming radius together. Discard blocked requests without queuing them.
+- Tap moves use `tapArrivalSpeedPerMetre` (default 0.3). Ordinary positioning and return keep 0.2. See [VT 4.0.11](Docs/VT_4.0.11.md).

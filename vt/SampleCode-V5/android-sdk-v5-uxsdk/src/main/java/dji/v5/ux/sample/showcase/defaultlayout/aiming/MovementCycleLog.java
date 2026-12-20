@@ -18,8 +18,8 @@ public final class MovementCycleLog {
                 "movementAccelerationRampEnabled",false,"movementSpeedPolicy","distance_limited_immediate",
                 "firstApproachUsesSameMargin",true,
                 // VT 3.2: Separate cruise speed from the preserved arrival slope.
-                "movementSlowdownDistanceM",c.maxMovementSpeed/ComeToMeSettings.ARRIVAL_SPEED_PER_METRE,
-                "arrivalSpeedPerMetre",ComeToMeSettings.ARRIVAL_SPEED_PER_METRE,
+                "movementSlowdownDistanceM",c.maxMovementSpeed/m.arrivalSpeedPerMetre(),
+                "arrivalSpeedPerMetre",m.arrivalSpeedPerMetre(),
                 // VT 3.1: Preserve qualification and margin evidence on every cycle.
                 "qualificationWaitEnabled",ComeToMeSettings.QUALIFY_MS>0,"rideEndTriggersReturn",false,
                 "qualificationRequiredMs",ComeToMeSettings.QUALIFY_MS,"qualificationStatus",m.qualificationStatus,
@@ -75,6 +75,7 @@ public final class MovementCycleLog {
                 "positioningAngleStepDegrees",m.angleApproach()?m.positioning.positioningAngleStepDegrees:null,
                 "tapPending",m.taps.pending(),
                 "tapPositioningRoute",m.tapRoute,
+                "tapArrivalSpeedPerMetre",m.angleApproach()?m.positioning.tapArrivalSpeedPerMetre:Double.NaN,
                 "positioningAngleToleranceDegrees",m.angleApproach()?m.positioning.angleTolerance:null,
                 "positioningAngleErrorDegrees",m.angleErrorDegrees,"distanceMeaning",m.angleApproach()?"direct_horizontal":"projected",
                 "extraPathClearanceMetres",m.angleApproach()?0:null,

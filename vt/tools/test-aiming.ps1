@@ -272,3 +272,19 @@ if ($tap410.Count -ne 2 -or $tap410[0].status -ne 'pending' -or $tap410[1].statu
     $move410.tapPending -ne $false -or $move410.tapPositioningRoute -ne $true -or
     [math]::Abs($move410.positioningAngleDegrees-25) -gt .001) { throw 'VT410 gesture/route log validation failed' }
 Write-Output 'PASS: independent JSON parser verifies VT410 paired taps and live route target'
+
+# VT 4.0.11: validate the route before replacing it, including escape and arrival.
+& "$JavaHome/bin/javac.exe" -cp "$output;$gsonJar" -d $output (Join-Path (Split-Path $test) 'Vt411Test.java')
+if ($LASTEXITCODE -ne 0) { throw 'VT411 compile failed' }
+& "$JavaHome/bin/java.exe" -cp "$output;$gsonJar" 'dji.v5.ux.sample.showcase.defaultlayout.aiming.Vt411Test' $output
+if ($LASTEXITCODE -ne 0) { throw 'VT411 tests failed' }
+$v411 = @(Get-Content (Join-Path $output 'vt411/vt410-log.jsonl') | ForEach-Object { $_ | ConvertFrom-Json })
+$taps411 = @($v411 | Where-Object event -eq 'tap_positioning')
+$motion411 = @($v411 | Where-Object event -eq 'movement_cycle')[0]
+if ($taps411.Count -ne 3 -or $taps411[1].requestedRadiusMetres -ne 36 -or $taps411[2].status -ne 'blocked' -or
+    $taps411[2].reason -ne 'destination_central_boundary' -or $taps411[2].routeDecision -ne 'retained' -or
+    $taps411[2].journeyId -ne $taps411[1].journeyId -or $taps411[2].routeCancelled -ne $false -or
+    [Math]::Abs($taps411[2].requestedTargetDegrees-20) -gt .001 -or [Math]::Abs($taps411[2].newTargetDegrees-50) -gt .001 -or
+    $motion411.tapArrivalSpeedPerMetre -ne .3 -or $motion411.arrivalSpeedPerMetre -ne .3 -or
+    $motion411.positioningAngleStepDegrees -ne 15 -or $motion411.tapPending -ne $false) { throw 'VT411 route preservation log validation failed' }
+Write-Output 'PASS: independent JSON parser verifies VT411 discarded tap, retained journey and speed'

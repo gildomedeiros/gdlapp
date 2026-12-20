@@ -381,7 +381,7 @@ public final class YawAimingController implements AimingSession.Port {
                 String retreatStatus=session.retreat.summary(now());
                 if(!retreatStatus.isEmpty()) { movementScreen=retreatStatus; movementDetails+="\n"+retreatStatus; }
                 if(state==AimingSession.State.OFF || state==AimingSession.State.STOPPED)
-                    movementScreen="VT 4.0.10 · JSON configuration loads on Start";
+                    movementScreen="VT 4.0.11 · JSON configuration loads on Start";
                 if(state==AimingSession.State.PAUSED) movementScreen="Come to me: PAUSED — "+session.reason();
                 aimingScreen=state==AimingSession.State.AIMING
                         ? (session.movement.returning() ? "Aiming: holding return heading"

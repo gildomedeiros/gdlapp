@@ -2,8 +2,9 @@ package dji.v5.ux.sample.showcase.defaultlayout.aiming;
 
 /** Immutable session preset. Positive separation is on the selected filming side. */
 public final class WaveLinePositioning {
-    static final double DEFAULT_STEP=10;
-    public final double positioningAngleStepDegrees;
+    static final double DEFAULT_STEP=15, DEFAULT_TAP_ARRIVAL=.3;
+    static final double MIN_TAP_ARRIVAL=.05, MAX_TAP_ARRIVAL=.4;
+    public final double positioningAngleStepDegrees,tapArrivalSpeedPerMetre;
     public final WaveLineGeometry shore;
     public final String mode,side,waveLineId;
     public final double axisNorth,axisEast,otherNorth,otherEast,tolerance,retreatRadius,angleDegrees,angleTolerance,extraClearance,excursionStop,planningAllowance;
@@ -20,6 +21,13 @@ public final class WaveLinePositioning {
     }
     WaveLinePositioning(WaveLineGeometry shore,String id,String mode,String side,double tolerance,double retreatRadius,
             double angle,double angleTolerance,double extra,double excursionStop,double planningAllowance,double step) {
+        this(shore,id,mode,side,tolerance,retreatRadius,angle,angleTolerance,extra,excursionStop,planningAllowance,step,DEFAULT_TAP_ARRIVAL);
+    }
+    WaveLinePositioning(WaveLineGeometry shore,String id,String mode,String side,double tolerance,double retreatRadius,
+            double angle,double angleTolerance,double extra,double excursionStop,double planningAllowance,double step,double tapArrival) {
+        if(!Double.isFinite(tapArrival)||tapArrival<MIN_TAP_ARRIVAL||tapArrival>MAX_TAP_ARRIVAL)
+            throw new IllegalArgumentException("Invalid tapArrivalSpeedPerMetre");
+        tapArrivalSpeedPerMetre=tapArrival;
         if(!Double.isFinite(step)||step<0.1||step>80)throw new IllegalArgumentException("Invalid positioningAngleStepDegrees");
         positioningAngleStepDegrees=step;
         if(!Double.isFinite(planningAllowance)||planningAllowance<0||planningAllowance>50)
@@ -42,7 +50,7 @@ public final class WaveLinePositioning {
     }
     WaveLinePositioning withAngle(double target) {
         return new WaveLinePositioning(shore,waveLineId,mode,side,tolerance,retreatRadius,target,angleTolerance,
-            extraClearance,excursionStop,planningAllowance,positioningAngleStepDegrees);
+            extraClearance,excursionStop,planningAllowance,positioningAngleStepDegrees,tapArrivalSpeedPerMetre);
     }
     public boolean diagonal(){return mode.equals("diagonal");}
     public double planningClearance(){return retreatRadius>0?clearance()+planningAllowance:0;}

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="An illustrated guide to VT 4.0.10. Explore flight positioning, the wave line, the central boundary, aiming, retreat, ride detection and return.">
-<title>VT 4.0.10 | How VT films a surfer</title>
+<meta name="description" content="An illustrated guide to VT 4.0.11. Explore tap positioning, route checks, aiming, retreat, wave rides and return.">
+<title>VT 4.0.11 | How VT films a surfer</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#172f2e;--pine:#163e38;--green:#006351;--muted:#486761;--line:#c9dbd5;--orange:#a34612;--blue:#126396;--light:#edf6f2;--paper:#f5f8f7}
@@ -146,8 +146,6 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 .ref-table tbody th{font-weight:600}
 .ref-table tbody th code{display:block;font-weight:400;color:#355e57;line-height:1.4;margin-top:.19rem;font-size:.84rem}
 .ref-table .value{font-weight:700;color:#006351}
-.ref-table .value .pending-default{display:block;margin-top:.45rem;border-left:3px solid #c37732;background:#fff4e2;color:#88400f;padding:.3rem .45rem;font-size:.9em}
-.pending-default b{display:block;font-size:1.08em}
 #settings-mode{scroll-margin-top:5rem}
 @media screen and (max-width:32rem){#positions{display:grid;grid-template-columns:repeat(3,1fr);width:100%}}
 .ref-table small{display:block;color:var(--muted);font-weight:400;margin-top:.18rem;font-size:.84em}
@@ -156,6 +154,7 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 .ref-rule{color:var(--muted);font-size:.91rem;margin-top:.5rem}
 @media screen and (min-width:48rem) and (min-height:38rem){
  .find-settings{position:sticky;top:0;z-index:3}
+ #settings tr[data-setting]:target{scroll-margin-top:9rem}
 }
 @media screen and (max-width:48rem){
  .find-settings label{flex-basis:100%}
@@ -187,8 +186,8 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
  .ref-table small{margin-top:.1rem}
  .ref-rule{break-before:avoid}
  #ref-group-2,#ref-group-4,#ref-group-6{break-before:page}
- #ref-group-1 .ref-table{line-height:1.28}
- #ref-group-1 .ref-table td,#ref-group-1 .ref-table th{padding:.25rem .42rem}
+ #ref-group-1 .ref-table{line-height:1.24}
+ #ref-group-1 .ref-table td,#ref-group-1 .ref-table th{padding:.19rem .42rem}
 }
 /* Two illustrated reference plates. All links work offline. */
 #moves{margin-top:1.65rem;padding-top:0;border-top:none}
@@ -268,17 +267,63 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
  .vt-key td,.vt-key th{padding:.38rem .52rem}
  .vt-plate figcaption{padding:.45rem .7rem}
 }
+/* E01 covers the current tap decision and the earlier planning gap. */
+#E01 .tap-nav{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin:.6rem 0 1.15rem}
+#E01 .tap-nav a{font-weight:600}
+#E01 .tap-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:.35rem .9rem;font-size:1.28rem}
+#E01 .tap-label{color:#8c2858;font-size:.77rem;letter-spacing:.075em;text-transform:uppercase;font-weight:700}
+#E01-previous{border-top:2px solid var(--line);margin-top:2.2rem;padding-top:1.4rem}
+.tap-flow{background:#fff;padding:1rem 1.15rem;font-size:.94rem}
+.tap-flow .tap-node,.tap-flow .tap-choice{padding:.72rem .9rem;border:1px solid #a6c9bd;border-radius:.5rem}
+.tap-flow .tap-node{max-width:35rem;text-align:center;margin:0 auto;background:#f0f7f5}
+.tap-flow .tap-label{display:block;margin-bottom:.16rem}
+.tap-flow .tap-check{background:#fff5fa;border-color:#c685a4}
+.tap-flow .tap-fork{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;position:relative}
+.tap-flow .tap-fork:before{content:"";position:absolute;left:calc(25% - .275rem);right:calc(25% - .275rem);height:.85rem;top:0;border:solid #8c2858;border-width:1.5px 1.5px 0}
+.tap-flow .tap-stem{height:.85rem;width:0;margin:auto;border-left:1.5px solid #8c2858}
+.tap-flow .tap-down{color:#8c2858;text-align:center;line-height:1.45;font-size:1.15rem}
+.tap-flow .tap-choice{margin-top:.85rem;background:#e8f6ef}
+.tap-flow .tap-choice strong{display:block;margin-bottom:.2rem;color:#006351}
+.tap-flow .tap-choice:last-child{background:#fff4e2;border-color:#dfb079}
+.tap-flow .tap-choice:last-child strong{color:#893c0c}
+.tap-sequence tbody th{width:auto}
+.tap-sequence td:nth-child(2),.tap-sequence td:nth-child(3){white-space:nowrap;font-variant-numeric:tabular-nums}
+.tap-sequence td:nth-child(3){color:#006351;font-weight:650}
+.tap-sequence tr.tap-blocked{background:#fff4e2}
+@media screen and (max-width:39rem){
+ .tap-flow{padding:.65rem}
+ .tap-flow .tap-fork{display:block}
+ .tap-flow .tap-fork:before{display:none}
+ .tap-flow .tap-choice{margin-top:0}
+ .tap-flow .tap-choice+.tap-choice{margin-top:.55rem}
+ .tap-sequence,.tap-sequence tbody{display:block}
+ .tap-sequence thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .tap-sequence tbody tr{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);margin-top:-1px;padding:.65rem;gap:.3rem .5rem}
+ .tap-sequence th,.tap-sequence td{padding:0;border:0}
+ .tap-sequence tbody th,.tap-sequence td:last-child{grid-column:1/-1}
+ .tap-sequence td:nth-child(2):before{content:"Actual ";}
+ .tap-sequence td:nth-child(3):before{content:"Target ";}
+}
+@media print{
+ #E01 .tap-nav{display:none}
+ #E01 .tap-heading{font-size:1.08rem}
+ #E01-previous,#E01-example{break-before:page}
+ #E01-previous{border:0;padding-top:0;margin-top:0}
+ #E01 table,#E01 .tap-flow{font-size:9pt;line-height:1.28}
+ #E01 .tap-flow{padding:.55rem .75rem}
+ .tap-flow .tap-node,.tap-flow .tap-choice{padding:.45rem .7rem}
+}
 </style>
 </head>
 <body>
 <main id="top">
 <header>
-<div class="flex"><div class="kicker">VT &nbsp; / &nbsp; Flight behaviour &nbsp; · &nbsp; 4.0.10</div><button class="print" id="print">Print guide</button></div>
+<div class="flex"><div class="kicker">VT &nbsp; / &nbsp; Flight behaviour &nbsp; · &nbsp; 4.0.11</div><button class="print" id="print">Print guide</button></div>
 <h1>How VT films a surfer</h1>
 <p class="intro">VT decides where to fly, which way to turn and how far to tilt the camera. The drone can hold its position while it turns and tilts to follow the surfer.</p>
 </header>
 <nav class="toc" aria-label="Guide sections">
-<a href="#moves">Movement map</a><a href="#stages">Stage flow</a><a href="#E01">Tap positioning</a>
+<a href="#moves">Movement map</a><a href="#stages">Stage flow</a><a href="#E01">Tap positioning</a><a href="#E01-previous">Earlier tap behaviour</a>
 <a href="#map">Wave line &amp; boundary</a><a href="#start">Start</a><a href="#position">Positioning</a><a href="#distance">Distance</a><a href="#route">Routes</a><a href="#retreat">Retreat</a><a href="#ride">Rides</a><a href="#aim">Aiming</a><a href="#gimbal">Gimbal</a><a href="#return">Return</a><a href="#gps">GPS &amp; taps</a><a href="#stop">Pause &amp; Stop</a><a href="#logs">Settings &amp; logs</a>
 </nav>
 <section id="moves" class="vt-page">
@@ -410,12 +455,12 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 <section id="stages" class="vt-page">
 <h2><span class="num">B</span> How tracking changes stage</h2>
 <p>Read from Start downwards. At <strong>S02</strong>, read the branches from left to right. A ride can overlap retreat or a return already in progress. The IDs are guide references. VT logs use their own status names.</p>
-<p class="small"><strong style="color:#8c2858">Dashed pink arrows · <a href="#E01" style="color:inherit">Tap event E01</a>.</strong> Wait up to 2 s for a second single tap. A pair counts as one double. The default step is 10° in either direction.</p>
+<p class="small"><strong style="color:#8c2858">Dashed pink arrows · <a href="#E01" style="color:inherit">E01 tap positioning</a>.</strong> Two singles within 2 s count as one double. S04 keeps moving during recognition. VT checks the new route before replacing the active one.</p>
 <figure class="vt-plate">
 <div class="vt-bar"><span>Select a stage or the tap event for details.</span><label><input type="checkbox">Enlarge flow</label></div>
 <div class="vt-scroll" tabindex="0" aria-label="Stage flow. Scroll across when enlarged."><svg class="vt-flow" viewBox="0 0 840 1132" role="group" aria-labelledby="sf-title sf-desc">
 <title id="sf-title">VT tracking stages and priorities</title>
-<desc id="sf-desc">Start captures central if movement is enabled. Every cycle checks for retreat, then return, the ride window and ordinary positioning. All branches feed back to the checks. Pause, movement timeout and Stop are separate interruptions. The E01 event connects Position and Hold to S02. By default, one single tap adds 10 degrees after two seconds. Two singles within two seconds or one double tap subtract 10 degrees once. The step is configurable.</desc>
+<desc id="sf-desc">Start captures central if movement is enabled. Every cycle checks for retreat, then return, the ride window and ordinary positioning. All branches feed back to the checks. Pause, movement timeout and Stop are separate interruptions. The E01 event connects Position and Hold to S02. By default, one single tap adds 15 degrees after two seconds. Two singles within two seconds or one double tap subtract 15 degrees once. The step is configurable.</desc>
 <defs><marker id="vt-next" viewBox="0 0 10 10" refX="9" refY="5" markerHeight="4" markerWidth="4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#367369"/></marker><marker id="vt-tap-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerHeight="4.6" markerWidth="4.6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#9b3564"/></marker></defs>
 <rect x="0" y="0" width="840" height="1132" fill="#fff"/>
 <g class="vt-connect">
@@ -454,14 +499,14 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 <text x="820" y="440" font-size="14" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="9">Tap</text>
 </g>
 <a id="pin-E01" href="#E01" class="vt-stage" style="--tone:#8c2858;--wash:#fff2f7" aria-label="E01, tap positioning. Read how single and double taps change the target.">
-<title>E01 · Tap event in Diagonal mode</title>
+<title>E01 · Check the new tap route before changing course</title>
 <g transform="translate(623 282)">
 <rect class="vt-box" x="-158" y="-72" width="316" height="144" rx="9" stroke-dasharray="6 4"/>
 <text y="-47" font-size="13" font-weight="700" letter-spacing="1.5">LOKO · DIAGONAL ONLY</text>
 <text class="vt-head" y="-21">E01 · Tap to reposition</text>
 <text y="5" font-size="17" font-weight="700">Single +1 step  ·  Double −1 step</text>
 <text class="vt-line" y="30">2 singles within 2 s = 1 double</text>
-<text class="vt-line" y="53">Cancel S04, then recheck S02.</text>
+<text class="vt-line" y="53">Check route before replacing S04</text>
 </g></a>
 <rect x="30" y="837" width="780" height="72" rx="9" fill="#f4f8fb" stroke="#a5c3cf" stroke-dasharray="5 4"/>
 <text x="420" y="861" class="vt-over" text-anchor="middle">IN PARALLEL</text>
@@ -507,9 +552,9 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 <tbody>
 <tr id="S00"><th scope="row"><a href="#pin-S00" title="Back to S00 on the diagram">S00 ↑</a><span>Start</span></th><td>Check recording, aircraft, GPS and configuration. Acquire advanced Virtual Stick. Movement enabled leads to S01. With movement off, go to S03. A failed Start never begins tracking. <a href="#start">Details</a></td></tr>
 <tr id="S01"><th scope="row"><a href="#pin-S01" title="Back to S01 on the diagram">S01 ↑</a><span>Capture central</span></th><td>Wait for steady hover. The first capture sets the boundary and working centre. After manual repositioning only the working centre moves. Continue to S02. <a href="#boundary">Details</a></td></tr>
-<tr id="S02"><th scope="row"><a href="#pin-S02" title="Back to S02 on the diagram">S02 ↑</a><span>Check movement</span></th><td>The controller rechecks inputs and movement priority each cycle. If eligible, retreat takes priority. A running return keeps its heading. A ride blocks new ordinary positioning. A due return can supersede an ordinary approach. <a href="#distance">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · Recheck the confirmed target.</td></tr>
+<tr id="S02"><th scope="row"><a href="#pin-S02" title="Back to S02 on the diagram">S02 ↑</a><span>Check movement</span></th><td>The controller rechecks inputs and movement priority each cycle. If eligible, retreat takes priority. A running return keeps its heading. A ride blocks new ordinary positioning. A due return can supersede an ordinary approach. <a href="#distance">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · Validate the tap before changing the target.</td></tr>
 <tr id="S03"><th scope="row"><a href="#pin-S03" title="Back to S03 on the diagram">S03 ↑</a><span>Aim only</span></th><td>With movement disabled, VT can still detect rides, yaw and tilt. No approach, retreat or automatic return. Start a new session with movement enabled to position again. <a href="#start">Details</a></td></tr>
-<tr id="S04"><th scope="row"><a href="#pin-S04" title="Back to S04 on the diagram">S04 ↑</a><span>Position</span></th><td>Start or continue the saved route. Use <a href="#M01">M01</a>, <a href="#M02">M02</a> or <a href="#M03">M03</a>. A blocked path can mean waiting or replanning. Final arrival leads to S05. A ride cancels ordinary positioning. <a href="#route">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · A confirmed gesture replaces the route.</td></tr>
+<tr id="S04"><th scope="row"><a href="#pin-S04" title="Back to S04 on the diagram">S04 ↑</a><span>Position</span></th><td>Start or continue the saved route. Use <a href="#M01">M01</a>, <a href="#M02">M02</a> or <a href="#M03">M03</a>. A blocked path can mean waiting or replanning. Final arrival leads to S05. A ride cancels ordinary positioning. <a href="#route">Details</a> · <a href="#E01">A blocked tap</a> leaves the current route intact.</td></tr>
 <tr id="S05"><th scope="row"><a href="#pin-S05" title="Back to S05 on the diagram">S05 ↑</a><span>Hold and track</span></th><td>No ordinary travel is needed. <a href="#M04">M04</a> still allows yaw and gimbal tracking. The first filming hold or arrival starts the no-ride timer. Recheck distance, angle, ride and retreat as new fixes arrive. <a href="#position">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · A tap can request a move from hold.</td></tr>
 <tr id="S06"><th scope="row"><a href="#pin-S06" title="Back to S06 on the diagram">S06 ↑</a><span>Ride active</span></th><td>A valid GPS speed of 8–40 km/h starts a 20 s window. Cancel ordinary positioning and the no-ride timer. Use riding yaw when aiming at the surfer. Retreat still works. An active return can continue. Expiry releases the positioning restriction. <a href="#ride">Details</a> <a href="#E01" style="color:#8c2858">E01</a> · Keep the confirmed target and ignore taps during the ride.</td></tr>
 <tr id="S07"><th scope="row"><a href="#pin-S07" title="Back to S07 on the diagram">S07 ↑</a><span>Retreat</span></th><td>Use <a href="#M05">M05</a> below 31 m when eligible. Recheck every 1 s. Repeat immediately while still close and allowed. An approach is cancelled. An interrupted return becomes pending. <a href="#retreat">Details</a></td></tr>
@@ -524,38 +569,114 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 </section>
 <section id="E01">
 <h2><span class="num" style="color:#8c2858">E01</span> Tap to reposition the drone</h2>
-<p class="note" style="background:#fff2f7;border-color:#9b3564"><strong>Diagonal mode with Loko Ground.</strong> Set <a href="#settings-positioningAngleStepDegrees"><code>positioningAngleStepDegrees</code></a> in <code>vt_settings.json</code> to change both directions. If omitted, the step is 10°. The <a href="#pin-E01">stage diagram</a> shows when VT replans.
-<p>Tap while the drone moves or holds. You don’t need to wait for S02. With the default step, looking out to sea, +10° moves the target right and −10° moves it left. Zero is directly beachward of the surfer. Aiming and tilt continue as usual.</p>
-<h3>Which gesture counts?</h3>
-<table><thead><tr><th scope="col">What VT receives</th><th scope="col">When VT decides</th><th scope="col" style="white-space:nowrap">From<br>+35°</th></tr></thead><tbody>
-<tr><th scope="row">One single tap</th><td>If no second single arrives within 2 seconds of receipt, apply <strong>+10°</strong> once.</td><td><strong>+45°</strong></td></tr>
-<tr style="background:#fff2f7"><th scope="row">Two single taps within 2 seconds</th><td>On the second tap, apply <strong>one double tap (−10°)</strong>. Neither single adds 10°. Exactly 2 seconds counts.</td><td><strong>+25°</strong></td></tr>
-<tr><th scope="row">One double tap from Loko</th><td>Apply <strong>−10°</strong> immediately. Discard any unconfirmed single.</td><td><strong>+25°</strong></td></tr>
-</tbody></table>
-<p class="small">Pair distinct events from the same transmitter and boot. Filter retries by device ID, boot ID and event number first. A third single starts a fresh window.</p>
-<div class="steps">
-<div><strong>1 · Remember the angle</strong><p>On the first tap, capture the actual angle around the surfer from fresh GPS and the wave line. Keep the current route while waiting.</p></div>
-<div><strong>2 · Set the target</strong><p>During a tap move, adjust the last requested target. After arrival, use the actual angle again. Keep the target between −80° and +80°.</p></div>
-<div><strong>3 · Recheck movement</strong><p>Once the gesture is confirmed, cancel any S04 route. S02 immediately rechecks distance, angle, boundary and clearance before replanning.</p></div>
+<nav class="tap-nav small" aria-label="Tap positioning"><a href="#E01-decision">Tap decision</a><a href="#E01-radius">Distance rules</a><a href="#E01-failures">Route failures</a><a href="#E01-example">Overlapping taps</a><a href="#E01-speed">Speed</a><a href="#E01-previous">Previous VT 4.0.10</a></nav>
+<h3 class="tap-heading" id="E01-decision"><span class="tap-label">VT 4.0.11</span> Check the new route before replacing the old one</h3>
+<p><strong>If a tap is blocked, discard it immediately.</strong> Keep the last valid target and continue the current route if it remains permitted. A drone already holding stays in hold. Even if the path clears a second later, the surfer must tap again.</p>
+<figure class="tap-flow" aria-label="E01 decision for a tap during positioning or hold">
+<div class="tap-node"><span class="tap-label">S04 · Moving &nbsp; / &nbsp; S05 · Holding</span><strong>Capture the actual angle when the tap arrives</strong><br>Continue the current movement while recognising the gesture.</div>
+<div class="tap-down" aria-hidden="true">↓</div>
+<div class="tap-node tap-check"><span class="tap-label">S02 · Check once</span><strong>Can VT accept this target and the complete route?</strong><br>Check eligibility, the latest GPS positions, the destination and every leg. Keep the active plan until the decision.</div>
+<div class="tap-stem" aria-hidden="true"></div>
+<div class="tap-fork">
+<div class="tap-choice"><strong>Yes · Accept the tap</strong>Set the new angle and start the validated route. If the drone is already within angle and distance tolerance, hold.</div>
+<div class="tap-choice"><strong>No · Discard the tap</strong>Keep the valid target and route. Log the reason. No pending target, retry or tap timeout.</div>
 </div>
-<h3>When does VT accept a tap?</h3>
-<table><thead><tr><th scope="col">Stage</th><th scope="col">Response to the gesture</th></tr></thead><tbody>
-<tr><th scope="row"><a href="#S02">S02</a> · Check<br><a href="#S04">S04</a> · Position<br><a href="#S05">S05</a> · Hold</th><td><strong>Accept</strong> with automatic movement enabled, Diagonal selected and a valid live angle. VT can replan before reaching S05. At +75° a single sets +80°. With a 5° tolerance and no distance trigger, the drone can stay where it is.</td></tr>
-<tr><th scope="row"><a href="#S06">S06</a> · Ride</th><td><strong>Ignore new taps.</strong> A ride cancels the route but keeps the last confirmed target. Aiming, gimbal tracking and retreat remain available. Once the ride and any retreat cooldown end, S02 checks the latest positions before planning again.</td></tr>
-<tr><th scope="row">All other stages</th><td><strong>Ignore without queuing.</strong> This covers setup, aiming only, retreat, cooldown, return, pause, timeout and Stop. If a ride starts or eligibility is lost during the 2-second window, discard the pending single.</td></tr>
+</figure>
+<h3 id="E01-gestures">Which angle does a tap use?</h3>
+<p>Capture the drone’s <strong>actual position around the surfer</strong> at receipt, even during a move. Looking seaward, a positive step moves the target right. The <a href="#settings-positioningAngleStepDegrees">default is 15°</a>. VT keeps a saved step such as 10°. The examples start at +35°.</p>
+<table><thead><tr><th scope="col">Gesture</th><th scope="col">Decision</th><th scope="col">Request</th></tr></thead><tbody>
+<tr><th scope="row">Single</th><td>After 2 s without a second tap, add 15° to the captured angle.</td><td>+50°</td></tr>
+<tr><th scope="row">Two singles within 2 s</th><td>At the second single, subtract 15° once from the <strong>first</strong> angle. Exactly 2 s counts.</td><td>+20°</td></tr>
+<tr><th scope="row">Loko double</th><td>Immediately subtract 15° from the angle at the double. Discard any unconfirmed single.</td><td>+20°</td></tr>
+</tbody></table>
+<p class="small">Clamp requests to −80° through +80°. The 2 s window only recognises the gesture. If a <a href="#E01-ignored">blocking condition</a> starts during the wait, discard the single. A later tap uses a fresh angle. Repeated copies of the same Loko event still count once.</p>
+<h3 id="E01-radius">Which distance does VT check for a new tap?</h3>
+<p>Use the horizontal separation when the gesture is resolved. These examples assume the guide’s settings, retreat enabled and a move needed. The <a href="#settings-positioningAngleToleranceDegrees">±5° tolerance</a> still applies when the distance is at most 41 m.</p>
+<table><thead><tr><th scope="col">Live separation</th><th scope="col">First decision</th></tr></thead><tbody>
+<tr><th scope="row">Below 31 m</th><td><a href="#S07">Retreat</a> takes priority. Discard the tap. A tap cannot override retreat or cooldown.</td></tr>
+<tr class="tap-blocked" style="background:#fff4e2"><th scope="row">31 m to under 33 m</th><td><strong>Outward move.</strong> Choose the 36 m filming radius straight away. Check the outward escape and the remaining route together. If <a href="#E01-failures">either fails</a>, discard the tap and keep the previous valid target and route.</td></tr>
+<tr><th scope="row">33 m through 41 m</th><td>Keep the current radius. A legal destination can still require a detour if the straight line cuts inside 33 m.</td></tr>
+<tr><th scope="row">Above 41 m</th><td>Plan towards the 36 m filming radius at the requested angle.</td></tr>
+</tbody></table>
+<p class="small">The <a href="#E01-gap">31–33 m gap</a> comes from 31 m retreat plus 2 m planning allowance. The approach threshold is 36 m filming plus 5 m margin.</p>
+<h3 id="E01-failures">What can block the 36 m tap move?</h3>
+<ul>
+<li><strong>Boundary.</strong> The destination or a required waypoint falls beachward of the <a href="#boundary">boundary line</a>.</li>
+<li><strong>No outward escape.</strong> From inside 33 m, VT cannot reach a permitted starting waypoint without first moving closer to the surfer.</li>
+<li><strong>No clear route.</strong> After the escape, neither a straight path nor a <a href="#route">detour</a> can keep every remaining leg at least 33 m from the saved surfer position while respecting the other limits.</li>
+<li><strong>Travel limit.</strong> The drone, destination or a required waypoint exceeds the <a href="#settings-maxExcursionMetres">excursion stop radius</a> of 799 m from the working centre with these settings.</li>
+</ul>
+<p class="note amber"><strong>Example at 32 m separation.</strong> The surfer is 30 m seaward of the boundary. The drone starts at +35°. With a 15° step and a 36 m destination, a single tap (+50°) passes with 6.9 m to spare. A double tap (+20°) would put the drone 3.8 m beyond the boundary. VT discards the double immediately. The surfer must tap again when conditions permit.</p>
+<h3 class="tap-heading" id="E01-example"><span class="tap-label">VT 4.0.11 · example</span> A second tap, a blocked turn and a closer surfer</h3>
+<p>The drone starts at +35° with a 15° step. Angles and times illustrate the decisions. The <strong>target</strong> column shows the angle VT keeps after each event.</p>
+<table class="tap-sequence"><thead><tr><th scope="col">Time · event</th><th scope="col">Actual</th><th scope="col">Target</th><th scope="col">What the drone does</th></tr></thead><tbody>
+<tr><th scope="row">0 s · Single</th><td>+35°</td><td>+35°</td><td>At 36 m, capture +35°. Wait for a possible second single.</td></tr>
+<tr><th scope="row">2 s · Accepted</th><td>+35°</td><td>+50°</td><td>The route passes. Start moving towards +50°.</td></tr>
+<tr><th scope="row">3 s · Single</th><td>+38°</td><td>+50°</td><td>Capture +38°. Continue the existing move during the 2 s window.</td></tr>
+<tr><th scope="row">5 s · Accepted</th><td>+42°</td><td>+53°</td><td>Use <strong>+38° + 15° = +53°</strong>. Replace the route only after it passes. Adding to the previous target would have produced +65°.</td></tr>
+<tr class="tap-blocked"><th scope="row">6 s · Double blocked</th><td>+44°</td><td>+53°</td><td>The double requests +29°. At 35 m separation with the surfer 30 m seaward of the boundary, the goal falls about 0.6 m beyond it. <strong>Discard +29°. Continue towards +53°.</strong></td></tr>
+<tr><th scope="row">8 s · 32 m</th><td>+46°</td><td>+53°</td><td>The surfer moves closer. Entering the planning gap alone does not cancel a permitted saved route.</td></tr>
+<tr><th scope="row">9 s · 30.7 m</th><td>+47°</td><td>+53°</td><td>Live separation triggers S07. Retreat interrupts positioning even though the last route passed.</td></tr>
+<tr><th scope="row">11 s · Single during cooldown</th><td>+48°</td><td>+53°</td><td>Assume retreat ended at 10 s. Discard the single during the 5 s cooldown.</td></tr>
+<tr><th scope="row">15 s · Recheck</th><td>+49°</td><td>+53°</td><td>At 32.7 m the angle error is 4°. Ordinary tracking holds. Neither discarded gesture runs again.</td></tr>
+</tbody></table>
+<p class="note"><strong>A blocked tap cannot cancel a valid move.</strong> A ride, retreat, return or loss of control can still interrupt that move independently. Once eligible, S02 checks the last valid filming angle under the ordinary tracking rules. There is no separate tap queue. Aiming, gimbal control and ride detection stay unchanged.</p>
+<h3 id="E01-speed">How fast does a tap move the drone?</h3>
+<p>At 36 m, a 15° turn covers about 9.4 m along a clear straight path. There are no intermediate waypoints in this example. The drone slows as it approaches the final point.</p>
+<table><thead><tr><th scope="col">Tap move</th><th scope="col">4.0.10 · 0.2</th><th scope="col">4.0.11 · 0.3</th></tr></thead><tbody>
+<tr><th scope="row">Initial request</th><td>1.88 m/s</td><td>2.82 m/s</td></tr>
+<tr><th scope="row">Single, including 2 s wait</th><td>13.2 s</td><td>9.5 s</td></tr>
+<tr><th scope="row">Loko double</th><td>11.2 s</td><td>7.5 s</td></tr>
+</tbody></table>
+<p class="small">Estimates assume a stationary surfer, a 1 m arrival tolerance and ideal aircraft response. Braking and overshoot still need flight validation. The <a href="#settings-tapArrivalSpeedPerMetre"><code>tapArrivalSpeedPerMetre</code></a> setting respects the 4 m/s cap. Ordinary positioning and return keep <a href="#arrival-speed">0.2 m/s per metre</a>. VT still checks and slows for each waypoint.</p>
+<h3 id="E01-decision-log">How to read a tap decision</h3>
+<p>In <code>tap_positioning</code>, compare <code>actualAngleDegrees</code>, <code>previousTargetDegrees</code>, <code>requestedTargetDegrees</code> and <code>newTargetDegrees</code>. Check <code>requestedRadiusMetres</code> and <code>routeDecision</code>. In the blocked double above, VT records <strong>+29° requested · boundary blocked · +53° retained</strong>.</p>
+<h3 class="tap-heading" id="E01-previous"><span class="tap-label">Previous · VT 4.0.10</span> Why the drone could wait at 32 m</h3>
+<p>VT 4.0.10 applied a new target before it checked the route. A second tap during travel used the previous target as its starting angle. <a href="#E01-decision">VT 4.0.11</a> uses the actual angle and checks the route first.</p>
+<p class="small"><a href="#E01-gap">Earlier 31–33 m gap</a> · <a href="#E01-ignored">Ignored taps</a> · <a href="#E01-move">Interrupted moves</a> · <a href="#E01-gestures">Gesture timing</a> · <a href="#pin-E01">Stage diagram</a></p>
+<h3 id="E01-gap">What happened in the 31–33 m gap in 4.0.10?</h3>
+<p class="note amber"><strong>The 31–33 m gap.</strong> If the drone is 32 m from the surfer, VT 4.0.10 tries to change the angle <strong>while keeping that 32 m distance</strong>. The new point is too close for the 33 m planning rule, yet too far away to trigger retreat. VT keeps the new target and checks again. No timer forces the drone to back away.</p>
+<p>The distances below use this guide’s Diagonal settings. Assume the angle needs correcting, retreat is enabled and no ride, retreat, cooldown or return is in progress.</p>
+<table><thead><tr><th scope="col">Horizontal distance</th><th scope="col">What happened in 4.0.10</th></tr></thead><tbody>
+<tr><th scope="row">Below 31 m</th><td><a href="#S07">Retreat</a> takes priority. VT ignores the tap.</td></tr>
+<tr style="background:#fff4e2"><th scope="row">31 m to under 33 m</th><td><strong>Accept and wait.</strong> Even a detour would end too close. If the gap stays at 32 m, the wait can continue indefinitely. A later accepted tap can replace the target.</td></tr>
+<tr><th scope="row">33 m or more</th><td>VT can plan again without another tap. At exactly 33 m the destination passes the distance check. The entire route must still pass the <a href="#E01-move">other checks</a>.</td></tr>
+</tbody></table>
+<p><strong>Which settings create the gap?</strong> With <a href="#retreat-enabled"><code>enabled</code></a> set to true in <code>vt_retreat_settings.json</code>, VT adds two distances to get the planning limit of <strong>31 m + 2 m = 33 m</strong>.</p>
+<ul>
+<li><code>vt_retreat_settings.json</code> · <a href="#retreat-minimumDistanceMetres"><code>minimumDistanceMetres</code></a> = <strong>31 m</strong>. Changing it shifts both the retreat threshold and the planning limit.</li>
+<li><code>vt_settings.json</code> · <a href="#settings-routePlanningAllowanceMetres"><code>routePlanningAllowanceMetres</code></a> = <strong>2 m</strong>. This sets the width of the gap. Changing it leaves the retreat threshold at 31 m. Diagonal mode ignores <a href="#settings-extraPathClearanceMetres"><code>extraPathClearanceMetres</code></a>.</li>
+</ul>
+<p class="note"><strong>18 December 2026, first afternoon session.</strong> The 33 m check initially blocked movement for 22 of 47 accepted taps. For tap #38, VT accepted +72.7° at 31.25 m, started moving 3.3 s later at 33.64 m and reached the saved destination about 16 s after acceptance.</p>
+<h3 id="E01-ignored">When does VT 4.0.11 ignore a tap?</h3>
+<p>Tap during <a href="#S02">S02 · Check</a>, <a href="#S04">S04 · Position</a> or <a href="#S05">S05 · Hold</a>. You can tap while the drone moves. If any of the conditions below take over during the 2-second wait, VT can discard a pending single.</p>
+<table><thead><tr><th scope="col">What blocks it</th><th scope="col">Rule and relevant settings</th></tr></thead><tbody>
+<tr><th scope="row">Setup or aiming only<br><a href="#S00">S00</a> · <a href="#S01">S01</a> · <a href="#S03">S03</a></th><td>Use Loko Ground with <a href="#settings-enabled"><code>enabled</code></a> = true and <a href="#settings-mode"><code>mode</code></a> = diagonal in <code>vt_settings.json</code>. VT needs a selected <a href="#settings-waveLineId"><code>waveLineId</code></a> and a steady hover to capture central before positioning.</td></tr>
+<tr><th scope="row"><a href="#S06">S06 · Ride</a></th><td><a href="#settings-rideStartKmh"><code>rideStartKmh</code></a> = 8 km/h. GPS speed from 8 to 40 km/h over 1–2 s in any direction can trigger a ride. <a href="#settings-rideDurationSeconds"><code>rideDurationSeconds</code></a> = 20 s blocks new taps for the full window, even if the surfer slows down.</td></tr>
+<tr><th scope="row"><a href="#S07">S07 · Retreat</a><br><a href="#S08">S08 · Cooldown</a></th><td>Each retreat lasts <a href="#retreat-durationSeconds"><code>durationSeconds</code></a> = 1 s and can repeat while still close. VT ignores taps throughout retreat and for <a href="#retreat-comeToMeCooldownSeconds"><code>comeToMeCooldownSeconds</code></a> = 5 s after the last period.</td></tr>
+<tr><th scope="row"><a href="#S09">S09</a> · <a href="#S10">S10</a> · Return</th><td>VT ignores taps while return is pending, aligning or travelling. <a href="#settings-noRideTimeoutSeconds"><code>noRideTimeoutSeconds</code></a> = 6,000 s sets the delay before automatic return.</td></tr>
+<tr><th scope="row"><a href="#S11">S11</a>–<a href="#S13">S13</a> · Control unavailable</th><td>Pilot input, a control pause, Stop, takeover, landing or aircraft return home can interrupt tracking. A fixed 5-minute movement timeout also blocks taps until manual repositioning or a new Start.</td></tr>
+<tr><th scope="row"><a href="#gps">GPS or angle unavailable</a></th><td>VT needs a matching device fix no older than 3 s at receipt and a valid live angle. NOFIX, a stale or mismatched fix, coincident positions or reaching the <a href="#settings-maxExcursionMetres">travel limit</a> can prevent a decision. Changing source, transmitter or boot can discard a pending single.</td></tr>
+<tr><th scope="row">Angle limit</th><td>Tap targets stop at <strong>−80° and +80°</strong>. VT accepts a step that reaches the limit. At +80° another step towards +90° has no effect. The same rule applies at −80°. <a href="#settings-positioningAngleStepDegrees"><code>positioningAngleStepDegrees</code></a> sets the step. The limits are fixed.</td></tr>
+</tbody></table>
+<h3 id="E01-move" style="break-before:page">Why can a confirmed move stop or change?</h3>
+<p>VT can accept an angle without moving when the drone is already within tolerance. An accepted route still has to pass live checks throughout the move.</p>
+<table><thead><tr><th scope="col">What you see</th><th scope="col">What VT checks after acceptance</th></tr></thead><tbody>
+<tr><th scope="row">Angle within tolerance</th><td>VT holds if the angle error is within <a href="#settings-positioningAngleToleranceDegrees"><code>positioningAngleToleranceDegrees</code></a> (±5°) and the distance is at most 41 m. For example, a single tap at +75° can set +80° with no travel.</td></tr>
+<tr><th scope="row">Distance check</th><td>At 31 m to under 33 m, a new tap that requires movement uses the 36 m filming radius. From 33 m through 41 m, VT keeps the current radius. Above 41 m, it closes to 36 m. See the <a href="#E01-radius">distance rules</a>.</td></tr>
+<tr><th scope="row">No permitted path</th><td>VT checks the destination and each leg for clearance, the <a href="#map">boundary</a> and travel limits. <a href="#settings-waveLineId"><code>waveLineId</code></a> sets the boundary direction. First hover fixes its location. The travel limit is 1 m inside <a href="#settings-maxExcursionMetres"><code>maxExcursionMetres</code></a> (800 m) from the working centre. If neither <a href="#route">detour</a> works, VT discards the proposed tap. An already active route can still pause for recovery.</td></tr>
+<tr><th scope="row">Move interrupted</th><td>A later accepted tap replaces the target. A ride, retreat or return can cancel the route. VT rechecks the last angle afterwards, once any cooldown ends. A blocked leg pauses travel for replanning. See also <a href="#stop">Pause, timeout and Stop</a>.</td></tr>
 </tbody></table>
 <h3>Two separate singles, then a wave ride</h3>
-<p>These singles arrive <strong>3 seconds apart</strong>. Just 1 second apart, they would set +25° together.</p>
-<table class="compact"><thead><tr><th scope="col">Event</th><th scope="col" style="white-space:nowrap">Actual<br>angle</th><th scope="col" style="white-space:nowrap">Target</th><th scope="col">What VT does</th></tr></thead><tbody>
-<tr><th scope="row">Single at 0 s</th><td>+35°</td><td><strong>+45°</strong></td><td>Apply at 2 s from the captured +35°.</td></tr>
-<tr><th scope="row">Single at 3 s</th><td>+38°</td><td><strong>+55°</strong></td><td>At 5 s, add 10° to the previous target.</td></tr>
-<tr><th scope="row">Ride starts</th><td>+42°</td><td>+55°</td><td>Cancel the route. Keep the target.</td></tr>
-<tr><th scope="row">Double during ride</th><td>+30°</td><td>+55°</td><td>Ignore it. No delayed move.</td></tr>
-<tr><th scope="row">Ride ends</th><td>+15°</td><td>+55°</td><td>Recheck the route to +55°.</td></tr>
-<tr><th scope="row">Double after arrival</th><td>+54°</td><td><strong>+44°</strong></td><td>Subtract 10° from the actual angle.</td></tr>
-</tbody></table>
+<p>With a 15° step, the first single at +35° sets +50° after 2 s. A new single at +38° three seconds after the first sets +53° if confirmed. A ride interrupts positioning. If it begins while the second single is still pending, the target stays at +50°. During the ride, taps have no effect. After the ride and any cooldown, S02 checks the last accepted angle.</p>
+<p class="small">VT pairs singles from the same device and boot. A third single starts a new 2 s window. The live target lasts for one session. Start loads <a href="#settings-positioningAngleDegrees"><code>positioningAngleDegrees</code></a> again.</p>
 <p class="small">The target lasts for one session. A new Start reads <a href="#settings-positioningAngleDegrees"><code>positioningAngleDegrees</code></a> from the saved file.</p>
-<p class="small"><strong>Details and logs.</strong> Check <code>tap_positioning</code> for the decision and old and new angles. Check <code>movement_cycle</code> for the route.</p>
+<h3 id="E01-logs">How to check a tap in the log</h3>
+<ol class="small" style="margin:.5rem 0">
+<li>Find <code>lora_tap</code> by device, boot and event number. If absent, check <code>lora_datagram</code> for a missing or malformed <code>RX,EVENT</code>. More than 32 queued events cause VT to discard the burst and log <code>lora_rejected</code>.</li>
+<li>Check the final <code>tap_positioning</code> status, reason and <code>newTargetDegrees</code>. A pending single can become part of a double.</li>
+<li>Match <code>cycleId</code> in <code>movement_cycle</code>. For a planned move, follow <code>journeyId</code> into <code>journey_outcome</code> to check arrival or interruption. A blocked request can show the previous journey ID when that route continues.</li>
+</ol>
 </section>
 <section id="map">
 <h2><span class="num">01</span> The wave line and the boundary</h2>
@@ -712,11 +833,11 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 <li><strong>During travel</strong> VT checks the remaining diagonal leg and actual command direction again. A blocked leg gets zero movement while VT replans from the new aircraft position. S0, P3 and the original deadline stay fixed. A failed retry waits at least 1 s. VT never shifts an invalid P3 to make a route pass.</li>
 </ol>
 <p><code>routePlanningAllowanceMetres</code> adds space when planning the diagonal route. It does not move the retreat trigger. The older <code>extraPathClearanceMetres</code> is ignored for Diagonal. Turning retreat off removes the retreat-based clearance circles.</p>
-<h3>Speed, arrival and timeout</h3>
-<p>With the supplied 4 m/s cap, the approach or return slows as the destination or current waypoint gets closer. VT requests about 0.2 m/s per metre remaining, capped at 4 m/s. Near the excursion limit it can reduce approach speed further.</p>
+<h3 id="arrival-speed">Speed, arrival and timeout</h3>
+<p>Ordinary positioning and return request 0.2 m/s per metre to the next waypoint or goal. A <a href="#E01-speed">tap move</a> uses 0.3 by default. Both respect the configured speed cap, shown here as 4 m/s. VT can slow further near the excursion limit.</p>
 <table class="compact"><thead><tr><th>Remaining</th><th>25 m</th><th>10 m</th><th>5 m</th><th>2 m</th><th>≤ 1 m</th></tr></thead>
-<tbody><tr><th>Request</th><td>4 m/s</td><td>2 m/s</td><td>1 m/s</td><td>0.4 m/s</td><td>Arrive*</td></tr></tbody></table>
-<p class="small">* A diagonal arrival also needs a permitted actual position and a clear remaining leg. VT briefly sends zero movement between legs. A 5-minute attempt timeout stops automatic movement, including retreat, while aiming can continue. Manual repositioning or a new session can reset movement.</p>
+<tbody><tr><th>Ordinary</th><td>4 m/s</td><td>2 m/s</td><td>1 m/s</td><td>0.4 m/s</td><td>Arrive*</td></tr><tr><th>Tap</th><td>4 m/s</td><td>3 m/s</td><td>1.5 m/s</td><td>0.6 m/s</td><td>Arrive*</td></tr></tbody></table>
+<p class="small">* Diagonal arrival requires a permitted position and a clear final leg. VT briefly requests zero speed between legs. After a 5-minute attempt, automatic travel and retreat stop. Aiming can continue. Manual repositioning or a new session resets movement.</p>
 </section>
 
 <section id="retreat">
@@ -926,7 +1047,7 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 <div id="settings">
 <h3>Settings and default values</h3>
 <p>Guide defaults come from <code>C:\Users\gildo\temp\New folder</code>. The five files select <strong>seaworld</strong> and <strong>Diagonal at +35°</strong>, with 36 m filming and 31 m retreat. Your phone uses the folder selected in VT at Start.</p>
-<p class="small">The tables cover 37 top-level settings and the selected wave line. New configuration folders start in Diagonal mode at +45° with a 10° tap step, 28 m filming distance and 23 m retreat. Existing files keep their values.</p>
+<p class="small">VT 4.0.11 has 38 top-level settings and the selected wave line. New folders start in Diagonal mode at +45° with 28 m filming distance and 23 m retreat. The tap examples use the new defaults of 15° per step and 0.3 m/s per metre. Existing files keep explicit values, including a 10° step.</p>
 <div class="find-settings" id="setting-tools" role="search" aria-label="Filter the settings reference">
 <label for="find-setting">Find a setting</label>
 <input type="search" id="find-setting" placeholder="Try yaw, retreat or filming distance" autocomplete="off" aria-controls="setting-list">
@@ -958,10 +1079,11 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 <tr id="settings-sidewaysSide" data-setting="sidewaysSide"><th scope="row">Sideways position<code>sidewaysSide</code></th><td class="value">"left"</td><td>Select left or right as you face out to sea. Only Sideways mode uses this setting. In Diagonal mode, +35° places the drone on the right even with this value set to left.</td></tr>
 <tr id="settings-alignmentToleranceMetres" data-setting="alignmentToleranceMetres"><th scope="row">Front and Sideways alignment<code>alignmentToleranceMetres</code></th><td class="value">3 m<small>1–20 m</small></td><td>VT corrects sideways drift in Front mode or cross-shore drift in Sideways mode above this error. A larger tolerance allows more drift before a correction.</td></tr>
 <tr id="settings-positioningAngleDegrees" data-setting="positioningAngleDegrees"><th scope="row">Diagonal position<code>positioningAngleDegrees</code></th><td class="value">35°<small>−90° to +90°</small></td><td>With <code>"mode": "diagonal"</code>, 0° places the drone directly beachward of the surfer. Looking out to sea, positive angles place it right and negative angles left. The camera’s yaw offset stays independent. <a id="show-diagonal-35" href="#map">See +35° on the diagram</a>. <a href="#E01">Tap adjustments</a> apply for one session only.</td></tr>
-<tr id="settings-positioningAngleStepDegrees" data-setting="positioningAngleStepDegrees"><th scope="row">Loko tap step<code>positioningAngleStepDegrees</code></th><td class="value">10°<small>0.1°–80°</small></td><td><a href="#E01">E01</a> adds one step for a single and subtracts one for a double. The same value applies in both directions. VT uses 10° if omitted. A step within the alignment tolerance may leave the drone in place.</td></tr>
+<tr id="settings-positioningAngleStepDegrees" data-setting="positioningAngleStepDegrees"><th scope="row">Loko tap step<code>positioningAngleStepDegrees</code></th><td class="value">15°<small>0.1°–80°</small></td><td>Single adds one step. Double subtracts one. The <a href="#E01-decision">15° default</a> applies to new files and missing keys. Explicit values, including 10°, stay unchanged.</td></tr>
+<tr id="settings-tapArrivalSpeedPerMetre" data-setting="tapArrivalSpeedPerMetre"><th scope="row">Tap approach speed<code>tapArrivalSpeedPerMetre</code></th><td class="value">0.3<small>0.05–0.4</small></td><td><a href="#E01-speed">Tap moves only.</a> Request 0.3 m/s per metre remaining, up to the speed cap. At 5 m, that gives 1.5 m/s. Ordinary positioning and return stay at 0.2.</td></tr>
 <tr id="settings-positioningAngleToleranceDegrees" data-setting="positioningAngleToleranceDegrees"><th scope="row">Diagonal alignment<code>positioningAngleToleranceDegrees</code></th><td class="value">5°<small>0.1°–45°</small></td><td>In Diagonal mode, a +35° target with 5° tolerance allows <strong>+30° through +40°</strong> without an angle-only move. Outside that range VT can plan a correction towards +35°. A distance-triggered approach still targets +35°.</td></tr>
 <tr id="settings-routePlanningAllowanceMetres" data-setting="routePlanningAllowanceMetres"><th scope="row">Diagonal planning clearance<code>routePlanningAllowanceMetres</code></th><td class="value">2 m<small>0–50 m</small></td><td>With retreat enabled, VT plans ordinary legs at least 31 + 2 = 33 m from the saved surfer. More clearance can lengthen or block a route. The live retreat threshold stays at 31 m.</td></tr>
-<tr id="settings-extraPathClearanceMetres" data-setting="extraPathClearanceMetres"><th scope="row">Older clearance setting<code>extraPathClearanceMetres</code></th><td class="value">2 m<small>0–50 m</small></td><td>No effect on tracking in 4.0.10. VT still validates this field. Use <code>routePlanningAllowanceMetres</code> to change Diagonal planning clearance.</td></tr>
+<tr id="settings-extraPathClearanceMetres" data-setting="extraPathClearanceMetres"><th scope="row">Older clearance setting<code>extraPathClearanceMetres</code></th><td class="value">2 m<small>0–50 m</small></td><td>No effect on tracking in 4.0.11. VT still validates this field. Use <code>routePlanningAllowanceMetres</code> to change Diagonal planning clearance.</td></tr>
 </tbody></table>
 </div>
 <div class="ref-group" id="ref-group-2" data-file="vt_settings.json">
@@ -1039,14 +1161,14 @@ footer{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:2rem}
 <p>In the overflow menu, open <strong>Details</strong> for the current reason and telemetry. Enable <strong>Full Log</strong> before Start for per-cycle records and the session configuration. VT writes JSONL files under <code>Download/CAM3</code>. Minimal logging keeps selected diagnostics.</p>
 <h3>How to investigate one video frame</h3>
 <ol>
-<li><strong>Find the time and fix.</strong> Match the recording time to <code>lora_packet</code>, then check for <code>lora_no_fix</code>. Match <code>lora_tap</code> to <code>tap_positioning</code> by device, boot and event number. Use the session’s logged settings to interpret the thresholds.</li>
+<li><strong>Find the time and fix.</strong> Match the recording time to <code>lora_packet</code>, then check for <code>lora_no_fix</code>. Match <code>lora_tap</code> to <code>tap_positioning</code> by device, boot and event number. See <a href="#E01-logs">the tap log</a> and <a href="#E01-decision-log">the route decision</a>.</li>
 <li><strong>Check movement first.</strong> Compare <code>movement_cycle</code> and <code>retreat_cycle</code> for the phase, reason, distance, boundary and cooldown. Check the saved destination if an approach was already active.</li>
 <li><strong>Check yaw.</strong> In <code>aiming_cycle</code>, compare <code>subjectBearingDeg</code> with <code>targetAimingHeadingDeg</code> and <code>appliedYawOffset</code>. The raw <code>relativeBearingDeg</code> can differ from <code>remainingAngleDeg</code>, the error to the adjusted target.</li>
 <li><strong>Check what actually went out.</strong> Match the session and cycle. Look at <code>submitted</code> and <code>yaw_command</code>. A computed command may have failed a final input or control check. Submission alone cannot prove actual aircraft motion.</li>
 <li><strong>Check tilt in order.</strong> Compare <code>gimbal_band_switch</code>, <code>gimbal_pitch_command</code>, <code>gimbal_pitch_result</code> and <code>gimbal_pitch_reached</code>. An accepted request can precede the measured angle by several frames.</li>
 </ol>
 </section>
-<footer><span>VT 4.0.10 · Build 33 &nbsp; / &nbsp; Offline guide. The examples do not control VT or edit its files.</span><a href="#top">Back to top ↑</a></footer>
+<footer><span>VT 4.0.11 · Build 34 &nbsp; / &nbsp; Offline guide. The examples do not control VT or edit its files.</span><a href="#top">Back to top ↑</a></footer>
 </main>
 <script>
 'use strict';
