@@ -15,8 +15,19 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 #sessionResults :is(th,td){overflow-wrap:anywhere}
 #sessionResults .compact-label{display:none}
 #sessionResults .mount-range{font-weight:700;color:var(--gps)}
-#sessionResults[data-view="fixes"] th:nth-child(3),#sessionResults[data-view="fixes"] th:nth-child(9){width:9%}
+#sessionResults[data-view="fixes"] th:nth-child(3),#sessionResults[data-view="fixes"] th:nth-child(9){width:7%}
+#sessionResults[data-view="fixes"] th:nth-child(6){width:5%}
 #sessionResults[data-view="fixes"] th:nth-child(13){width:16%}
+#sessionResults[data-view="fixes"] th:nth-last-child(-n+4){width:3.65em}
+#sessionResults[data-view="fixes"] :is(th,td):nth-last-child(-n+4),#tapSteps :is(th,td):nth-last-child(-n+4){padding-inline:4px;white-space:nowrap}
+@media(min-width:1200px){
+ #sessionResults[data-view="fixes"] .wrap table{table-layout:auto}
+ #sessionResults[data-view="fixes"] :is(th,td){padding-inline:4px;overflow-wrap:normal}
+ #sessionResults[data-view="fixes"] td:is(:nth-child(3),:nth-child(6),:nth-child(13)){overflow-wrap:anywhere}
+}
+@media(min-width:1200px) and (max-width:1399px){
+ #sessionResults[data-view="fixes"] .wrap table{font-size:.82rem}
+}
 #sessionResults[data-view="events"] th:nth-child(5){width:45%}
 #sessionResults .video-time{white-space:normal}
 #sessionResults #caption{max-width:115ch}
@@ -56,6 +67,15 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 @keyframes locate-fix{from{transform:scale(.65);opacity:1}to{transform:scale(1.65);opacity:0}}
 @media(prefers-reduced-motion:reduce){#tapPlot .fix-pulse{display:none}}
 #tapList button{font-size:.88rem;padding:.3em .6em}
+#tapList[hidden],#rideControls[hidden]{display:none}
+#rideControls select{max-width:100%}
+#rideSelect{min-width:0;flex:1 1 19em}
+#tapSteps summary{margin-bottom:6px}
+#tapSteps tr[data-step]{cursor:pointer}
+#tapSteps tr[data-step]:hover{background:var(--active)}
+#tapSteps td{font-size:.82rem}
+#tapSteps :is(td,th){padding:5px 4px}
+#tapSteps[data-ride=true] tr[data-phase="start"] td:first-child{border-left:3px solid var(--gps)}
 .tap-icon{color:var(--gps);font-weight:700}
 .tap-event{display:block;text-align:left;background:transparent;border:0;padding:2px 0;color:var(--gps);font:inherit}
 .tap-event:hover,.tap-event:focus-visible{text-decoration:underline}
@@ -80,11 +100,18 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 <div class="row"><label><input id="showRef" type="checkbox" checked> Show GOTOF reference radius</label><span id="refInfo" class="note subtle"></span></div>
 <div class="row"><label><input id="includeLandmark" type="checkbox"> Include saved landmark in map bounds</label></div><svg id="map" viewBox="0 0 900 300" role="img" aria-label="Surfer GPS, camera heading, recorded lead and pan targets"></svg><div class="legend"><span><i></i> Recorded track · dark green through the current fix</span><span id="leadLegend" hidden><i class="leadKey"></i> Lead · surfer fix to intended aim</span><span id="actualLegend" hidden><i class="actualKey"></i> Surfer to actual camera aim · <b id="cameraOffset">—</b></span><span><i class="aim"></i> Target sent at pan Start</span><span class="subtle"><i class="cameraKey"></i> Blue line · latest recorded camera heading (pan encoder). North up.</span></div></section>
 <section id="tapPanel" class="panel stack" hidden aria-labelledby="tapHeading"><div class="row"><h2 id="tapHeading">Surfer fixes and mount aim</h2><span id="tapCounts" class="note subtle"></span><button type="button" id="tapNewestPhone">Load newest LTF log from phone</button><span id="tapPhoneNotice" role="status" class="file"></span></div>
+<div class="tabs" role="group" aria-label="Detailed map and fix table"><button id="showTaps" aria-pressed="true">Taps</button><button id="showRides" aria-pressed="false">Wave rides</button></div>
 <div class="row" id="tapList" aria-label="Jump to a recorded Heltec tap"></div>
-<div class="row"><label>Seconds before first armed fix <input type="number" id="tapBefore" min="0" step="any" value="2" style="width:6em" title="Measured back from the first GPS fix GPF checked while armed"></label><label>Seconds after last armed fix <input type="number" id="tapAfter" min="0" step="any" value="5" style="width:6em"></label></div>
+<div class="row" id="rideControls" hidden>
+ <select id="rideFilter" aria-label="Wave ride filter" title="Without a tap excludes tap starts and speed starts while a tap was armed."><option value="noTap">Without a tap</option><option value="all">All rides</option></select>
+ <button id="prevRideDetail">Previous ride</button>
+ <select id="rideSelect" aria-label="Choose a wave ride"></select>
+ <button id="nextRideDetail">Next ride</button>
+</div>
+<div class="row"><label><span id="beforeLabel">Seconds before first armed fix</span> <input type="number" id="tapBefore" min="0" step="any" value="2" style="width:6em"></label><label><span id="afterLabel">Seconds after last armed fix</span> <input type="number" id="tapAfter" min="0" step="any" value="5" style="width:6em"></label></div>
 <div class="row" id="tapMountRow" hidden><strong>Mount reference</strong><span id="tapMountInfo" class="mono"></span></div>
 <p id="tapSubtitle" class="subtle"></p>
-<div class="row" id="tapZoomControls" role="group" aria-label="Tap map zoom" hidden>
+<div class="row" id="tapZoomControls" role="group" aria-label="Detailed map zoom" hidden>
  <strong>Map zoom</strong>
  <button type="button" id="tapZoomOut" aria-label="Zoom out" title="Zoom out">−</button>
  <output id="tapZoomLevel" aria-label="Map magnification">1×</output>
@@ -93,7 +120,7 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
  <label><input id="tapIncludeMount" type="checkbox"> Fit mount and fixes on map</label>
 </div>
 <svg id="tapPlot" role="group" tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight Plus - 0" aria-labelledby="tapHeading tapSubtitle" aria-describedby="tapNotes tapMountInfo"></svg><p id="tapNotes" class="note subtle"></p>
-<details id="tapSteps" hidden><summary>Fix-by-fix displacement</summary><div class="wrap"><table><thead><tr><th>GPS fix</th><th>Previous fix</th><th>From last armed fix (s)</th><th>From previous fix (m)</th><th>Ref fix</th><th>Ref time in session</th><th>Since Ref (s)</th><th>From Ref (m)</th><th>Tap phase</th><th>Pan</th><th>Target fix</th><th>Applied lead</th></tr></thead><tbody id="tapStepsBody"></tbody></table></div></details></section>
+<details id="tapSteps" hidden><summary>Fix-by-fix displacement</summary><div class="wrap"><table><thead><tr id="stepHeaders"></tr></thead><tbody id="tapStepsBody"></tbody></table></div></details></section>
 <section id="sessionResults" class="panel stack"><h2 id="tableTitle">Recent GPS fixes</h2><div class="tabs" id="tabs"><label><input id="follow" type="checkbox" checked> Follow playback</label><button data-tab="moves" aria-pressed="false">Pan moves</button><button data-tab="events" aria-pressed="false">Event trace</button><button data-tab="fixes" aria-pressed="false">GPS fixes</button><label id="filterLabel">Mode <select id="filter"><option value="">All modes</option><option value="HS">HS</option><option value="GOTOF">GoTo</option></select></label></div>
 <div class="row" id="canonControls" hidden><button type="button" id="canonOpen">Add individual Canon log files</button><input type="file" id="canonFiles" accept=".jsonl" multiple hidden><span id="canonStatus" class="note subtle" role="status">Use Open Canon zoom logs folder at the top, or select individual FM-Canon files here.</span></div>
 <p id="caption" class="subtle note"></p><div class="wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
@@ -338,6 +365,9 @@ async function indexVideoFiles(files) {
 <script id="model">
 'use strict';
 const num=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+const receptionFields={RSSI:'rssi',SNR:'snr',Sats:'satellites',HDOP:'hdop'};
+const receptionHeaders=Object.keys(receptionFields),receptionKeys=Object.values(receptionFields);
+const receptionValues=f=>receptionKeys.map(key=>num(f[key])??'—');
 const point=(a,b)=>num(a)!==null&&num(b)!==null&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null;
 function geometry(s,i){if(!Array.isArray(s)||[s[i],s[i+1]].some(v=>v==null||String(v).trim()===''))return null;return point(Number(s[i]),Number(s[i+1]));}
 const safeFields=('packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal speedReason waveWindowId encoderCount encoderReadMs headingDeg aimBearingDeg surferRangeM appliedMultiplier referencePacket displacementM displacementSide eligibility decision aimSourcePacket remainingM action selectionId decisionPacket tapMs changeElapsedMs previousLeadM selectedLeadM previousUseLead enableLeadAfterTakeoff previousEnableLeadAfterTakeoff previousSide previousSignedLeadM panUnderway activeSignedLeadM heightM previousM tapPacket rangeM readMs targetCount fromCount branch ridePan oppositeGoto gotoOpposite effectiveSide confirmedAtMs cooldownRemainingMs elapsedSinceStopMs gotoCooldownMs').split(' ');
@@ -345,15 +375,22 @@ const tapFields=['receivedMs','referenceReceivedMs','tapReceivedMs','armedTapRec
 const pick=(o,ks)=>Object.fromEntries(ks.filter(k=>o[k]!=null && ['number','boolean','string'].includes(typeof o[k])).map(k=>[k,o[k]]));
 // FM derives counts/second from pan CPR, HS rate and the sidereal day.
 function encoderCpr(rate,hs){if(!(rate>0&&hs>0))return null;const v=rate*86164.09065/hs,n=Math.round(v);return Math.abs(v-n)<0.001&&n>0?n:null}
-// Canon's ACK elapsedMs is a request duration. Keep the command's monotonic time
-// and advance it by the wall-clock interval to its acknowledgement.
-function canonZoomCommands(text,file){
+// A Canon response is a lens reading. An acknowledged command is a requested target.
+// Both response and ACK elapsedMs are request durations, not session times.
+function canonZoomEvents(text,file){
  const pending=new Map(),out=[];
+ let tracking=null;
  for(const [i,line] of text.split(/\r?\n/).entries()){
-  if(!line.includes('"camera_zoom_command"')&&!line.includes('"camera_zoom_ack"')&&!line.includes('"camera_zoom_command_error"')&&!line.includes('"camera_zoom_skipped"'))continue;
+  if(!/"camera_(?:zoom_(?:response|command|ack|command_error|skipped)|tracking_(?:requested|ended))"/.test(line))continue;
   let x;try{x=JSON.parse(line.replace(/^\uFEFF/,''))}catch{continue}
   if(x?.event==='camera_zoom_skipped'){pending.clear();continue}
   const owner=num(x?.trackingPressMs),value=num(x?.requestedCcapi),wall=num(x?.wallTimeMs);
+  if(x?.event==='camera_tracking_requested'){tracking=owner;continue}
+  if(x?.event==='camera_tracking_ended'){if(tracking===owner)tracking=null;continue}
+  if(x?.event==='camera_zoom_response'){
+   if(wall!=null&&num(x.opticalZoomX)>0)out.push({reading:true,owner:owner??tracking,wall,optical:x.opticalZoomX,value:num(x.zoom),file,line:x.originalLine??i+1});
+   continue;
+  }
   if(owner==null||value==null||wall==null)continue;
   if(x.event==='camera_zoom_command_error'){pending.delete(owner);continue}
   if(x.event==='camera_zoom_command'){
@@ -366,11 +403,21 @@ function canonZoomCommands(text,file){
  }
  return out;
 }
-function attachZoomCommands(list,commands){
+function attachZoomEvents(list,events){
  // FM records trackingPressMs just before writing ltf_start. Require both clocks
  // and a unique matching session to avoid mixing runs, including phone reboots.
  const matched=new Set(), ranges=list.map(z=>({z,from:z.origin,to:stats(z).end}));
- for(const cmd of commands){
+ for(const cmd of events){
+  if(cmd.reading){
+   const matches=ranges.filter(({z,from,to})=>num(z.wallTimeMs)!=null&&num(from)!=null&&
+    cmd.wall>=z.wallTimeMs&&cmd.wall<=z.wallTimeMs+to-from&&
+    (cmd.owner==null||(cmd.owner<=from&&from-cmd.owner<=1000)));
+   if(matches.length!==1)continue;
+   const z=matches[0].z;
+   (z.zoomReadings??=[]).push(cmd);
+   matched.add(z);
+   continue;
+  }
   const matches=ranges.filter(({z,from,to})=>num(z.wallTimeMs)!=null&&num(from)!=null&&
    cmd.owner<=from&&from-cmd.owner<=1000&&cmd.sent>=from&&cmd.t<=to&&
    Math.abs((cmd.wall-z.wallTimeMs)-(cmd.sent-from))<=1000);
@@ -378,8 +425,20 @@ function attachZoomCommands(list,commands){
   const z=matches[0].z,rows=z.zoomCommands??=[];matched.add(z);
   if(!rows.some(old=>old.t===cmd.t&&old.sent===cmd.sent&&old.value===cmd.value))rows.push(cmd);
  }
- for(const z of matched)z.zoomCommands.sort((x,y)=>x.t-y.t||x.sent-y.sent);
+ for(const z of matched){
+  z.zoomCommands?.sort((x,y)=>x.t-y.t||x.sent-y.sent);
+  if(z.zoomReadings)z.zoomReadings=[...new Map(z.zoomReadings.map(r=>[r.wall,r])).values()].sort((x,y)=>x.wall-y.wall);
+ }
  return matched.size;
+}
+function zoomReadingAtFix(f){
+ const wall=num(f.utc)??(num(s.wallTimeMs)!=null?s.wallTimeMs+f.t-a.origin:null);
+ const reading=wall==null?null:latest(s.zoomReadings??[],wall,'wall');
+ const age=reading?wall-reading.wall:null;
+ // Use the same five-second freshness limit as FM Camera Replay.
+ if(!reading||age>5000)return {text:dash,title:!reading?'No earlier Canon zoom reading for this session. Load matching FM-Canon logs.':'Last Canon reading was '+(age/1000).toFixed(3)+' s old. Maximum age is 5 s.'};
+ const text=reading.optical.toLocaleString('en-AU',{minimumFractionDigits:1,maximumFractionDigits:2})+'×';
+ return {text,title:'Canon zoom readback '+text+' · '+(age/1000).toFixed(3)+' s before fix · '+reading.file+' (line '+reading.line+')'};
 }
 const zoomLabel=z=>!z?dash:z.optical==null?'CCAPI '+z.value:z.optical.toLocaleString('en-AU',{maximumFractionDigits:3})+'×';
 function zoomInfo(f){
@@ -424,7 +483,7 @@ function parseLog(text,name){
     const xy=point(x.latitude,x.longitude);
     // A NOFIX record can carry a receiver sequence without a position.
     if(!xy){current.noPosition++;continue}
-    const f={t:num(x.receivedMs)??t,line:l,id:num(x.packet),xy,rejection:typeof x.rejection==='string'?x.rejection:null};
+     const f={t:num(x.receivedMs)??t,line:l,id:num(x.packet),xy,rejection:typeof x.rejection==='string'?x.rejection:null,...pick(x,receptionKeys)};
     if(num(x.senderMs)!=null)f.sender=x.senderMs;
     if(num(x.wallTimeMs)!=null)f.utc=x.wallTimeMs;
     const direct=videoReference(x.fileIdPlayback,x.videoFilename??x.videoFile??x.videoName,x.videoPlaybackSeconds);
@@ -438,7 +497,8 @@ function parseLog(text,name){
   }
   if(typeof k==='string' && (/^(ltf_|gotof_|gpf_)/.test(k)||/^live_(final_stop|full_stop)/.test(k)||k==='gti_exchange_failed'||(k==='start_acknowledged'&&x.axis===2))){
     const tapEvent=k==='ltf_lora_event'||k==='ltf_takeoff'||k.startsWith('ltf_tap_');
-    current.events.push({k,...(tapEvent?pick(x,tapFields):{}),...(k==='ltf_pan_sample'?{loggedAt:t}:{}),t:(tapEvent?num(x.receivedMs):null)??(k==='ltf_pan_sample'?num(x.encoderReadMs):null)??num(x.tapMs)??num(x.sentMs)??num(x.replyMs)??num(x.receivedAtMs)??t,l,...pick(x,safeFields)});
+    const fields=tapEvent?pick(x,tapFields):k==='ltf_window'?pick(x,['source']):{};
+    current.events.push({k,...fields,...(k==='ltf_pan_sample'?{loggedAt:t}:{}),t:(tapEvent?num(x.receivedMs):null)??(k==='ltf_pan_sample'?num(x.encoderReadMs):null)??num(x.tapMs)??num(x.sentMs)??num(x.replyMs)??num(x.receivedAtMs)??t,l,...pick(x,safeFields)});
   }
  }
  for(const s of sessions)s.malformed=bad;
@@ -485,6 +545,59 @@ function recordedTaps(events,fixes){
 }
 
 
+// One detail per recorded ride window. A speed renewal, zoom timer, or HS restart
+// does not open another ride. The opening GPS packet can precede the motor loop.
+function recordedRides(events,fixes,end){
+ const rides=[],accepted=fixes.filter(f=>f.xy&&f.decision==='Accepted');
+ let active=null,opening=null,fast=null;
+ function finish(t,replaced=false){
+  if(!active)return;
+  active.end=t;
+  active.replaced=replaced;
+  active=null;
+ }
+ for(const e of events){
+  if(e.k==='ltf_takeoff'&&e.opened===true){opening=e;continue}
+  if(e.k==='gpf_fast_direction'&&e.timer==='pan'&&!active){fast??=e;continue}
+  if(e.k!=='ltf_window'||typeof e.active!=='boolean')continue;
+  if(!e.active){finish(e.t);opening=fast=null;continue}
+  if(active){
+   if(e.waveWindowId==null||e.waveWindowId===active.window.waveWindowId)continue;
+   finish(e.t,true);
+  }
+  const decision=opening&&(e.waveWindowId==null||opening.waveWindowId==null||opening.waveWindowId===e.waveWindowId)?opening:null;
+  const source=decision?.source??e.source;
+  const byTap=source==='SINGLE_TAP'||source==='DOUBLE_TAP';
+  const armed=decision?.armedTapReceivedMs!=null||decision?.tapReceivedMs!=null;
+  // Older builds recorded the pan timer packet and ON/OFF, without ltf_takeoff.
+  const trigger=decision??(byTap?null:fast);
+  const packet=trigger?.packet??e.packet;
+  const reason=byTap?(source==='SINGLE_TAP'?'Single tap':'Double tap'):
+    armed?'Speed while tap armed':(source==='speed'||fast)?'Speed':'Window ON';
+  active={kind:'Ride',number:e.waveWindowId??rides.length+1,window:e,line:e.l,
+    t:e.t,packet,withoutTap:!byTap&&!armed,
+    state:reason,checks:[],end:null};
+  rides.push(active);opening=fast=null;
+ }
+ // Resolve packets in this window's time range. Packet numbers may repeat in a run.
+ let i=0;
+ for(const ride of rides){
+  const begin=i;
+  while(i<accepted.length&&accepted[i].t<=ride.t&&accepted[i].line<ride.line){
+   if(ride.packet!=null&&accepted[i].id===ride.packet)ride.reference=accepted[i];
+   i++;
+  }
+  ride.matched=!!ride.reference;
+  if(ride.matched)ride.t=ride.reference.t;
+  else if(i>begin)ride.reference=accepted[i-1];
+  else if(accepted[i]?.t<(ride.end??Infinity))ride.reference=accepted[i];
+  while(i<accepted.length&&accepted[i].t<(ride.end??Infinity))i++;
+  ride.last=i>begin?accepted[i-1]:null;
+  // Leave OFF unknown when the session ends mid-ride.
+  ride.through=ride.end??end;
+ }
+ return rides;
+}
 function analyse(s){
  const moves=[],byEvent=new Map();let m=null;
  for(const e of s.events){
@@ -507,12 +620,8 @@ function analyse(s){
  const start=s.origin??Math.min(fixes[0]?.t??Infinity,events[0]?.t??Infinity);
  const origin=Number.isFinite(start)?start:0;
  const end=Math.max(origin,fixes.at(-1)?.t??origin,events.at(-1)?.t??origin);
- const rideStarts=[];let riding=false;
- for(const e of events)if(e.k==='ltf_window'&&typeof e.active==='boolean'){
-  if(e.active&&!riding)rideStarts.push(e);
-  riding=e.active;
- }
- return {moves,byEvent,events,fixes,pos,origin,end,rideStarts,taps:recordedTaps(events,fixes),confirmed:ends.length>0,hs:moves.filter(m=>m.ack?.mode==='HS').length,goto:moves.filter(m=>m.ack?.mode==='GOTOF').length};
+ const rides=recordedRides(events,fixes,end);
+ return {moves,byEvent,events,fixes,pos,origin,end,rides,rideStarts:rides.map(r=>r.window),taps:recordedTaps(events,fixes),confirmed:ends.length>0,hs:moves.filter(m=>m.ack?.mode==='HS').length,goto:moves.filter(m=>m.ack?.mode==='GOTOF').length};
 }
 
 </script>
@@ -558,6 +667,7 @@ function showSessions(list,msg){
  put('canonStatus','Use Open Canon zoom logs folder at the top, or select individual FM-Canon files here.');
  if(!list.length){pause();sessions=[];s=null;a=null;known=null;rows=[];$('runs').replaceChildren();$('session').replaceChildren();$('view').hidden=true;$('overview').open=false;put('notice',msg||'No LTF session headers found.');return}
  pause();sessions=list.sort((x,y)=>(x.wallTimeMs??0)-(y.wallTimeMs??0)||x.file.localeCompare(y.file));put('notice',msg);
+ rideView=false;$('rideFilter').value='noTap';
  folderDuration=0;folderFixCount=0;
  segments=sessions.map((z,index)=>{const v=stats(z),fixes=v.fixes.filter(f=>f.id!=null),part={index,start:folderDuration,fixStart:folderFixCount,fixes};folderDuration+=Math.max(1,v.end-v.origin);folderFixCount+=fixes.length;return part});
  const replays=sessions.filter(z=>z.replay).length;
@@ -779,6 +889,49 @@ function idleAssessment(f,t,opt){
 }
 const tapName=tap=>tap.kind+(tap.number==null?'':' #'+tap.number);
 let tapButtons=[],displayedTap=null,lastMapTap=null,highlightedTapFix=null;
+let rideView=false,rideEntries=[],visibleRides=[],sessionRides=[];
+function setDetailView(rides){
+ rideView=rides;
+ $('showTaps').setAttribute('aria-pressed',String(!rides));
+ $('showRides').setAttribute('aria-pressed',String(rides));
+ $('tapList').hidden=rides;$('rideControls').hidden=!rides;
+ put('beforeLabel',rides?'Seconds before ride':'Seconds before first armed fix');
+ put('afterLabel',rides?'Seconds after ride':'Seconds after last armed fix');
+ $('tapSteps').dataset.ride=String(rides);
+ const heads=rides?['GPS fix','From start (s)','Phase','Speed (km/h)','From prev (m)','From ref (m)','To mount (m)','Real gap (m)','Pan','Target fix','Applied lead','Zoom','MP4 · time']:
+  ['GPS fix','Previous fix','From last armed fix (s)','From previous fix (m)','Ref fix','Ref time in session','Since Ref (s)','From Ref (m)','Tap phase','Pan','Target fix','Applied lead'];
+ $('stepHeaders').innerHTML=[...heads,...receptionHeaders].map(h=>'<th scope="col">'+h+'</th>').join('');
+ if(rides)$('stepHeaders').cells[heads.indexOf('Zoom')].title='Latest Canon zoom reading at or before the GPS fix, up to 5 seconds old.';
+ $('tapSteps').querySelector('summary').textContent=rides?'Wave ride · GPS fixes':'Fix-by-fix displacement';
+ if(rides)$('tapSteps').open=true;
+}
+function listRides(){
+ visibleRides=rideEntries.filter(({tap:r})=>$('rideFilter').value==='all'||r.withoutTap);
+ sessionRides=visibleRides.filter(x=>x.index===runIndex).map(x=>x.tap);
+ const list=$('rideSelect');list.replaceChildren();
+ for(const {index,tap:r} of visibleRides){
+  const time=stamp(r.window.t-stats(sessions[index]).origin);
+  const session=allSessions&&sessions.length>1?'Run '+(index+1)+' · ':'';
+  const option=new Option(session+tapName(r)+' · '+time+' · '+fix(r.reference?.id)+' · '+r.state);
+  option.title=sessions[index].file;list.add(option);
+ }
+ selectRideOption(null);
+}
+function selectRideOption(ride){
+ const i=visibleRides.findIndex(entry=>entry.tap===ride);
+ $('rideSelect').selectedIndex=i;
+ $('prevRideDetail').disabled=i<=0;
+ $('nextRideDetail').disabled=i>=visibleRides.length-1;
+}
+function nearestDetail(entries){
+ return entries.findLast(x=>x.index===runIndex&&x.tap.t<=clock)??entries.find(x=>x.index>=runIndex)??entries.at(-1);
+}
+$('showTaps').onclick=()=>chooseTap(nearestDetail(tapButtons));
+$('showRides').onclick=()=>chooseTap(nearestDetail(visibleRides));
+$('rideFilter').onchange=()=>{listRides();chooseTap(nearestDetail(visibleRides))};
+$('rideSelect').onchange=e=>chooseTap(visibleRides[e.target.selectedIndex]);
+$('prevRideDetail').onclick=()=>chooseTap(visibleRides[$('rideSelect').selectedIndex-1]);
+$('nextRideDetail').onclick=()=>chooseTap(visibleRides[$('rideSelect').selectedIndex+1]);
 const maxTapZoom=64;
 let tapZoom=1;
 function setTapZoom(zoom){
@@ -817,19 +970,33 @@ function tapDisplacement(from,to,loggedSideways=null){
  return '['+Number(moved.toFixed(2))+', '+lateral+']';
 }
 function chooseTap(entry){
+ if(!entry)return;
  pause();tab='fixes';
- if(entry.index!==runIndex)activate(entry.index,entry.tap.t-stats(sessions[entry.index]).origin);
- setClock(entry.tap.t);
- showTap(entry.tap,{fromReference:true});
+ setDetailView(!!entry.tap.window);
+ const t=entry.tap.window?.t??entry.tap.t,alreadyShown=displayedTap===entry.tap;
+ if(entry.index!==runIndex)activate(entry.index,t-stats(sessions[entry.index]).origin);
+ else if(entry.tap.window&&entry.tap.reference)selectRow(entry.tap.reference,t);
+ else setClock(t);
+ if(alreadyShown||displayedTap!==entry.tap)showTap(entry.tap,{fromReference:true});
  if(entry.tap.reference?.xy)$('tapPlot').focus({preventScroll:true});
 }
 function prepareTapView(){
- const entries=allSessions?sessions.flatMap((session,index)=>stats(session).taps.map(tap=>({index,tap}))):a.taps.map(tap=>({index:runIndex,tap}));
+ const collect=key=>allSessions?sessions.flatMap((session,index)=>stats(session)[key].map(tap=>({index,tap}))):a[key].map(tap=>({index:runIndex,tap}));
+ const entries=collect('taps');rideEntries=collect('rides');
  const bar=$('tapList');bar.replaceChildren();
- $('tapPanel').hidden=!entries.length;
+ $('tapPanel').hidden=!entries.length&&!rideEntries.length;
+ $('showTaps').disabled=!entries.length;$('showRides').disabled=!rideEntries.length;
+ put('showTaps','Taps ('+entries.length+')');put('showRides','Wave rides ('+rideEntries.length+')');
+ const noTap=rideEntries.filter(entry=>entry.tap.withoutTap).length;
+ const filter=$('rideFilter');
+ filter.options[0].textContent='Without a tap ('+noTap+')';filter.options[0].disabled=!noTap;
+ filter.options[1].textContent='All rides ('+rideEntries.length+')';
+ if(!noTap)filter.value='all';
+ listRides();
+ setDetailView(!!rideEntries.length&&(rideView||!entries.length));
  const singles=entries.filter(entry=>entry.tap.kind==='Single-tap').length;
  const doubles=entries.length-singles;
- put('tapCounts',singles+' single tap'+(singles===1?'':'s')+' · '+doubles+' double tap'+(doubles===1?'':'s'));
+ put('tapCounts',singles+' single tap'+(singles===1?'':'s')+' · '+doubles+' double tap'+(doubles===1?'':'s')+' · '+noTap+' ride'+(noTap===1?'':'s')+' without a tap');
  tapButtons=[];displayedTap=null;lastMapTap=null;highlightedTapFix=null;
  $('tapMountRow').hidden=true;
  $('tapZoomControls').hidden=true;
@@ -840,12 +1007,14 @@ function prepareTapView(){
   b.title=sessions[entry.index].file+' · '+stamp(entry.tap.t-stats(sessions[entry.index]).origin);
   b.onclick=()=>chooseTap(entry);bar.append(b);tapButtons.push({...entry,b});
  }
- $('tapPlot').replaceChildren();$('tapSteps').hidden=true;$('tapStepsBody').replaceChildren();put('tapSubtitle','Select a tap to view its recorded fixes.');put('tapNotes','');
+ $('tapPlot').replaceChildren();$('tapSteps').hidden=true;$('tapStepsBody').replaceChildren();put('tapSubtitle',rideView?'Choose a ride from another session to view its fixes.':'Select a tap to view its recorded fixes.');put('tapNotes','');
 }
 function showTap(tap,{redraw=false,fromReference=false}={}){
  if(!tap)return;
+ const ride=!!tap.window,anchor=ride?(tap.matched?'ride start':'reference fix'):'tap';
  const opening=displayedTap!==tap||fromReference;
  if(!opening&&!redraw)return;
+ if(ride)selectRideOption(tap);
  const referenceSelection=tap.reference?.xy?{f:tap.reference,caption:fix(tap.reference.id)}:null;
  if(opening)highlightedTapFix=referenceSelection;
  displayedTap=tap;
@@ -855,7 +1024,12 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const sample=latest(a.enc,tap.t),age=sample?tap.t-sample.t:Infinity;
  const heading=age<=gapAgeMs?encoderHeading(sample,s.cal):null;
  const orientation=heading==null?'North up · mount heading unavailable':'Mount aim up';
- put('tapSubtitle',[tapName(tap),armed,tap.state,tap.reference?'Original tap fix '+fix(tap.reference.id):'','Times from tap',orientation].filter(Boolean).join(' · '));
+ if(ride){
+  const duration=((tap.through-tap.t)/1000).toFixed(2)+' s';
+  const start=tap.matched?'Start fix '+fix(tap.reference.id):'Opening fix unknown · GPS reference '+fix(tap.reference?.id);
+  const endLabel=tap.end==null?'No OFF before log end':duration+(tap.replaced?' to next window':' to OFF');
+  put('tapSubtitle',[tapName(tap),tap.state,start,at(tap.window)+' ON',endLabel,orientation].join(' · '));
+ }else put('tapSubtitle',[tapName(tap),armed,tap.state,tap.reference?'Original tap fix '+fix(tap.reference.id):'','Times from tap',orientation].filter(Boolean).join(' · '));
  const svg=$('tapPlot');svg.replaceChildren();svg.classList.remove('has-selection');svg.onkeydown=null;$('tapSteps').hidden=true;$('tapStepsBody').replaceChildren();
  $('tapMountRow').hidden=false;
  $('tapZoomControls').hidden=!tap.reference?.xy;
@@ -868,7 +1042,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  $('tapIncludeMount').disabled=!s.mount||!tap.reference?.xy;
  put('tapMountInfo',s.mount?xy(s.mount):'Position unavailable in this log');
  if(!tap.reference?.xy){
-  put('tapNotes','The receiver logged this tap without a GPS reference position.');return;
+  put('tapNotes',ride?'No accepted GPS position was recorded for this ride.':'The receiver logged this tap without a GPS reference position.');return;
  }
  const [lat,lon]=tap.reference.xy, earth=6371000;
  const angle=(heading??0)*rad,sin=Math.sin(angle),cos=Math.cos(angle);
@@ -884,11 +1058,11 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const finalRef=advancedAtEnd?lastArmed:finalCheck?.ref;
  const finalRefId=advancedAtEnd?lastArmed?.id:finalCheck?.e.referencePacket;
  const finalRefTime=advancedAtEnd?finalCheck.e.receivedMs:(num(finalCheck?.e.referenceReceivedMs)??finalRef?.t);
- const lastKnown=tap.checks.findLast(c=>c.fix)?.fix??tap.reference;
+ const lastKnown=ride?tap.last:tap.checks.findLast(c=>c.fix)?.fix??tap.reference;
  const refIndex=a.fixIndex.get(tap.reference),end=a.fixIndex.get(lastKnown);
  let start=refIndex;
- if(firstArmed&&beforeSeconds>0){
-  const earliest=firstArmed.t-beforeSeconds*1000;
+ if((ride||firstArmed)&&beforeSeconds>0){
+  const earliest=(ride?tap.t:firstArmed.t)-beforeSeconds*1000;
   while(start>0&&a.fixes[start-1].t>=earliest)start--;
  }
  const groups=[],steps=[];let previous=null,postCount=0;
@@ -897,46 +1071,59 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  }
  for(let i=start;i<a.fixes.length;i++){
   const f=a.fixes[i],pre=i<refIndex,post=i>end;
-  if(post&&(!lastArmed||afterSeconds===0||f.t-lastArmed.t>afterSeconds*1000))break;
+  if(post&&(afterSeconds===0||(ride?f.t-tap.through>afterSeconds*1000:!lastArmed||f.t-lastArmed.t>afterSeconds*1000)))break;
   if(!f.xy||f.decision!=='Accepted')continue;
   const check=checks.get(f),e=check?.e;
   let ref,refId,loggedSideways=null;
-  if(e){
+  if(ride){ref=tap.reference;refId=ref.id}
+  else if(e){
    ref=check.ref;refId=e.referencePacket;
    if(num(e.sidewaysM)!=null&&Math.abs(e.selectedSide)===1)loggedSideways=e.selectedSide*e.sidewaysM;
   }else if(post){ref=finalRef;refId=finalRefId}
   else if(f===tap.reference){ref=f;refId=f.id}
   const fromPrevious=tapDisplacement(previous,f),fromRef=tapDisplacement(ref,f,loggedSideways);
   let phase=pre?'Before arming':post?'After arming':f===tap.reference?'Tap reference':f===lastArmed?'Last armed fix':e?'Armed check':'GPS fix';
+  if(ride)phase=pre?'Before':post?'After':f===tap.reference?(tap.matched?'Start':'Reference'):f===lastKnown&&tap.end!=null?'Last':'Ride';
   if(e?.decision==='furthest from pivot')phase+=' · new maximum range from mount';
   if(e?.decision==='refresh reference')phase+=' · refreshed at equal bearing';
-  const refTime=post?finalRefTime:(num(e?.referenceReceivedMs)??ref?.t);
+  const refTime=ride?ref.t:post?finalRefTime:(num(e?.referenceReceivedMs)??ref?.t);
   const hsStarts=(a.fixMoves.get(f.line)??[]).filter(move=>move.ack?.mode==='HS').map(move=>move.ack);
   const pan=tapPanDetails(f);
   const p=local(f.xy);let g=groups.at(-1);
   if(!g||hsStarts.length||g.hsStarts.length||g.pre!==pre||g.post!==post||g.refId!==refId||g.ref!==ref||g.p[0]!==p[0]||g.p[1]!==p[1]||
      g.pan.action!==pan.action||g.pan.target!==pan.target||g.pan.lead!==pan.lead){
-   g={p,pre,post,fixes:[],note:pre?'Before arming':'',refId,ref,fromPrevious,fromRef,prev:previous,hsStarts,pan};groups.push(g);
+   g={p,pre,post,fixes:[],note:pre?(ride?'Before ride':'Before arming'):'',refId,ref,fromPrevious,fromRef,prev:previous,hsStarts,pan};groups.push(g);
   }
   g.fixes.push(f);if(post)postCount++;
   steps.push({f,prev:previous,fromPrevious,refId,refTime,fromRef,phase,group:g});
-  if(f===tap.reference)g.note='Tap reference';
+  if(f===tap.reference)g.note=ride?(tap.matched?'Ride start':'GPS reference'):'Tap reference';
   else if(['advance reference','furthest from pivot'].includes(e?.decision)&&!g.note)g.note='New reference';
+  if(ride&&f===lastKnown&&tap.end!=null){g.lastArmed=true;g.note||='Last ride fix'}
   if(f===lastArmed){g.lastArmed=true;g.note=g.note==='Tap reference'?'Tap reference · last armed':'Last armed fix'}
   previous=f;
  }
  const body=document.createDocumentFragment();
- for(const {f,prev,fromPrevious,refId,refTime,fromRef,phase,group} of steps){
+ for(const step of steps){
+  const {f,prev,fromPrevious,refId,refTime,fromRef,phase,group}=step;
   const tr=document.createElement('tr');
+  step.row=tr;
   const {action,target,lead}=group.pan;
   const refStamp=num(refTime)==null?dash:stamp(refTime-a.origin);
   const sinceRef=num(refTime)==null?dash:((f.t-refTime)/1000).toFixed(3);
-  for(const value of [fix(f.id),prev?fix(prev.id):dash,lastArmed?((f.t-lastArmed.t)/1000).toFixed(3):dash,fromPrevious,fix(refId),refStamp,sinceRef,fromRef,phase,action,target,lead]){
-   tr.insertCell().textContent=value;
-  }
+  const g=a.measured.get(f);
+  const zoom=ride?zoomReadingAtFix(f):null;
+  const values=ride?[fix(f.id),((f.t-tap.t)/1000).toFixed(3),phase,num(f.speed)?.toFixed(2)??dash,
+   fromPrevious,fromRef,num(g?.range)?.toFixed(2)??dash,num(g?.gap)?.toFixed(2)??dash,action,target,lead,zoom.text,getFixVideo(f).short]:
+   [fix(f.id),prev?fix(prev.id):dash,lastArmed?((f.t-lastArmed.t)/1000).toFixed(3):dash,fromPrevious,fix(refId),refStamp,sinceRef,fromRef,phase,action,target,lead];
+  for(const value of [...values,...receptionValues(f)])tr.insertCell().textContent=value;
+  if(ride)tr.cells[values.length-2].title=zoom.title;
+  tr.dataset.step=f.id;tr.dataset.phase=phase.toLowerCase();tr.tabIndex=0;
+  tr.onclick=()=>{highlightedTapFix={f,caption:fix(f.id)};drawHighlight();svg.focus({preventScroll:true})};
+  tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tr.click()}};
   body.append(tr);
  }
  $('tapStepsBody').append(body);$('tapSteps').hidden=!steps.length;
+ if(ride)$('tapSteps').querySelector('summary').textContent=tapName(tap)+' · '+steps.length+' accepted GPS '+(steps.length===1?'fix':'fixes');
  const mount=s.mount?local(s.mount):null;
  // The forward aim ray runs along +y from the mount in these coordinates.
  const foot=mount&&heading!=null?[mount[0],Math.max(0,mount[1])]:null;
@@ -948,7 +1135,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const points=groups.map(g=>g.p);
  if(!points.length)points.push([0,0]);
  if(mount){
-  put('tapMountInfo',xy(s.mount)+' · '+mountRange.toFixed(1)+' m from tap '+fix(tap.reference.id));
+  put('tapMountInfo',xy(s.mount)+' · '+mountRange.toFixed(1)+' m from '+anchor+' '+fix(tap.reference.id));
   if(overview)points.push(mount);
  }
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
@@ -975,8 +1162,8 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const y=oy-k*tick*scale;line([left,y],[right,y],grid);label(left-8,y+4,Number((k*tick).toPrecision(4)),{'text-anchor':'end'});
  }
  add('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'none',stroke:'var(--border)'});
- label((left+right)/2,H-6,heading==null?'East of tap (m)':'Right of tap (m)');const axisY=(top+bottom)/2;
- label(14,axisY,heading==null?'North of tap (m)':'Forward from tap (m)',{transform:'rotate(-90 14 '+axisY+')'});
+ label((left+right)/2,H-6,(heading==null?'East of ':'Right of ')+anchor+' (m)');const axisY=(top+bottom)/2;
+ label(14,axisY,(heading==null?'North of ':'Forward from ')+anchor+' (m)',{transform:'rotate(-90 14 '+axisY+')'});
  const compass=add('g',{transform:'translate('+(right-29)+' 20)',role:'img','aria-label':'True north'});
  const needle=add('g',{transform:'rotate('+(-(heading??0))+')'},compass);
  add('path',{d:'M 0 12 V -12 M -5 -5 L 0 -13 L 5 -5',fill:'none',stroke:'var(--ink)','stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'},needle);
@@ -1048,6 +1235,13 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
    selectedGroup=null;
   }
   if(!step)return;
+  $('tapStepsBody').querySelector('[aria-current]')?.removeAttribute('aria-current');
+  step.row.setAttribute('aria-current','true');
+  if($('tapSteps').open){
+   const wrap=step.row.closest('.wrap'),rect=step.row.getBoundingClientRect(),box=wrap.getBoundingClientRect();
+   if(rect.top<box.top+$('stepHeaders').offsetHeight||rect.bottom>box.bottom)
+    wrap.scrollTop+=rect.top-box.top-box.height/2;
+  }
   const {f,group}=step,caption=highlightedTapFix.caption,[x,y]=screen(group.p);
   if(tapZoom>1&&(x<left+18||x>right-18||y<top+18||y>bottom-18)){
    showTap(tap,{redraw:true});
@@ -1098,7 +1292,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const heading=label(x-badgeWidth/2,y,text,{fill:color,'font-weight':700,class:'fix-id'},target);
   if(badgeWidth){
    const badgeX=x+titleWidth/2+3,badge=add('g',{class:'hs-badge'},target);
-   const times=group.hsStarts.map(ack=>'HS Start acknowledged at '+at(ack)+' ('+sinceTap(num(ack.replyMs)??ack.t)+' from tap)').join('\n');
+   const times=group.hsStarts.map(ack=>'HS Start acknowledged at '+at(ack)+' ('+sinceTap(num(ack.replyMs)??ack.t)+' from '+(ride?'ride start':'tap')+')').join('\n');
    target.setAttribute('aria-description',times);
    add('title',{},badge).textContent=times;
    add('rect',{x:badgeX-32,y:y-12,width:64,height:15,rx:4,fill:'#ffbf35',stroke:'#492d08'},badge);
@@ -1120,7 +1314,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const [mx,my]=screen(mount);
   const visible=mx>=left&&mx<=right&&my>=top&&my<=bottom;
   const title=visible?'Mount reference':'Mount off map';
-  const distance=mountRange.toFixed(1)+' m from tap';
+  const distance=mountRange.toFixed(1)+' m from '+anchor;
   const mark=add('g',{class:'mount-position',role:'img','aria-label':title+' · '+distance});
   add('title',{},mark).textContent=title+' · '+distance;
   let point=[mx,my];
@@ -1147,7 +1341,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   }
   line(pin,fp,{stroke:'var(--muted)','stroke-width':2,'stroke-dasharray':'6 5'},graph);
   add('circle',{cx:fp[0],cy:fp[1],r:4,fill:'var(--surface)',stroke:blue,'stroke-width':2},graph);
-  label(left,24,Math.hypot(...foot).toFixed(2)+' m from tap to aim',{'text-anchor':'start','font-weight':600});
+  label(left,24,Math.hypot(...foot).toFixed(2)+' m from '+anchor+' to aim',{'text-anchor':'start','font-weight':600});
  }
  for(let i=1;i<markers.length;i++){
   const pre=groups[i-1].pre,post=groups[i].post,color=pre?'var(--muted)':post?'var(--ref)':gps;
@@ -1174,6 +1368,10 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const ids=ranges(g.fixes.map(f=>f.id));
   const note=g.post&&last?'Last shown':g.note;
   const pairs=['Prev '+g.fromPrevious,'Ref '+fix(g.refId)+' '+g.fromRef];
+  if(ride){
+   marker.style.cursor='pointer';
+   marker.onclick=()=>{highlightedTapFix={f:g.fixes[0],caption:fix(g.fixes[0].id)};drawHighlight();svg.focus({preventScroll:true})};
+  }
   add('title',{},marker).textContent=[ids,note,'From previous fix '+(g.prev?fix(g.prev.id):dash)+' '+g.fromPrevious,pairs[1]].filter(Boolean).join(' · ');
   g.alwaysLabel=first||isTapReference||last||g.lastArmed||g.hsStarts.length>0||g.note==='New reference'||i%stride===0;
   if(g.alwaysLabel)drawFixLabel(g,i);
@@ -1198,7 +1396,16 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   label(-23,-13,'HS',{fill:'#312007','font-size':12,'font-weight':800,style:'stroke:none'},flag);
  }
  drawHighlight();
- const info=['Click a fix label or Ref to highlight its position. Press ← for the previous fix or → for the next fix. Each pair is [ground distance, sideways CW/ACW as seen from the mount], in metres. Prev uses the previous accepted fix. Ref shows the fix GPF measured from. A new or refreshed reference applies to the next check. Expand Fix-by-fix displacement to see the reference time and seconds since that fix. After arming, Ref uses the final reference. Group labels show the first fix.'];
+ const info=['Click a fix label or table row, then use ← or → to step through fixes. Each pair is [ground distance, sideways CW/ACW as seen from the mount], in metres. Prev uses the previous accepted fix. Group labels show the first fix.'];
+ if(ride){
+  info.unshift('Gray dotted · before ride. Green · ride window. Purple dashed · after ride. The diamond marks the '+anchor+'. Ref measures from this position. Times are relative to '+(tap.matched?'the opening GPS fix.':'window ON.'));
+  if(hsPositions.size)info.push('Gold HS flags mark fixes with an acknowledged HS Start.');
+  info.push('Pan and applied lead include commands logged before the next fix.');
+  info.push(foot?'Mount aim uses the encoder reading '+Math.round(age)+' ms before ride start.':'Mount aim unavailable at ride start.');
+  info.push('Real gap uses the preceding pan encoder reading at each fix, up to 1 s old. A dash means the log has no usable value.');
+  put('tapNotes',info.join(' '));return;
+ }
+ info.push('Ref shows the fix GPF measured from. A new or refreshed reference applies to the next check. Expand Fix-by-fix displacement to see the reference time and seconds since that fix. After arming, Ref uses the final reference.');
  info.unshift('Pan shows the latest activity before the next GPS fix. Idle · Held means the mount kept the logged target and lead. A dash means no value was recorded. A lead of 0 m means the target used the GPS position directly.');
  if(hsPositions.size)info.unshift('The gold HS START badge and map flag mark the fix used for an acknowledged high-speed pan Start. Hover over either for the acknowledgement time.');
  if(firstArmed&&beforeSeconds>0)info.push('Gray dotted track · earlier fixes within '+beforeSeconds+' s of the first armed check ('+fix(firstArmed.id)+'). The diamond marks the original tap reference.');
@@ -1219,7 +1426,7 @@ function updateTapAt(t){
    layer.innerHTML='<g><title>'+esc(tapName(tap)+' · GPS '+fix(tap.reference.id))+'</title><path d="M '+x+' '+(y-8)+' l 8 8 -8 8 -8 -8 Z" fill="var(--gps)" stroke="var(--surface)" stroke-width="2"/><text x="'+(x+11)+'" y="'+(y+17)+'">'+esc(tapName(tap))+'</text></g>';
   }
  }
- showTap(tap??a.taps[0]);
+ showTap(rideView?(latest(sessionRides,t)??sessionRides[0]):(tap??a.taps[0]));
 }
 function setClock(t){
  clock=Math.max(a.origin,Math.min(a.end,t));$('slider').value=Math.round(playbackTime());
@@ -1312,14 +1519,14 @@ function drawTable(){
   cols=e=>[at(e),eventLabel(e),fix(e.packet),mode(e.mode??(a.byEvent.has(e.l)?first(a.byEvent.get(e.l)).mode:null)),eventInfo(e),e.l];
   caption=follow?'Latest logged events through playback time, newest first.':'All recorded events in time order.';
  }else{
-  heads=['Fix time','GPS fix','Tap event',rangeColumn,'Camera target fix','MP4 · time','Real aim gap (m)','Mount HS speed','Last zoom command','Ground speed','Speed flag','Below minimum range?','Pan during this fix',leadColumn];base=a.fixes;current=known?.f;
+  heads=['Fix time','GPS fix','Tap event',rangeColumn,'Camera target fix','MP4 · time','Real aim gap (m)','Mount HS speed','Last zoom command','Ground speed','Speed flag','Below minimum range?','Pan during this fix',leadColumn,...receptionHeaders];base=a.fixes;current=known?.f;
   cols=f=>{const until=fixRowTime(f,limit);
    const pi=panInfo(until),decision=f.decisionAt!=null&&f.decisionAt<=until;
    const g=a.measured.get(f)??{},op=latest(a.options,until),idle=!pi.m||pi.end;
    const assessment=idle?idleAssessment(f,until,op):null;
    const panSummary=[pi.text,assessment?.why].filter(Boolean).join(' · ');
    const taps=(a.tapsByFix.get(f)??[]).filter(tap=>tap.t<=limit);
-   return [at(f),fix(f.id),taps,metre(g.range),fix(pi.target?.id),getFixVideo(f).short,num(g.gap)==null?dash:g.gap.toFixed(2),hsStatus(pi),zoomLabel(latest(s.zoomCommands??[],f.t)),decision&&num(f.speed)!=null?f.speed.toFixed(2)+' km/h':dash,decision&&f.fast!=null?(f.fast?'ON':'OFF'):dash,decision&&f.inside!=null?(f.inside?'Yes':'No'):dash,panSummary,fixLeadPair(until,pi)]};
+   return [at(f),fix(f.id),taps,metre(g.range),fix(pi.target?.id),getFixVideo(f).short,num(g.gap)==null?dash:g.gap.toFixed(2),hsStatus(pi),zoomLabel(latest(s.zoomCommands??[],f.t)),decision&&num(f.speed)!=null?f.speed.toFixed(2)+' km/h':dash,decision&&f.fast!=null?(f.fast?'ON':'OFF'):dash,decision&&f.inside!=null?(f.inside?'Yes':'No'):dash,panSummary,fixLeadPair(until,pi),...receptionValues(f)]};
   caption=follow?'Current GPS fix first, followed by up to ten preceding fixes. Pan updates as Start, acknowledgement and stop events arrive.':'All GPS fixes in time order. Pan status uses the events logged before the next fix.';
  }
  if(tab==='fixes')caption+=' Last zoom command shows the latest Canon-acknowledged zoom target at fix time. A dash means no matching command has been recorded. Surfer to mount uses the raw GPS fix and the mount coordinates. Real aim gap measures how far sideways the camera was pointing from the surfer. Camera target fix identifies the GPS fix used for the pan move, including any lead. GoTo keeps its Start fix. HS updates when LTF logs a new target. Below minimum range uses the setting '+minimumName+(num(s.minimumRangeM)!=null?' ('+s.minimumRangeM+' m)':'')+'. Calculated aim checks use the preceding encoder reading (up to 1 s old).';
@@ -1368,10 +1575,14 @@ $('slider').oninput=e=>{pause();seekPlayback(Number(e.target.value))};
 $('nextRide').onclick=()=>{
  const hit=nextRideStart();if(!hit)return;
  pause();if(tab!=='events')tab='fixes';
+ const ride=stats(sessions[hit.i]).rides.find(r=>r.window===hit.e);
+ if(!ride.withoutTap&&$('rideFilter').value==='noTap'){$('rideFilter').value='all';listRides()}
+ setDetailView(true);
  if(hit.i!==runIndex)activate(hit.i,hit.e.t-stats(sessions[hit.i]).origin);
  const row=tab==='events'?hit.e:latest(a.fixes,hit.e.t);
  // The raw fix may arrive before LTF opens the ride window. Seek to the actual ON event.
  if(row)selectRow(row,hit.e.t);else{setClock(hit.e.t);drawTable()}
+ showTap(ride,{fromReference:true});
 };
 $('nextMove').onclick=()=>{let m=a.moveTimes.find(x=>x.t>clock)?.m;
  if(!m&&allSessions){const p=segments.find(p=>p.index>runIndex&&stats(sessions[p.index]).moves.length);if(p){pause();activate(p.index);m=a.moveTimes[0]?.m}}
@@ -1387,7 +1598,7 @@ $('tbody').onclick=e=>{
  const record=rows[Number(row.dataset.key)],button=e.target.closest('[data-tap-line]');
  if(button){
   const tap=a.tapsByFix.get(record)?.find(item=>item.line===Number(button.dataset.tapLine));
-  if(tap){selectRow(record,tap.t);showTap(tap,{fromReference:true})}
+  if(tap){setDetailView(false);selectRow(record,tap.t);showTap(tap,{fromReference:true})}
  }else selectRow(record);
 };
 $('tbody').onkeydown=e=>{if(e.target.matches('tr[data-key]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}};
@@ -1447,9 +1658,9 @@ const isCanonFile=name=>/(^|[\\/])FM-Canon-[^\\/]+\.jsonl$/i.test(name);
 async function loadFiles(files,label,id){
  const list=[],zoom=[],seen=new Set();let bad=0,errors=0,dupes=0;for(const [name,file] of files){
  if(id!==reading)return;if(!/\.jsonl$/i.test(name))continue;
- try{const data=await file.text();if(isCanonFile(name)){zoom.push(...canonZoomCommands(data,name));continue}const v=parseLog(data,name);bad+=v.bad;for(const z of v.sessions){const k=JSON.stringify([z.run??z.file,z.wallTimeMs,z.replay,z.origin]);if(seen.has(k)){dupes++;continue}seen.add(k);list.push(z)}}catch{errors++}
+ try{const data=await file.text();if(isCanonFile(name)){for(const event of canonZoomEvents(data,name))zoom.push(event);continue}const v=parseLog(data,name);bad+=v.bad;for(const z of v.sessions){const k=JSON.stringify([z.run??z.file,z.wallTimeMs,z.replay,z.origin]);if(seen.has(k)){dupes++;continue}seen.add(k);list.push(z)}}catch{errors++}
  }
- if(id!==reading)return;attachZoomCommands(list,zoom);showSessions(list,(list.length?list.length+' LTF session'+(list.length===1?'':'s')+' in ':'No LTF session headers in ')+label+(bad?' · '+bad+' malformed lines':'')+(errors?' · '+errors+' unreadable files':'')+(dupes?' · '+dupes+' duplicate sessions skipped':''));return list.length>0
+ if(id!==reading)return;attachZoomEvents(list,zoom);showSessions(list,(list.length?list.length+' LTF session'+(list.length===1?'':'s')+' in ':'No LTF session headers in ')+label+(bad?' · '+bad+' malformed lines':'')+(errors?' · '+errors+' unreadable files':'')+(dupes?' · '+dupes+' duplicate sessions skipped':''));return list.length>0
 }
 async function *walk(dir,path='',accept=name=>/\.jsonl$/i.test(name)){for await(const [name,h] of dir.entries()){const p=path+name;if(h.kind==='directory')yield*walk(h,p+'/',accept);else if(accept(name))yield[p,h]}}
 const recentLimit=8, namesKey='ltf-report-recent-folders-v1';
@@ -1554,18 +1765,23 @@ async function chooseFolder(){
  try{await readFolder(dir)}catch(e){put('notice','Could not read '+dir.name+'. '+e.message)}
 }
 let zoomFolder=null,zoomFolderRead=0;
+function refreshZoomTables(){
+ if(!s)return;
+ drawTable();
+ if(displayedTap?.window)showTap(displayedTap,{redraw:true});
+}
 function refreshCanonFolder(list){
  if(!zoomFolder)return;
- const {label,files,commands,failed}=zoomFolder;
- const matched=attachZoomCommands(list,commands);
+ const {label,files,events,failed}=zoomFolder;
+ const matched=attachZoomEvents(list,events);
  const status=!files?'No FM-Canon-*.jsonl files found in this folder or its subfolders.':
-  !commands.length?'No acknowledged zoom commands found.':
-  !list.length?'Open an LTF logs folder to match the commands to sessions.':
+  !events.length?'No Canon zoom readings or acknowledged commands found.':
+  !list.length?'Open an LTF logs folder to match zoom data to sessions.':
   matched+' of '+list.length+' LTF sessions match this folder.';
  put('canonFolderStatus',label+' · '+files+' Canon '+(files===1?'file':'files')+' · '+status+(failed?' '+failed+' unreadable.':''));
 }
 async function readCanonFolder(entries,label){
- const id=++zoomFolderRead,commands=[];let files=0,failed=0;
+ const id=++zoomFolderRead,events=[];let files=0,failed=0;
  put('canonFolderStatus','Reading zoom logs in '+label+'…');
  try{
   for await(const [path,entry] of entries){
@@ -1574,12 +1790,12 @@ async function readCanonFolder(entries,label){
    files++;
    try{
     const file=entry.kind==='file'?await entry.getFile():entry;
-    for(const command of canonZoomCommands(await file.text(),path))commands.push(command);
+    for(const event of canonZoomEvents(await file.text(),path))events.push(event);
    }catch{failed++}
   }
   if(id!==zoomFolderRead)return;
-  zoomFolder={label,commands,files,failed};refreshCanonFolder(sessions);
-  if(s)drawTable();
+  zoomFolder={label,events,files,failed};refreshCanonFolder(sessions);
+  refreshZoomTables();
  }catch(err){if(id===zoomFolderRead)put('canonFolderStatus','Could not read '+label+'. '+err.message)}
 }
 $('canonFolder').onclick=async ()=>{
@@ -1596,14 +1812,14 @@ $('canonDirectory').onchange=e=>{
 };
 $('canonOpen').onclick=()=>$('canonFiles').click();
 $('canonFiles').onchange=async e=>{
- const files=Array.from(e.target.files),id=reading,list=sessions,commands=[];e.target.value='';
+ const files=Array.from(e.target.files),id=reading,list=sessions,events=[];e.target.value='';
  if(!files.length||!list.length)return;
  try{
-  for(const f of files)commands.push(...canonZoomCommands(await f.text(),f.name));
+  for(const f of files)for(const event of canonZoomEvents(await f.text(),f.name))events.push(event);
   if(id!==reading||list!==sessions)return;
-  attachZoomCommands(list,commands);drawTable();
-  const n=list.filter(z=>z.zoomCommands?.length).length;
-  put('canonStatus',n+' of '+list.length+' sessions have matched Canon zoom commands.');
+  attachZoomEvents(list,events);refreshZoomTables();
+  const n=list.filter(z=>z.zoomCommands?.length||z.zoomReadings?.length).length;
+  put('canonStatus',n+' of '+list.length+' sessions have matched Canon zoom data.');
  }catch(err){if(id===reading&&list===sessions)put('canonStatus','Could not read the Canon zoom logs. '+err.message)}
 };
 $('open').onclick=chooseFolder;

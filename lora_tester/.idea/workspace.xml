@@ -10,73 +10,6 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="fd22dd87-4db0-45b7-924e-038c246ec465" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/../FM/FM-Design.html" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/FM-Design.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/FM-settings.json" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/FM-settings.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/build.gradle" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/build.gradle" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/CameraZoomReader.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/CameraZoomReader.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/CanonMovieRecorder.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/CanonMovieRecorder.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/CanonRideFeed.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/CanonRideFeed.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/ConnectionFlag.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/ConnectionFlag.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/FmService.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/FmService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/Gpf.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/Gpf.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/Gpg2.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/Gpg2.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LoRaEvents.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LoRaEvents.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LoRaTelemetry.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LoRaTelemetry.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/Ltf.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/Ltf.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LtfBurstPolicy.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LtfBurstPolicy.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LtfReplay.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LtfReplay.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LtfSnapShutter.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/LtfSnapShutter.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/Ltg2ReplayFeed.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/Ltg2ReplayFeed.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/MainActivity.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/MainActivity.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/ReplayGpsFeed.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/ReplayGpsFeed.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/SessionArchive.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/SessionArchive.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/SettingsFile.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/SettingsFile.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/SettingsFileOrder.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/main/java/au/com/gildo/fm/SettingsFileOrder.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/CanonMovieRecorderTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/CanonMovieRecorderTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/GpsConnectionFlagTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/GpsConnectionFlagTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfBurstTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfBurstTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfReplayTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfReplayTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfSettingsTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfSettingsTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfSetupControlsTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfSetupControlsTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfSnapShutterTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfSnapShutterTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfTapTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfTapTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/LtfTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/Ltg2ReplayTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/../FM/app/src/test/java/au/com/gildo/fm/Ltg2ReplayTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gradle/8.12/executionHistory/executionHistory.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/8.12/executionHistory/executionHistory.bin" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gradle/8.12/executionHistory/executionHistory.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/8.12/executionHistory/executionHistory.lock" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gradle/8.12/fileHashes/fileHashes.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/8.12/fileHashes/fileHashes.bin" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gradle/8.12/fileHashes/fileHashes.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/8.12/fileHashes/fileHashes.lock" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gradle/8.12/fileHashes/resourceHashesCache.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/8.12/fileHashes/resourceHashesCache.bin" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gradle/buildOutputCleanup/buildOutputCleanup.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/buildOutputCleanup/buildOutputCleanup.lock" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gradle/file-system.probe" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/file-system.probe" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/apk/debug/app-debug.apk" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/apk/debug/app-debug.apk" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/desugar_graph/debug/dexBuilderDebug/out/currentProject/dirs_bucket_0/graph.bin" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/desugar_graph/debug/dexBuilderDebug/out/currentProject/dirs_bucket_0/graph.bin" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/desugar_graph/debug/dexBuilderDebug/out/currentProject/dirs_bucket_3/graph.bin" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/desugar_graph/debug/dexBuilderDebug/out/currentProject/dirs_bucket_3/graph.bin" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/desugar_graph/debug/dexBuilderDebug/out/currentProject/dirs_bucket_4/graph.bin" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/desugar_graph/debug/dexBuilderDebug/out/currentProject/dirs_bucket_4/graph.bin" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/desugar_graph/debug/dexBuilderDebug/out/currentProject/dirs_bucket_5/graph.bin" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/desugar_graph/debug/dexBuilderDebug/out/currentProject/dirs_bucket_5/graph.bin" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/dex/debug/mergeProjectDexDebug/6/classes.dex" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/dex/debug/mergeProjectDexDebug/6/classes.dex" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/incremental/packageDebug/tmp/debug/dex-renamer-state.txt" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/incremental/packageDebug/tmp/debug/dex-renamer-state.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/MainActivity$2.class" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/MainActivity$2.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/SessionLog.class" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/SessionLog.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/Telemetry$Framer.class" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/Telemetry$Framer.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/Telemetry$Sequences.class" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/Telemetry$Sequences.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/Telemetry.class" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/Telemetry.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/WifiCaptureService.class" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/gdl/loratester/WifiCaptureService.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/MainActivity$2.dex" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/MainActivity$2.dex" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/SessionLog.dex" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/SessionLog.dex" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/Telemetry$Framer.dex" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/Telemetry$Framer.dex" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/Telemetry$Sequences.dex" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/Telemetry$Sequences.dex" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/Telemetry.dex" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/Telemetry.dex" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/WifiCaptureService.dex" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/intermediates/project_dex_archive/debug/dexBuilderDebug/out/com/gdl/loratester/WifiCaptureService.dex" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/outputs/apk/debug/app-debug.apk" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/outputs/apk/debug/app-debug.apk" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/build/tmp/compileDebugJavaWithJavac/previous-compilation-data.bin" beforeDir="false" afterPath="$PROJECT_DIR$/app/build/tmp/compileDebugJavaWithJavac/previous-compilation-data.bin" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/gdl/loratester/MainActivity.java" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/gdl/loratester/MainActivity.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/gdl/loratester/SessionLog.java" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/gdl/loratester/SessionLog.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/gdl/loratester/Telemetry.java" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/gdl/loratester/Telemetry.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/gdl/loratester/WifiCaptureService.java" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/gdl/loratester/WifiCaptureService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/checks/WifiCheck.java" beforeDir="false" afterPath="$PROJECT_DIR$/checks/WifiCheck.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/../mini3-sdk-starter" beforeDir="false" afterPath="$PROJECT_DIR$/../mini3-sdk-starter" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -122,21 +55,22 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;Android App.app.executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.cidr.known.project.marker&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.readMode.enableVisualFormatting&quot;: &quot;true&quot;,
-    &quot;cf.first.check.clang-format&quot;: &quot;false&quot;,
-    &quot;cidr.known.project.marker&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
-    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;C:/Users/gildo/gdlapp/lora_tester&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "Android App.app.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.cidr.known.project.marker": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.readMode.enableVisualFormatting": "true",
+    "android.gradle.sync.needed": "true",
+    "cf.first.check.clang-format": "false",
+    "cidr.known.project.marker": "true",
+    "git-widget-placeholder": "main",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "C:/Users/gildo/gdlapp/lora_tester"
   }
-}</component>
+}]]></component>
   <component name="RunManager">
     <configuration name="app" type="AndroidRunConfigurationType" factoryName="Android App" activateToolWindowBeforeRun="false">
       <module name="lora_tester.app" />

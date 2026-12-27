@@ -71,7 +71,8 @@ def make_report(folder):
             data = path.read_bytes()
             if b'"ltf_start"' in data or b'"ltf_replay_start"' in data:
                 files.append([path.relative_to(folder).as_posix(), packed_log(data)])
-    events = {b'"camera_zoom_command"', b'"camera_zoom_ack"', b'"camera_zoom_command_error"', b'"camera_zoom_skipped"'}
+    events = {b'"camera_zoom_command"', b'"camera_zoom_ack"', b'"camera_zoom_command_error"', b'"camera_zoom_skipped"',
+              b'"camera_zoom_response"', b'"camera_tracking_requested"', b'"camera_tracking_ended"'}
     for path in sorted(canon):
         rows = []
         with path.open("rb") as stream:
@@ -84,7 +85,8 @@ def make_report(folder):
                     continue
                 if not isinstance(event, dict):
                     continue
-                row = {k: event[k] for k in ("event", "method", "requestedCcapi", "elapsedMs", "wallTimeMs", "trackingPressMs") if k in event}
+                row = {k: event[k] for k in ("event", "method", "requestedCcapi", "elapsedMs", "wallTimeMs",
+                                             "trackingPressMs", "zoom", "opticalZoomX") if k in event}
                 if isinstance(event.get("decision"), dict):
                     row["decision"] = {"limitedOpticalZoom": event["decision"].get("limitedOpticalZoom")}
                 row["originalLine"] = i
