@@ -999,11 +999,31 @@ public class LtfTest {
         assertEquals(new Ltf.HsCounts(0,0,2),ltf.hsCounts());
     }
 
+    @Test public void zeroFirstSpeedRecomputesAtRestartWithoutCountingAnotherTakeoff() {
+        var c=new Ltf(mount,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
+            new GoTo.Reference(pivot,0,0,MID,MID,1,-1),gps,()->true,()->options,ReplayMount.PAN,
+            new Ltf.Speeds(0,9,1.1),60000,1.5,1.5,null,.5);
+        fix(0,100); now+=500; fix(356.5,100); c.tick();
+        var first=last.get("ltf_pan_start_sent");
+        assertEquals(AimAtSurfer.siderealForRange(100)*1.1,(double)first.get("hsSidereal"),.001);
+        encoderOverride=MID-ReplayMount.CPR/60; now+=150; c.tick();
+        now+=150; c.tick(); now+=500; fix(353,102); c.tick();
+        var restart=last.get("ltf_pan_start_sent");
+        assertEquals("range restart",restart.get("speedReason"));
+        assertEquals("range-based",restart.get("hsSpeedMode"));
+        assertEquals(AimAtSurfer.siderealForRange(102)*1.1,(double)restart.get("hsSidereal"),.001);
+        assertTrue((int)restart.get("period")>(int)first.get("period"));
+        assertEquals(new Ltf.HsCounts(0,0,1),c.hsCounts());
+    }
+
     @Test public void speedBoundsAndIndependentSettingsMatchLtAtDefaults() {
         var s=new Ltf.Speeds(650,9,1.1);
         assertEquals(650,s.rate(false,500),0);
-        for(double m:new double[]{5,15,100,200,4000})
+        var auto=new Ltf.Speeds(0,9,1.1);
+        for(double m:new double[]{5,15,100,200,4000}) {
             assertEquals(Math.min(800,AimAtSurfer.siderealForRange(m)*1.1),s.rate(true,m),1e-10);
+            assertEquals(s.rate(true,m),auto.rate(false,m),0);
+        }
         assertEquals(128,new Ltf.Speeds(800,1,.5).rate(true,3000),0);
     }
 

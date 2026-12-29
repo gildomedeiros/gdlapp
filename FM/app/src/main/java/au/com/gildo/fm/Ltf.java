@@ -38,8 +38,9 @@ final class Ltf {
     Gpf.AimOptions activeOptions() { return moveOptions; }
     Long freshPacket(long at) { var f=gps.fresh(at); return f==null?null:f.packet(); }
     record Speeds(double first,double baseline,double multiplier) {
-        double rate(boolean restart,double range) {
-            if (!restart) return first;
+        boolean usesRange(boolean tapOrRestart) { return tapOrRestart || first==0; }
+        double rate(boolean tapOrRestart,double range) {
+            if (!usesRange(tapOrRestart)) return first;
             double rangeRate = clamp((baseline/3.6)*GoTo.SIDEREAL_DAY_SECONDS/(2*Math.PI*range));
             return clamp(rangeRate*multiplier);
         }
@@ -221,6 +222,7 @@ final class Ltf {
                 "selectedLeadM",requested.leadM(),"selectionId",requested.revision(),
                 "enableLeadAfterTakeoff",requested.leadAfterTakeoff(),
                 "ridePan",requested.ridePan().name(),"oppositeGoto",requested.oppositeGoto(),"branch",requested.branch(),
+                "anyDirection",gps.anyDirection(requested),
                 "pending", moveOptions != null && !moveOptions.sameAim(gps.moveAim(requested,moveDuringRide)));
             observedOptions = requested;
         }
@@ -494,8 +496,9 @@ final class Ltf {
         programmingPan = true;
         String opener=gps.windowSource();
         boolean tapOpened="SINGLE_TAP".equals(opener) || "DOUBLE_TAP".equals(opener);
-        boolean rangeRate=restart || tapOpened;
-        double rate=speeds.rate(rangeRate,range);
+        boolean tapOrRestart=restart || tapOpened;
+        boolean rangeRate=speeds.usesRange(tapOrRestart);
+        double rate=speeds.rate(tapOrRestart,range);
         Integer period=null;
         if (hs) {
             if (!ensureHsTiming()) { idleReason(fix,"Waiting for HS motor timing",gap,null); return; }
@@ -535,7 +538,9 @@ final class Ltf {
             "packet",source.packet(),"aimSourcePacket",source.packet(),"decisionPacket",fix.packet(),"selectionId",options.revision(),
             "target", target, "signedGapM", gap, "sentMs", sent, "surferRangeM",range,"encoderCount",count,"encoderReadMs",baseline.timeMs(),"headingDeg",heading,
             "waveWindowId",wave?windowId:null,"takeoffSource",wave?opener:null,
-            "branch",wave?options.branch():gps.trackingStage(),"speedReason",!hs?null:restart?"range restart":tapOpened?"tap first HS at range":"first HS in wave window",
+            "branch",wave?options.branch():gps.trackingStage(),"hsSpeedMode",!hs?null:rangeRate?"range-based":"fixed",
+            "speedReason",!hs?null:restart?"range restart":tapOpened?"tap first HS at range":
+                rangeRate?"speed takeoff first HS at range":"first HS in wave window",
             "hsSidereal",hs?rate:null,"period",sentPeriod,"baselineKmh",hs && rangeRate?speeds.baseline():null,
             "appliedMultiplier",hs?(rangeRate?speeds.multiplier():1.0):null,
             "rideSide", wave?options.rideSide():applied.side(), "useLead", applied.useLead(), "selectedUseLead", options.useLead(), "enableLeadAfterTakeoff",options.leadAfterTakeoff(), "signedLeadM", gps.signedLead(applied),

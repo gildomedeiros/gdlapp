@@ -5,6 +5,32 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LtfSettingsTest {
+    @Test public void oppositeSpeedFlagsDefaultOnAndPersistIndependently() throws Exception {
+        int go=FmService.LTF_OPPOSITE_GOTOF_ANY, hs=FmService.LTF_OPPOSITE_HS_ANY;
+        String[] cached=FmService.DEFAULTS.clone();
+        cached[go]=cached[hs]="0";
+        var fields=new JSONObject().put("Custom field","keep");
+        var values=SettingsFile.decode(fields,cached);
+        assertEquals(new Gpf.SpeedRules(true,true),FmService.ltfSpeedRules(values));
+        assertTrue(SettingsFile.upgradeSettingsFields(fields,values));
+        assertEquals("keep",fields.getString("Custom field"));
+        assertEquals("1",fields.get("LTF opposite GOTOF takeoff any direction"));
+        assertEquals("1",fields.get("LTF opposite HS takeoff any direction"));
+        for(int i:new int[]{go,hs}) {
+            var edited=values.clone();
+            edited[i]="0";
+            FmService.validateEditedField(edited,i);
+            var saved=SettingsFile.readSnapshot(fields,values).withValues(edited).document();
+            var restored=SettingsFile.fromDocument(SettingsFile.parseDocument(SettingsFile.encode(saved)),values);
+            assertEquals(new Gpf.SpeedRules(i!=go,i!=hs),FmService.ltfSpeedRules(restored.values()));
+            for(String bad:new String[]{"-1","2","true","1.0",""}) {
+                edited[i]=bad;
+                assertThrows(IllegalArgumentException.class,()->FmService.validateEditedField(edited,i));
+                assertTrue(FmService.ltfSettingsBlock(edited).contains(FmService.KEYS[i]));
+            }
+        }
+    }
+
     @Test public void preparedSettingsSurviveSaveEditAndReload() throws Exception {
         String supplied=System.getenv("FM_TEST_SETTINGS");
         var file=java.nio.file.Path.of(supplied==null?"../FM-settings.json":supplied);
@@ -48,6 +74,26 @@ public class LtfSettingsTest {
         assertEquals("1",restored[FmService.LTF_GOTO_OPPOSITE]);
         assertEquals(FmService.KEYS.length,new java.util.HashSet<>(java.util.Arrays.asList(FmService.KEYS)).size());
         System.out.println("Checked settings fields "+fields.length()+" in "+file.getFileName());
+    }
+
+    @Test public void firstHsSpeedAcceptsZeroOrFixedRateAndRoundTrips() throws Exception {
+        int i=FmService.LTF_FIRST_HS;
+        var settings=SettingsFile.readSnapshot(new JSONObject(),FmService.DEFAULTS);
+        assertEquals("800",settings.values()[i]);
+        for(String value:new String[]{"0","128","425.5","800"}) {
+            String[] edited=settings.values().clone();
+            new SettingsAutosave.Edit(i,value).apply(edited);
+            var saved=SettingsFile.encode(settings.withValues(edited).document());
+            var loaded=SettingsFile.fromDocument(SettingsFile.parseDocument(saved),FmService.DEFAULTS);
+            assertEquals(value,loaded.values()[i]);
+            assertEquals("",FmService.ltfSettingsBlock(loaded.values()));
+        }
+        for(String bad:new String[]{"-1","0.1","127.99","800.01","NaN","Infinity",""}) {
+            String[] edited=settings.values().clone();
+            edited[i]=bad;
+            assertThrows(IllegalArgumentException.class,()->FmService.validateEditedField(edited,i));
+            assertTrue(FmService.ltfSettingsBlock(edited).contains(FmService.KEYS[i]));
+        }
     }
 
     @Test public void stageDefaultsAndValidation() throws Exception {

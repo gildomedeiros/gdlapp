@@ -92,6 +92,18 @@ final class Gpf {
     int speedTakeoffs() { return speedTakeoffs; }
     private java.util.function.Supplier<AimOptions> rideOptions;
     void useRideOptions(java.util.function.Supplier<AimOptions> supplier) { rideOptions=supplier; }
+    record SpeedRules(boolean oppositeGotof, boolean oppositeHs) {}
+    // Live LTF supplies the two settings. Recorded playback retains directional timing.
+    private SpeedRules speedRules=new SpeedRules(false,false);
+    void configureSpeedRules(SpeedRules rules) { speedRules=rules; }
+    boolean anyDirection(AimOptions selected) {
+        if(selected==null) return false;
+        return switch(selected.ridePan()) {
+            case GOTOF -> selected.oppositeGoto() && speedRules.oppositeGotof();
+            case HS_OPPOSITE -> speedRules.oppositeHs();
+            default -> false;
+        };
+    }
     int receivedTaps() { return receivedTaps; }
     private int armSide;
     private Fix armReference, tapOrigin;
@@ -316,13 +328,20 @@ final class Gpf {
             boolean opening=!inWaveWindow(received,windowDurationMs);
             AimOptions selected=rideOptions==null?null:rideOptions.get();
             int side=selected==null?selectedSide.getAsInt():(opening?selected.side():selected.rideSide());
+            boolean any=anyDirection(selected);
+            // A step out of the minimum range has no valid starting bearing. True radial
+            // travel between two usable fixes can qualify without a bearing change.
+            boolean qualifies=priorRange>=minimumRange && (any || direction==side);
+            boolean zoom=direction==-side;
             if(stages!=null && opening) log.event("ltf_speed_check","stepId","S03","packet",fix.sequence,
                 "direction",direction,"selectedSide",side,"groundKmh",kmh,"thresholdKmh",rideKmh,
-                "ruleId",direction==side?"SPEED-GO":direction==0?"SPEED-RADIAL":"TRACK-04","qualifies",direction==side);
-            String timer = "none";
+                "anyDirection",any,"qualifies",qualifies,
+                "ruleId",qualifies?"SPEED-GO":priorRange<minimumRange?"SPEED-RANGE":direction==0?"SPEED-RADIAL":"TRACK-04");
             // The next move and the in-flight move can have different selections.
             if (moveSide != 0 && direction == moveSide) lastMoveRide = received;
-            if (direction == side) {
+            // Keep opposite zoom independent of the start/renewal direction setting.
+            if (zoom) lastOppositeRide = received;
+            if (qualifies) {
                 Long armedTap=tapArmed(received)?tapReceived:null;
                 if (opening) {
                     if(armedTap==null) videoWindowId++;
@@ -335,15 +354,13 @@ final class Gpf {
                 if(opening && stages!=null) stages.takeoff(received,windowId,windowSource,fix.sequence);
                 log.event("ltf_takeoff","source","speed","opened",opening,"waveWindowId",windowId,"armedTapReceivedMs",armedTap,
                     "receivedMs",received,"untilMs",rideUntil(),"packet",fix.sequence,"groundKmh",kmh,
-                    "thresholdKmh",rideKmh,"selectedSide",side);
-                timer = "pan";
-            } else if (direction == -side) {
-                lastOppositeRide = received;
-                timer = "zoom";
+                    "thresholdKmh",rideKmh,"selectedSide",side,"direction",direction,"anyDirection",any);
             }
             log.event("gpf_fast_direction", "packet", fix.sequence, "direction",
-                direction > 0 ? "CW" : direction < 0 ? "ACW" : "unknown",
-                "selectedSide", side > 0 ? "CW" : "ACW", "groundKmh", kmh, "timer", timer,
+                direction > 0 ? "CW" : direction < 0 ? "ACW" : priorRange<minimumRange?"unknown":"radial",
+                "selectedSide", side > 0 ? "CW" : "ACW", "groundKmh", kmh, "thresholdKmh",rideKmh,
+                "anyDirection",any,"rideDecision",qualifies?(opening?"open":"renew"):"ignore",
+                "timer",qualifies?"pan":zoom?"zoom":"none","zoomRenewed",zoom,
                 "receivedMs", received, "activeMoveSide", moveSide, "extendsActivePan", direction != 0 && direction == moveSide);
         }
         if(stages!=null && !stages.inRide() && !riding && inRange)

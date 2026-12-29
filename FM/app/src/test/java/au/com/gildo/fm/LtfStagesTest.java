@@ -36,14 +36,15 @@ public class LtfStagesTest {
             public String reply(String command,long at){return "";}
         },log),policy,o->{});
         Run() { this(50,30000); }
-        Run(double intro,long post) {
+        Run(double intro,long post) { this(intro,post,new Ltf.Speeds(800,9,1.1)); }
+        Run(double intro,long post,Ltf.Speeds speeds) {
             stages=new LtfStages(new LtfStages.Config(intro,4,2000,post),now,log,()->selected,()->{});
             trace=new LtfStageTrace(stages,()->selected,500000);
             gps.liveStages(stages);
             var mount=new GoTo(new ReplayMount(()->now,MID,MID),log);
             ltf=new Ltf(mount,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
                 new GoTo.Reference(P,0,0,MID,MID,1,-1),gps,()->true,()->selected,
-                ReplayMount.PAN,new Ltf.Speeds(800,9,1.1),20000,1.5,1.5,null,.5,0,true);
+                ReplayMount.PAN,speeds,20000,1.5,1.5,null,.5,0,true);
             ltf.setKickoffMs(3000);
             stages.start();
         }

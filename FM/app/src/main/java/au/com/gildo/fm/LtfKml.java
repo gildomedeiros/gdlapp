@@ -81,7 +81,8 @@ final class LtfKml {
                         before=previous;beforeTime=previousTime;
                     }
                     previous=raw;previousTime=rawTime;acceptedId=id;
-                } else if(layer==Layer.EVENTS && e.equals("gpf_fast_direction") && "zoom".equals(j.optString("timer")) && id==rawId) {
+                } else if(layer==Layer.EVENTS && e.equals("gpf_fast_direction") && id==rawId
+                        && (j.optBoolean("zoomRenewed") || "zoom".equals(j.optString("timer")))) {
                     mark(out,"Zoom trigger #"+id+segment,raw,"Opposite "+j.optString("direction")+" at "+j.optDouble("groundKmh")+" km/h. Optical change is not confirmed by this event.");
                 } else if(layer==Layer.MOTOR && pivot!=null) {
                     boolean start=e.equals("ltf_pan_start_sent");

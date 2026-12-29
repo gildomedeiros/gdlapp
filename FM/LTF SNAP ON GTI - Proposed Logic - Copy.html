@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FM 0.1.172 | LTF tracking rules</title>
+<style>
+* { box-sizing: border-box }
+html { font-family: "Segoe UI", system-ui, sans-serif; color: #1a302f; background: #f6f8f7 }
+body { margin: 0 }
+main { max-width: 78rem; margin: auto; padding: 2rem 1.25rem 3rem }
+h1 { font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.25 }
+h2 { font-size: 1.1rem; margin: 2rem 0 .6rem; letter-spacing: .025em }
+p { line-height: 1.5 }
+table { width: 100%; border-collapse: collapse; background: white; font-size: .95rem; line-height: 1.45 }
+th, td { padding: .65rem .8rem; border: 1px solid #ccd9d5; text-align: left; vertical-align: top }
+thead th { color: #fff; background: #284c47 }
+thead th:nth-child(2) { width: 31% }
+thead th:nth-child(3) { width: 34% }
+tbody th { font-weight: 500 }
+a { color: #145c56 }
+.row-id { font: 600 .83rem ui-monospace, monospace; white-space: nowrap; text-underline-offset: .16em }
+code { display: block; margin: .3em 0; font-size: .9em; color: #264941; overflow-wrap: anywhere }
+tr:target > * { background: #fff1b9 }
+tr { scroll-margin-top: .5rem }
+.notes { margin-top: 1.6rem; max-width: 78ch }
+@media (max-width: 45rem) {
+  main { padding: .75rem }
+  table, tbody, tr, td, tbody th { display: block }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  tbody tr { border: 1px solid #ccd9d5; margin-bottom: .8rem }
+  tbody :is(th,td) { border: 0; padding: .3rem .75rem }
+  tbody :is(th,td)[data-label]::before { content: attr(data-label); display: block; font-size: .82rem; font-weight: 650; color: #355650 }
+  tbody td:last-child { padding-bottom: .7rem }
+}
+@media print {
+  main { max-width: none; padding: 0 }
+  tr, h2 { break-inside: avoid }
+  h2 { break-after: avoid }
+}
+
+.pan-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin: .75rem 0; padding: 0; list-style: none; font-size: .9rem }
+.pan-legend li { display: inline-flex; align-items: center; gap: .4rem }
+.pan-legend svg { width: 2rem; height: .9rem }
+.pan-modes thead th:nth-child(n) { width: auto }
+.pan-modes thead th:last-child { width: 22% }
+.pan-modes td, .pan-modes th { padding: .6rem; overflow-wrap: break-word }
+.pan-modes svg { display: block; width: 100%; max-width: 18rem; height: auto; background: #f2f8f8; border: 1px solid #cadbd8; border-radius: .4rem }
+@media screen and (min-width: 45.01rem) and (max-width: 66rem) {
+  .pan-modes, .pan-modes tbody, .pan-modes tr, .pan-modes tbody :is(th, td) { display: block }
+  .pan-modes thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .pan-modes tbody tr { border: 1px solid #ccd9d5; margin-bottom: .8rem }
+  .pan-modes tbody :is(th, td) { border: 0; padding: .35rem .8rem }
+  .pan-modes [data-label]::before { content: attr(data-label); display: block; font-size: .82rem; font-weight: 650; color: #355650 }
+}
+
+.stage-map { display:block; width:100%; max-width:52rem; height:auto; margin:.7rem auto; background:#fff; border:1px solid #ccd9d5; border-radius:.5rem }
+.stage-map a rect { fill:#ecf5f2; stroke:#49796d; stroke-width:1.5 }
+.stage-map a:hover rect,.stage-map a:focus rect { fill:#cfebe3; stroke:#164d41; stroke-width:3 }
+.stage-map .stage-name { font-size:17px; font-weight:650; fill:#134d43; text-decoration:underline }
+.stage-map .stage-detail,.stage-map .edge-label { font-size:13px; fill:#253f3c }
+.stage-map .ride-choice { font-size:15px }
+.stage-map .branch-id { font:600 10.5px ui-monospace, monospace; fill:#145c56 }
+.stage-map .branch-path { font-size:12px; fill:#253f3c }
+.stage-map .branch-link rect { fill:transparent; stroke:none }
+.stage-map .branch-link:hover rect,.stage-map .branch-link:focus rect { fill:#cfebe3; stroke:#49796d; stroke-width:1 }
+.pan-branch { display:block; margin-top:.25rem; font-size:.85em }
+/* Keep the speed and tap columns together when the outer pan table stacks. */
+.pan-modes .speed-example, .pan-modes .speed-example :is(thead, tbody, tr, th, td) { display:revert }
+.pan-modes .speed-example { margin:.35rem 0 .55rem; font-size:.83rem; line-height:1.35 }
+.speed-example caption { padding:.4rem; text-align:left; font-weight:600; background:#dfede8; color:#234941 }
+.speed-example caption span { display:block; font-weight:400; margin-top:.2rem }
+.pan-modes .speed-example thead { position:static; width:auto; height:auto; overflow:visible; clip-path:none }
+.pan-modes .speed-example tr { margin:0; border:0 }
+.pan-modes .speed-example :is(th, td) { padding:.35rem .3rem; border:1px solid #ccd9d5 }
+.pan-modes .speed-example thead th:last-child { width:32%; background:#146457 }
+.pan-modes .speed-example tbody td[rowspan]:last-child { background:#edf7f3 }
+.pan-modes .speed-example tfoot td { background:#f5f8f7; padding:.4rem }
+.speed-example tfoot p { margin:0; line-height:inherit }
+.speed-example tfoot p + p { margin-top:.35rem }
+@media screen and (max-width:26rem), screen and (min-width:66.01rem) and (max-width:71rem) {
+  .pan-modes .speed-example :is(th, td) { padding:.3rem .2rem }
+}
+.pan-branch:target { background:#fff1b9; outline:2px solid #bd984b; scroll-margin-top:1rem }
+.flow-nav { display:flex; flex-wrap:wrap; gap:.5rem 1.4rem; font-size:.94rem }
+.takeoff-directions { --sea:#e4f7f8; --sand:#fff3d8; --yes:#096b46; --no:#a12931; --fix:#2468a5; scroll-margin-top:1rem }
+.takeoff-directions h2 { margin-bottom:.4rem }
+.takeoff-directions p { margin:.5rem 0 .85rem }
+.speed-compare { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem 1rem; padding:.8rem 1rem; border:1px solid #a6c5bf; border-radius:.5rem; background:#edf6f3 }
+.speed-compare label { font-weight:650 }
+.speed-compare select { font:inherit; padding:.35rem; border:1px solid #487b70; border-radius:.3rem; color:#17443d; background:white; max-width:100% }
+.speed-compare output { flex-basis:100% }
+.takeoff-views { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem }
+.takeoff-views figure { container-type:inline-size; margin:0; overflow:hidden; background:var(--sea); border:1px solid #bed7d4; border-radius:.55rem; break-inside:avoid; print-color-adjust:exact }
+.takeoff-views figcaption { background:#cfe9ed; text-align:center; padding:.65rem .25rem; font-weight:650 }
+.takeoff-views svg { width:100%; height:385px; display:block; font:600 15px "Segoe UI",system-ui,sans-serif; text-anchor:middle; fill:currentColor }
+.takeoff-views .heading { font-size:14px; font-weight:600 }
+/* The C arrows reuse the B paths, with separate labels and IDs. */
+:is(.takeoff-views,.wave-fan) .direction { font-weight:700; font-size:16px }
+:is(.takeoff-views,.wave-fan) .yes { color:var(--yes) }
+:is(.takeoff-views,.wave-fan) .no { color:var(--no) }
+:is(.takeoff-views,.wave-fan) .route { stroke:currentColor; stroke-width:3.6; stroke-linecap:round }
+:is(.takeoff-views,.wave-fan) .yes .route { marker-end:url(#cw-tip) }
+:is(.takeoff-views,.wave-fan) .no .route { marker-end:url(#skip-tip); stroke-dasharray:6 7 }
+.takeoff-views .bearing { stroke:var(--fix); stroke-width:1.6; stroke-dasharray:5 6; opacity:.65 }
+.takeoff-views .pivot-line { stroke:var(--fix); stroke-width:2.5 }
+.takeoff-directions h3 { margin:1.35rem 0 .4rem; font-size:1.05rem; scroll-margin-top:1rem; break-after:avoid }
+:is(.takeoff-views,.wave-fan) .clear-line { paint-order:stroke; stroke:var(--sea); stroke-width:7px; stroke-linejoin:round }
+.takeoff-key { display:flex; flex-wrap:wrap; justify-content:center; gap:.4rem 1.4rem; margin:.75rem 0; font-size:.9rem }
+.takeoff-key span { display:inline-flex; align-items:center; gap:.45rem }
+.takeoff-key span::before { content:""; width:.65rem; height:.65rem; border-radius:50%; background:var(--fix) }
+.takeoff-key span+span::before { width:1.6rem; height:0; background:none; border-radius:0; border-top:2px dashed var(--fix) }
+.takeoff-directions .field-case { padding:.65rem .95rem; border-left:4px solid #49796d; background:#e7f2ef }
+@media (max-width:62rem),print {
+  .takeoff-views { grid-template-columns:minmax(0,1fr); max-width:37rem; margin:auto }
+}
+@container (max-width:28rem) {
+  .takeoff-views svg { font-size:12px }
+  .takeoff-views .heading { font-size:12px }
+  :is(.takeoff-views,.wave-fan) .direction { font-size:13px }
+  .takeoff-views figcaption { font-size:.9rem }
+}
+@container (max-width:21rem) {
+  :is(.takeoff-views,.wave-fan) .direction { font-size:12px }
+  :is(.takeoff-views,.wave-fan) .lateral { font-size:11.5px }
+}
+/* The tap examples use the speed diagrams' beach, colours and GPS symbol. */
+#tap-takeoff-diagrams { --limit:#98530c; --side:#504593 }
+#tap-takeoff-diagrams .tap-legend { display:flex; flex-wrap:wrap; gap:.45rem 1.3rem; margin:.85rem 0; font-size:.91rem }
+.tap-legend span { display:flex; align-items:center; gap:.5rem }
+.tap-legend span::before { content:""; width:1.7rem; border-top:3px solid var(--fix) }
+.tap-legend .tap-previous::before { width:.65rem; height:.65rem; background:var(--fix); border:2px solid white; outline:1px solid var(--fix); border-radius:50% }
+.tap-legend .tap-limit::before { border-top:2px dashed var(--limit) }
+.tap-legend .tap-width::before { border-color:var(--side) }
+.tap-pair figure { display:flex; flex-direction:column }
+.tap-pair svg { height:auto; aspect-ratio:520/304; font:600 16px "Segoe UI",system-ui,sans-serif; text-anchor:start; color:#183630 }
+.tap-pair .tap-guide { fill:none; stroke:#729491; stroke-width:1.35; stroke-dasharray:3 4 }
+.tap-pair .tap-ref { stroke:var(--fix); stroke-width:2.6; fill:none }
+.tap-pair .tap-ref-dot { fill:#fff; stroke:var(--fix); stroke-width:3 }
+.tap-pair .tap-boundary { stroke:var(--limit); stroke-dasharray:7 5; stroke-width:2.3 }
+.tap-pair .tap-dim { stroke:var(--side); stroke-width:2.5; fill:none }
+.tap-pair .tap-side { fill:var(--side); font-weight:700 }
+.tap-pair .tap-range { font-size:17px; font-weight:700 }
+.tap-pair .tap-shore { fill:var(--sand); stroke:#859795; stroke-width:1.5 }
+.tap-pair .tap-label { font-size:15px; font-weight:650 }
+.tap-pair .tap-current { stroke:white; stroke-width:2.5; fill:currentColor }
+.tap-pair .tap-verdict { display:flex; gap:.5rem .8rem; flex-wrap:wrap; align-items:baseline; flex:1; padding:.65rem .85rem; line-height:1.4; font-size:.93rem; background:white; border-top:1px solid #cadbd8 }
+.tap-verdict span { flex:1 1 13rem }
+.tap-verdict strong { white-space:nowrap }
+#tap-takeoff-diagrams .tap-note { font-size:.94rem }
+#tap-takeoff-diagrams .tap-preview { font-size:.9rem }
+@container (max-width:25rem) {
+  .tap-pair svg, .tap-pair .tap-label { font-size:17px }
+}
+@media print { .tap-pair { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:none } }
+.flow-status { border-left:4px solid #a45614; padding:.7rem 1rem; background:#fff4db }
+.flow-status strong:first-child { color:#82420d }
+.stage-map .intro-stage rect { fill:#fff4db; stroke:#a45614 }
+.stage-map .intro-stage .stage-name,.stage-map .intro-routes text { fill:#86420d }
+.stage-map .intro-routes text { font-size:13px }
+.stage-map .intro-routes .exit-id { font:650 12px Consolas,monospace; text-decoration:underline }
+.stage-map .intro-routes a:is(:hover,:focus) text { fill:#522700; text-decoration:underline }
+.stage-map .intro-stage:is(:hover,:focus) rect { fill:#ffdf9f; stroke:#82420d }
+@media print { .stage-map { max-width:14.2cm; break-inside:avoid; print-color-adjust:exact } .flow-nav { display:none } }
+.flow-mobile { display:none }
+@media screen and (max-width:42rem) {
+  .stage-map { display:none }
+  .flow-mobile { display:block; padding-left:1.5rem }
+  .flow-mobile li { margin:.55rem 0 }
+}
+.lead-examples thead th:nth-child(n) { width:auto }
+.lead-examples .example-branch th { background:#dfede8; color:#234941; font-weight:650 }
+.lead-examples td { padding:.42rem .8rem }
+.lead-examples td:nth-child(5) { background:#fff4db; color:#743807 }
+@media screen and (max-width:45rem) {
+  .lead-examples tr:not(.example-branch) { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .lead-examples td { grid-column:span 3; padding:.3rem .5rem }
+  .lead-examples .example-branch { margin-bottom:.3rem }
+  .lead-examples .example-branch th { padding:.5rem }
+}
+.settings-audit thead th:nth-child(n) { width:auto }
+@media (min-width:45.01rem) {
+  .settings-audit thead th:last-child { width:36% }
+}
+</style></head><body><main>
+<h1>FM 0.1.172 | LTF &gt; SNAP ON GTI | Tracking rules</h1>
+<p class="flow-nav"><a href="#takeoff-directions">Speed takeoff diagrams</a> <a href="#tap-takeoff-diagrams">Tap takeoff diagrams</a> <a href="FM-Design.html#ltf-intro">S00 intro rules</a> <a href="#post-ride">S06 post-ride rules</a> <a href="#pan-lead-examples">Pan and lead examples</a> <a href="#ltf-settings-review">LTF settings</a> <a href="FM-Design.html#ltf-stage-log">Stage logs</a> <a href="#gotof-reset-proposal">GOTOF hold · F01–F08</a> <a href="LTF%20Wave%20Ride%20Logic.html">Wave ride logic</a></p>
+<section aria-labelledby="ltf-stage-flow"><h2 id="ltf-stage-flow">LTF stage flow</h2>
+<p class="flow-status"><strong>Zero-lead stages in amber.</strong> S00 starts each run at 0 m lead. S06 restores 0 m lead for up to 30 s after each ride. Set the corresponding distance or duration to zero to skip either stage. Select a stage or rule ID for details.</p>
+<svg class="stage-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 -155 656 1076" role="group" aria-labelledby="ltf-stage-flow flow-desc">
+<desc id="flow-desc">S00 is a once-per-run intro with zero lead. Reaching the distance from the initial surfer fix or pressing Skip intro leads to S01. A Heltec tap goes directly to S02. A speed takeoff uses S03 and opens the ride without a tap. Normal tracking also accepts taps and speed takeoffs. Armed distance or qualifying speed leads to S04 and S05. Armed expiry returns to S01. All ride branches end in S06. GOTOF follows the surfer at zero lead for up to 30 seconds. Timer expiry restores S01, a tap enters S02, and a speed takeoff starts a new ride via S03. A duration of zero skips S06.</desc>
+<defs>
+<marker id="stage-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#42766d"/></marker>
+<marker id="intro-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#a45614"/></marker>
+</defs>
+<a id="S00" class="intro-stage" href="#intro-rules" aria-label="S00 Intro. Start once with zero lead.">
+<rect x="198" y="-137" width="264" height="64" rx="7"/>
+<text class="stage-name" x="330" y="-110" text-anchor="middle">S00 · Intro</text>
+<text class="stage-detail" x="330" y="-90" text-anchor="middle">GOTOF on surfer · 0 m lead</text>
+</a>
+<g stroke="#a45614" stroke-width="2" fill="none" marker-end="url(#intro-arrow)">
+<path d="M278 -73 V14"/>
+<path d="M198 -105 H69 V145"/>
+<path d="M462 -105 H594 V145"/>
+<path d="M382 -73 V14"/>
+</g>
+<g class="intro-routes">
+<a href="FM-Design.html#S00-01" aria-label="S00-01 Distance reached. Resume normal tracking.">
+<text x="264" y="-35" text-anchor="end" class="exit-id">S00-01</text>
+<text x="264" y="-15" text-anchor="end">50 m from start</text>
+</a>
+<a href="FM-Design.html#S00-02" aria-label="S00-02 Heltec tap. Arm without an extra GOTOF move.">
+<text x="133" y="-116" text-anchor="middle" class="exit-id">S00-02</text>
+<text x="133" y="-83" text-anchor="middle">Heltec tap</text>
+</a>
+<a href="FM-Design.html#S00-03" aria-label="S00-03 First ride. Speed takeoff without a tap.">
+<text x="528" y="-116" text-anchor="middle" class="exit-id">S00-03</text>
+<text x="528" y="-83" text-anchor="middle">First ride</text>
+<text x="528" y="-65" text-anchor="middle">via speed</text>
+</a>
+<a href="FM-Design.html#S00-04" aria-label="S00-04 Skip intro. Resume normal tracking.">
+<text x="396" y="-35" class="exit-id">S00-04</text>
+<text x="396" y="-15">Skip intro</text>
+</a>
+</g>
+<g stroke="#42766d" stroke-width="2" fill="none" marker-end="url(#stage-arrow)">
+<path d="M213 48 H143 V145"/>
+<path d="M447 48 H517 V145"/>
+<path d="M254 149 V82"/>
+<path d="M276 181 H392"/>
+<path d="M161 213 V256 H266 V291"/>
+<path d="M512 213 V256 H396 V291"/>
+<path d="M330 355 V391"/>
+</g>
+<text class="edge-label" x="148" y="36" text-anchor="middle">Heltec tap</text>
+<text class="edge-label" x="517" y="36" text-anchor="middle">GPS speed</text>
+<text class="edge-label" x="268" y="119">Armed timer expires</text>
+<text class="edge-label" x="335" y="170" text-anchor="middle">Speed</text>
+<text class="edge-label" x="172" y="246">Tap distance met</text>
+<text class="edge-label" x="500" y="246" text-anchor="end">Speed met</text>
+<a id="S01" href="#normal-tracking" aria-label="S01 Normal tracking rules"><rect x="213" y="18" width="234" height="60" rx="7"/><text class="stage-name" x="330" y="44" text-anchor="middle">S01 · Normal tracking</text><text class="stage-detail" x="330" y="64" text-anchor="middle">GOTOF · configured lead</text></a>
+<a id="S02" href="#tap-ref-movement" aria-label="S02 Tap armed rules"><rect x="46" y="149" width="230" height="64" rx="7"/><text class="stage-name" x="161.0" y="175" text-anchor="middle">S02 · Tap armed</text><text class="stage-detail" x="161.0" y="195" text-anchor="middle">Stop pan · arm takeoff</text></a>
+<a id="S03" href="#speed-to-takeoff" aria-label="S03 Speed-to-takeoff rules"><rect x="396" y="149" width="232" height="64" rx="7"/><text class="stage-name" x="512.0" y="175" text-anchor="middle">S03 · Speed-to-takeoff</text><text class="stage-detail" x="512.0" y="195" text-anchor="middle">Apply the active speed rule</text></a>
+<a id="S04" href="#ltf-pan-after-takeoff" aria-label="S04 Takeoff detected rules"><rect x="213" y="295" width="234" height="60" rx="7"/><text class="stage-name" x="330.0" y="321" text-anchor="middle">S04 · Takeoff detected</text><text class="stage-detail" x="330.0" y="341" text-anchor="middle">Select the ride pan action</text></a>
+<a id="S05" href="#ride-window" aria-label="S05 Ride window open rules"><rect x="213" y="395" width="234" height="60" rx="7"/><text class="stage-name" x="330.0" y="421" text-anchor="middle">S05 · Ride window open</text><text class="stage-detail" x="330.0" y="441" text-anchor="middle">Before takeoff → ride pan</text></a>
+<g stroke="#42766d" stroke-width="2" fill="none"><path d="M330 455 V476 M88 476 H568"/>
+<path d="M88 476 V495" marker-end="url(#stage-arrow)"/><path d="M88 576 V641"/>
+<path d="M248 476 V495" marker-end="url(#stage-arrow)"/><path d="M248 576 V641"/>
+<path d="M408 476 V495" marker-end="url(#stage-arrow)"/><path d="M408 618 V641"/>
+<path d="M568 476 V495" marker-end="url(#stage-arrow)"/><path d="M568 576 V641"/>
+</g>
+<a href="#PAN-01" aria-label="HS same direction. CW to CW, ACW to ACW. Open config 1."><rect x="16" y="499" width="144" height="77" rx="7"/><text class="stage-name ride-choice" x="88" y="521" text-anchor="middle">HS · same</text></a>
+<a class="branch-link" href="#S05-01" aria-label="S05-01, CW → CW, HS same direction rules"><rect x="19" y="530" width="138" height="19" rx="2"/><text class="branch-id" x="24" y="544">S05-01</text><text class="branch-path" x="73" y="544">CW → CW</text></a>
+<a class="branch-link" href="#S05-02" aria-label="S05-02, ACW → ACW, HS same direction rules"><rect x="19" y="550" width="138" height="19" rx="2"/><text class="branch-id" x="24" y="564">S05-02</text><text class="branch-path" x="73" y="564">ACW → ACW</text></a>
+<a href="#PAN-02" aria-label="HS opposite direction. CW to ACW, ACW to CW. Open config 2."><rect x="176" y="499" width="144" height="77" rx="7"/><text class="stage-name ride-choice" x="248" y="521" text-anchor="middle">HS · opposite</text></a>
+<a class="branch-link" href="#S05-03" aria-label="S05-03, CW → ACW, HS opposite direction rules"><rect x="179" y="530" width="138" height="19" rx="2"/><text class="branch-id" x="184" y="544">S05-03</text><text class="branch-path" x="233" y="544">CW → ACW</text></a>
+<a class="branch-link" href="#S05-04" aria-label="S05-04, ACW → CW, HS opposite direction rules"><rect x="179" y="550" width="138" height="19" rx="2"/><text class="branch-id" x="184" y="564">S05-04</text><text class="branch-path" x="233" y="564">ACW → CW</text></a>
+<a href="#PAN-03" aria-label="GOTOF with the same or opposite ride direction. Open config 3."><rect x="336" y="499" width="144" height="119" rx="7"/><text class="stage-name ride-choice" x="408" y="521" text-anchor="middle">GOTOF</text></a>
+<a class="branch-link" href="#S05-05" aria-label="S05-05, CW before takeoff, CW GOTOF during the ride"><rect x="339" y="530" width="138" height="19" rx="2"/><text class="branch-id" x="344" y="544">S05-05</text><text class="branch-path" x="393" y="544">CW → CW</text></a>
+<a class="branch-link" href="#S05-06" aria-label="S05-06, ACW before takeoff, ACW GOTOF during the ride"><rect x="339" y="550" width="138" height="19" rx="2"/><text class="branch-id" x="344" y="564">S05-06</text><text class="branch-path" x="393" y="564">ACW → ACW</text></a>
+<a class="branch-link" href="#S05-09" aria-label="S05-09, CW before takeoff, ACW GOTOF during the ride"><rect x="339" y="570" width="138" height="19" rx="2"/><text class="branch-id" x="344" y="584">S05-09</text><text class="branch-path" x="393" y="584">CW → ACW</text></a>
+<a class="branch-link" href="#S05-10" aria-label="S05-10, ACW before takeoff, CW GOTOF during the ride"><rect x="339" y="590" width="138" height="19" rx="2"/><text class="branch-id" x="344" y="604">S05-10</text><text class="branch-path" x="393" y="604">ACW → CW</text></a>
+<a href="#PAN-04" aria-label="Hold pan. CW to Hold pan, ACW to Hold pan. Open config 4."><rect x="496" y="499" width="144" height="77" rx="7"/><text class="stage-name ride-choice" x="568" y="521" text-anchor="middle">Hold pan</text></a>
+<a class="branch-link" href="#S05-07" aria-label="S05-07, CW → Hold, Hold pan rules"><rect x="499" y="530" width="138" height="19" rx="2"/><text class="branch-id" x="504" y="544">S05-07</text><text class="branch-path" x="553" y="544">CW → Hold</text></a>
+<a class="branch-link" href="#S05-08" aria-label="S05-08, ACW → Hold, Hold pan rules"><rect x="499" y="550" width="138" height="19" rx="2"/><text class="branch-id" x="504" y="564">S05-08</text><text class="branch-path" x="553" y="564">ACW → Hold</text></a>
+<path d="M88 641 H568" fill="none" stroke="#42766d" stroke-width="2"/>
+<g stroke="#a45614" stroke-width="2" fill="none" marker-end="url(#intro-arrow)">
+<path d="M330 641 V691"/>
+<path d="M330 650 H568 V691"/>
+<path d="M193 752 H65 V838"/>
+<path d="M330 769 V838"/>
+<path d="M467 752 H595 V838"/>
+</g>
+<g class="intro-routes post-routes">
+<a href="FM-Design.html#S06-01" aria-label="S06-01. All ten ride branches end here.">
+<text x="315" y="662" class="exit-id" text-anchor="end">S06-01</text>
+<text x="315" y="681" text-anchor="end">Ride ends</text></a>
+<a href="FM-Design.html#S06-06" aria-label="S06-06. A zero duration skips post-ride tracking.">
+<text x="555" y="668" class="exit-id" text-anchor="end">S06-06</text>
+<text x="555" y="685" text-anchor="end">If set to 0 s</text></a>
+<a href="FM-Design.html#S06-04" aria-label="S06-04. A new Heltec tap cancels the timer and arms immediately.">
+<text x="79" y="795" class="exit-id">S06-04</text>
+<text x="79" y="814">Heltec tap</text></a>
+<a href="FM-Design.html#S06-03" aria-label="S06-03. Timer expires. Resume normal tracking.">
+<text x="316" y="795" text-anchor="end" class="exit-id">S06-03</text>
+<text x="316" y="814" text-anchor="end">Timer expires</text></a>
+<a href="FM-Design.html#S06-05" aria-label="S06-05. A qualifying speed takeoff cancels the timer and opens another ride.">
+<text x="581" y="795" text-anchor="end" class="exit-id">S06-05</text>
+<text x="581" y="814" text-anchor="end">Speed takeoff</text></a>
+</g>
+<a href="#normal-tracking" aria-label="Bypass S06. Return directly to S01.">
+<rect x="495" y="696" width="146" height="43" rx="7"/>
+<text class="stage-name ride-choice" x="568" y="723" text-anchor="middle">Skip to S01</text></a>
+<a id="S06" class="intro-stage" href="#post-ride" aria-label="S06. Post-ride tracking. GOTOF with zero lead for up to 30 seconds.">
+<rect x="193" y="696" width="274" height="73" rx="7"/>
+<text class="stage-name" x="330" y="720" text-anchor="middle">S06 · Post-ride tracking</text>
+<text class="stage-detail" x="330" y="740" text-anchor="middle">GOTOF · 0 m lead · up to 30 s</text>
+</a>
+<g class="intro-routes post-routes"><a href="FM-Design.html#S06-02" aria-label="S06-02. Tracking while the timer runs.">
+<text x="330" y="759" text-anchor="middle" class="exit-id">S06-02</text></a></g>
+<a href="#tap-ref-movement" aria-label="S02. Use this tap to arm.">
+<rect x="14" y="843" width="194" height="59" rx="7"/>
+<text class="stage-name ride-choice" x="111" y="867" text-anchor="middle">S02 · Tap armed</text>
+<text class="stage-detail" x="111" y="887" text-anchor="middle">Use this tap immediately</text></a>
+<a href="#normal-tracking" aria-label="S01. Use the configured lead before takeoff.">
+<rect x="218" y="843" width="224" height="59" rx="7"/>
+<text class="stage-name ride-choice" x="330" y="867" text-anchor="middle">S01 · Normal tracking</text>
+<text class="stage-detail" x="330" y="887" text-anchor="middle">Restore pre-takeoff lead</text></a>
+<a href="#speed-to-takeoff" aria-label="S03, S04, S05. Start the new ride immediately.">
+<rect x="452" y="843" width="190" height="59" rx="7"/>
+<text class="stage-name ride-choice" x="547" y="867" text-anchor="middle">S03 → S04 → S05</text>
+<text class="stage-detail" x="547" y="887" text-anchor="middle">Start the new ride</text></a>
+</svg>
+<ol class="flow-mobile">
+<li><a href="#intro-rules">S00 · Intro</a> → centre the surfer with 0 m lead. The first exit ends the intro for this run.
+<ul>
+<li><a href="FM-Design.html#S00-01">S00-01</a> · Distance from the surfer’s starting fix reaches 50 m by default → <a href="#normal-tracking">S01</a>.</li>
+<li><a href="FM-Design.html#S00-02">S00-02</a> · First Heltec tap → <a href="#tap-ref-movement">S02</a> directly.</li>
+<li><a href="FM-Design.html#S00-03">S00-03</a> · Speed takeoff without a tap → <a href="#speed-to-takeoff">S03</a> → <a href="#ltf-pan-after-takeoff">S04</a> → <a href="#ride-window">S05</a>.</li>
+<li><a href="FM-Design.html#S00-04">S00-04</a> · Skip intro → <a href="#normal-tracking">S01</a>.</li>
+</ul></li>
+<li><a href="#normal-tracking">S01 · Normal tracking</a> → Heltec tap → <a href="#tap-ref-movement">S02 · tap armed</a>.</li>
+<li><a href="#normal-tracking">S01 · Normal tracking</a> or <a href="#tap-ref-movement">S02 · tap armed</a> → <a href="#speed-to-takeoff">S03 · active speed rule</a> → takeoff.</li>
+<li><a href="#tap-ref-movement">S02 · Tap armed</a> → qualifying distance → takeoff. If the armed timer expires first, return to <a href="#normal-tracking">S01 · normal tracking</a>.</li>
+<li>Takeoff → <a href="#ltf-pan-after-takeoff">S04 · selected pan action</a> → <a href="#ride-window">S05 · ride window open</a>. Before takeoff → ride pan
+<ul>
+<li><a href="#PAN-01">HS same direction</a><ul>
+<li><a href="#S05-01">S05-01</a> · CW → CW</li>
+<li><a href="#S05-02">S05-02</a> · ACW → ACW</li>
+</ul></li>
+<li><a href="#PAN-02">HS opposite direction</a><ul>
+<li><a href="#S05-03">S05-03</a> · CW → ACW</li>
+<li><a href="#S05-04">S05-04</a> · ACW → CW</li>
+</ul></li>
+<li><a href="#PAN-03">GOTOF</a><ul>
+<li><a href="#S05-05">S05-05</a> · CW → CW GOTOF</li>
+<li><a href="#S05-06">S05-06</a> · ACW → ACW GOTOF</li>
+<li><a href="#S05-09">S05-09</a> · CW → ACW GOTOF</li>
+<li><a href="#S05-10">S05-10</a> · ACW → CW GOTOF</li>
+</ul></li>
+<li><a href="#PAN-04">Hold pan</a><ul>
+<li><a href="#S05-07">S05-07</a> · CW → Hold</li>
+<li><a href="#S05-08">S05-08</a> · ACW → Hold</li>
+</ul></li>
+</ul></li>
+<li id="post-ride-mobile"><a href="FM-Design.html#S06-01">S06-01 · Ride ends</a> → <a href="#post-ride">S06 · Post-ride tracking</a>. <a href="FM-Design.html#S06-02">S06-02</a> keeps GOTOF at 0 m lead for up to 30 s.
+<ul>
+<li><a href="FM-Design.html#S06-03">S06-03 · Timer expires</a> → <a href="#normal-tracking">S01</a> with the saved pre-takeoff lead.</li>
+<li><a href="FM-Design.html#S06-04">S06-04 · New Heltec tap</a> → cancel the timer and use that tap to arm <a href="#TAP-01">S02</a>.</li>
+<li><a href="FM-Design.html#S06-05">S06-05 · Speed takeoff</a> → cancel the timer and start the next ride via <a href="#SPEED-GO">S03 → S04 → S05</a>.</li>
+<li><a href="FM-Design.html#S06-06">S06-06 · Duration set to 0 s</a> → skip S06 and go straight to <a href="#normal-tracking">S01</a>.</li>
+</ul></li>
+</ol></section>
+<section class="takeoff-directions" id="takeoff-directions" aria-labelledby="takeoff-directions-heading">
+<h2 id="takeoff-directions-heading"><a href="#S05-09">S05-09</a> · CW before takeoff → ACW GOTOF during the ride</h2>
+<p><strong>Every arrow shows an accepted GPS step above 12 km/h.</strong> The blue dots mark the previous fix. Compare both settings for the same surfer paths. This control changes only the diagrams.</p>
+<div class="speed-compare">
+<label for="speed-choice">LTF opposite GOTOF takeoff any direction</label>
+<select id="speed-choice"><option value="1" selected>1 · Any direction (default)</option><option value="0">0 · Directional</option></select>
+<output for="speed-choice" id="speed-result" aria-live="polite">All arrows can start a ride and renew it, including straight out to sea. GOTOF keeps ACW as its ride side.</output>
+</div>
+<div class="takeoff-views">
+<figure>
+<figcaption>Paddling out or coming in</figcaption>
+<svg role="img" aria-labelledby="coast-title coast-desc">
+<title id="coast-title">Speed takeoff on either side of the mount</title>
+<desc id="coast-desc">With 1, all six paths qualify. With 0, only A1 and A6 turn CW and qualify. A2 and A5 have no change in bearing.</desc>
+<defs>
+  <marker id="cw-tip" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="17" refY="10" orient="auto"><path d="M6 2L17 10L6 18" stroke="var(--yes)" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker>
+  <marker id="skip-tip" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="17" refY="10" orient="auto"><path d="M6 2L17 10L6 18" stroke="var(--no)" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round" fill="none"/></marker>
+  <g id="previous-fix"><circle r="9" fill="white" stroke="var(--fix)" stroke-width="1.6"/><circle r="5.5" fill="var(--fix)"/></g>
+  <g id="beach-mount">
+    <g id="mount-tripod" transform="translate(0 332)" fill="currentColor">
+      <path d="M0 4L-15 27M0 4V28M0 4L15 27" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/>
+      <rect x="-6" y="-15" width="12" height="9" rx="1.5"/>
+      <rect x="-13" y="-8" width="26" height="13" rx="2"/>
+      <rect x="-9" y="-4.5" width="14" height="6" rx="1" fill="var(--sand)"/>
+      <circle cx="9" cy="-2" r="1.7" fill="var(--sand)"/>
+    </g>
+    <text y="378" font-size="14" font-weight="650">Mount on beach</text>
+  </g>
+  <g id="left-beach">
+    <rect y="331" width="100%" height="54" fill="var(--sand)"/>
+    <line x2="100%" y1="331" y2="331" stroke="#859795" stroke-width="2"/>
+    <use href="#mount-tripod" x="10%"/>
+    <text x="2%" y="378" text-anchor="start" font-size="14" font-weight="650">Mount on beach</text>
+  </g>
+</defs>
+<rect y="331" width="100%" height="54" fill="var(--sand)"/>
+<line x2="100%" y1="331" y2="331" stroke="#859795" stroke-width="2"/>
+<g class="bearing">
+  <line x1="17%" y1="157" x2="50%" y2="332"/>
+  <line x1="83%" y1="157" x2="50%" y2="332"/>
+  <line x1="50%" y1="157" x2="50%" y2="332"/>
+</g>
+<text class="heading" x="50%" y="25">Out to sea · farther from the mount</text>
+<g class="yes">
+  <text class="direction" x="17%" y="56">A1 &middot; CW</text><text x="17%" y="77">✓ Takeoff</text>
+  <line id="A1" class="route" x1="17%" y1="142" x2="17%" y2="91"/>
+  <line id="A6" class="route" x1="83%" y1="172" x2="83%" y2="223"/>
+  <text class="direction" x="83%" y="250">A6 &middot; CW</text><text x="83%" y="271">✓ Takeoff</text>
+</g>
+<g class="yes" data-speed-path="">
+  <text class="direction" x="83%" y="56">A3 &middot; ACW</text><text x="83%" y="77" data-off="× No takeoff" data-on="✓ Takeoff">✓ Takeoff</text>
+  <line id="A3" class="route" x1="83%" y1="142" x2="83%" y2="91"/>
+  <line id="A4" class="route" x1="17%" y1="172" x2="17%" y2="223"/>
+  <text class="direction" x="17%" y="250">A4 &middot; ACW</text><text x="17%" y="271" data-off="× No takeoff" data-on="✓ Takeoff">✓ Takeoff</text>
+  <text class="direction" x="50%" y="56">A2 &middot; Straight out</text><text x="50%" y="77" data-off="× No takeoff" data-on="✓ Takeoff">✓ Takeoff</text>
+  <line id="A2" class="route" x1="50%" y1="142" x2="50%" y2="91"/>
+  <line id="A5" class="route" x1="50%" y1="172" x2="50%" y2="223"/>
+  <text class="direction clear-line" x="50%" y="250">A5 &middot; Straight in</text><text class="clear-line" x="50%" y="271" data-off="× No takeoff" data-on="✓ Takeoff">✓ Takeoff</text>
+</g>
+<use href="#previous-fix" x="17%" y="157"/><use href="#previous-fix" x="50%" y="157"/><use href="#previous-fix" x="83%" y="157"/>
+<text class="heading clear-line" x="50%" y="302">Toward shore · closer to the mount</text>
+<use href="#beach-mount" x="50%"/>
+</svg>
+</figure>
+<figure>
+<figcaption>Moving sideways or taking off diagonally</figcaption>
+<svg role="img" aria-labelledby="wave-title wave-desc">
+<title id="wave-title">Sideways and diagonal movement from directly offshore</title>
+<desc id="wave-desc">With 1, all six paths qualify. With 0, only the three rightward paths turn CW and qualify.</desc>
+<rect y="331" width="100%" height="54" fill="var(--sand)"/>
+<line x2="100%" y1="331" y2="331" stroke="#859795" stroke-width="2"/>
+<line class="bearing" x1="50%" y1="157" x2="50%" y2="332"/>
+<text class="heading" x="50%" y="25">Paddling out to the peak</text>
+<g id="wave-paths" class="wave-fan">
+<g class="yes" data-speed-path="">
+  <text class="direction" x="27%" y="56">B1 &middot; Out and left</text><text x="27%" y="77" data-off="× ACW · No takeoff" data-on="✓ ACW · Takeoff">✓ ACW · Takeoff</text>
+  <line id="B1" class="route" x1="50%" y1="157" x2="27%" y2="91"/>
+  <text class="direction" x="20%" y="140">B3 &middot; Sideways left</text>
+  <line id="B3" class="route" x1="50%" y1="157" x2="5%" y2="157"/>
+  <text class="lateral" x="20%" y="185" data-off="× ACW · No takeoff" data-on="✓ ACW · Takeoff">✓ ACW · Takeoff</text>
+  <line id="B5" class="route" x1="50%" y1="157" x2="27%" y2="223"/>
+</g>
+<g class="yes">
+  <text class="direction clear-line" x="73%" y="56">B2 &middot; Out and right</text><text class="clear-line" x="73%" y="77">✓ CW · Takeoff</text>
+  <line id="B2" class="route" x1="50%" y1="157" x2="73%" y2="91"/>
+  <text class="direction" x="80%" y="140">B4 &middot; Sideways right</text>
+  <line id="B4" class="route" x1="50%" y1="157" x2="95%" y2="157"/>
+  <text class="lateral" x="80%" y="185">✓ CW · Takeoff</text>
+  <line id="B6" class="route" x1="50%" y1="157" x2="73%" y2="223"/>
+  <text class="direction" x="73%" y="250">B6 &middot; In and right</text><text x="73%" y="271">✓ CW · Takeoff</text>
+</g>
+<use href="#previous-fix" x="50%" y="157"/>
+</g>
+<g class="yes" data-speed-path="">
+  <text class="direction" x="27%" y="250">B5 &middot; In and left</text><text x="27%" y="271" data-off="× ACW · No takeoff" data-on="✓ ACW · Takeoff">✓ ACW · Takeoff</text>
+</g>
+<text class="heading clear-line" x="50%" y="302">Dropping into the wave toward shore</text>
+<use href="#beach-mount" x="50%"/>
+</svg>
+</figure>
+</div>
+<div class="takeoff-key"><span>Previous GPS fix</span><span>Bearing from the mount pivot</span></div>
+<h3 id="takeoff-mount-left">S05-09 · Mount to the left of the surfer</h3>
+<p>Look from the mount along the blue line through the previous fix. A step to its right turns CW. A step to its left turns ACW. <strong>C4 · Sideways right</strong> follows the wave line while increasing range from the pivot. That increase alone cannot identify a paddle-out. C4 qualifies at both settings.</p>
+<div class="takeoff-views">
+<figure>
+<figcaption>Same six paths with the mount on the left</figcaption>
+<svg role="img" aria-labelledby="left-mount-title left-mount-desc">
+<title id="left-mount-title">Speed takeoff with the mount on the left and the surfer offshore to its right</title>
+<desc id="left-mount-desc">With 1, all six paths qualify. With 0, C2, C4 and C6 turn CW and qualify. C4 moves along the wave while increasing distance from the mount.</desc>
+<line class="bearing" x1="50%" y1="157" x2="83.6%" y2="10"/>
+<line class="pivot-line" x1="10%" y1="332" x2="50%" y2="157"/>
+<text class="heading clear-line" x="50%" y="25">Paddling out to the peak</text>
+<g class="wave-fan">
+<g class="yes" data-speed-path="">
+  <text class="direction" x="27%" y="56">C1 &middot; Out and left</text><text x="27%" y="77" data-off="× ACW · No takeoff" data-on="✓ ACW · Takeoff">✓ ACW · Takeoff</text>
+  <use id="C1" class="route" href="#B1"/>
+  <text class="direction" x="20%" y="140">C3 &middot; Sideways left</text>
+  <use id="C3" class="route" href="#B3"/>
+  <text class="lateral" x="20%" y="185" data-off="× ACW · No takeoff" data-on="✓ ACW · Takeoff">✓ ACW · Takeoff</text>
+  <use id="C5" class="route" href="#B5"/>
+</g>
+<g class="yes">
+  <text class="direction clear-line" x="73%" y="56">C2 &middot; Out and right</text><text class="clear-line" x="73%" y="77">✓ CW · Takeoff</text>
+  <use id="C2" class="route" href="#B2"/>
+  <text class="direction" x="80%" y="140">C4 &middot; Sideways right</text>
+  <use id="C4" class="route" href="#B4"/>
+  <text class="lateral" x="80%" y="185">✓ CW · Takeoff</text>
+  <use id="C6" class="route" href="#B6"/>
+  <text class="direction" x="73%" y="250">C6 &middot; In and right</text><text x="73%" y="271">✓ CW · Takeoff</text>
+</g>
+<use href="#previous-fix" x="50%" y="157"/>
+</g>
+<g class="yes" data-speed-path="">
+  <text class="direction clear-line" x="19%" y="243">C5 &middot; In and left</text>
+  <text class="lateral clear-line" x="19%" y="263" data-off="× ACW · No takeoff" data-on="✓ ACW · Takeoff">✓ ACW · Takeoff</text>
+</g>
+<text class="heading" x="62%" y="302">Toward shore</text>
+<use href="#left-beach"/>
+</svg>
+</figure>
+<figure>
+<figcaption>Three ways to move in and left</figcaption>
+<svg role="img" aria-labelledby="left-drop-title left-drop-desc">
+<title id="left-drop-title">Three shoreward paths that all bring the surfer closer to the mount</title>
+<desc id="left-drop-desc">With 1, all three paths qualify. With 0, only the steep drop turns CW. The other two paths turn ACW or keep the same bearing.</desc>
+<line class="pivot-line" x1="10%" y1="332" x2="74%" y2="52"/>
+<text class="heading" x="74%" y="28">Previous GPS fix</text>
+<g class="yes" data-speed-path="">
+  <line id="D1" class="route" x1="74%" y1="52" x2="20%" y2="116"/>
+  <text class="direction" x="22%" y="53">D1 &middot; Along the wave</text>
+  <text x="22%" y="74" data-off="× ACW · No takeoff" data-on="✓ ACW · Takeoff">✓ ACW · Takeoff</text>
+  <line id="D2" class="route" x1="74%" y1="52" x2="42%" y2="192"/>
+  <text class="direction" x="21%" y="158">D2 &middot; At the mount</text>
+  <text x="21%" y="178">Same bearing</text>
+  <text x="21%" y="198" data-off="× No takeoff" data-on="✓ Takeoff">✓ Takeoff</text>
+</g>
+<g class="yes">
+  <line id="D3" class="route" x1="74%" y1="52" x2="62%" y2="265"/>
+  <text class="direction" x="62%" y="291">D3 &middot; Steeper drop</text>
+  <text x="62%" y="312">✓ CW · Takeoff</text>
+</g>
+<use href="#previous-fix" x="74%" y="52"/>
+<use href="#left-beach"/>
+</svg>
+</figure>
+</div>
+<p>All three in-and-left paths reduce the distance to the mount pivot. With <strong>1</strong>, all qualify. With <strong>0</strong>, only the steep CW drop qualifies for takeoff. The camera’s aim and lead do not enter the speed check.</p>
+<script>
+(() => {
+  const diagram = document.getElementById('takeoff-directions');
+  const choice = diagram.querySelector('#speed-choice');
+  const result = diagram.querySelector('#speed-result');
+  const anyText = result.textContent;
+  function showRule() {
+    const any = choice.value === '1';
+    for (const path of diagram.querySelectorAll('[data-speed-path]')) {
+      path.setAttribute('class', any ? 'yes' : 'no');
+    }
+    for (const label of diagram.querySelectorAll('[data-off]')) {
+      label.textContent = any ? label.dataset.on : label.dataset.off;
+    }
+    result.textContent = any ? anyText : 'Only CW arrows start a ride. ACW and straight paths cannot start it. Once riding, only ACW renews the window.';
+  }
+  choice.addEventListener('change', showRule);
+  showRule();
+})();
+</script>
+<p><strong>At or below 12 km/h</strong>, no direction triggers speed takeoff. This example uses the default <strong>LTF wave ride speed threshold (km/h)</strong>. The <a href="#tap-takeoff-diagrams">tap-distance check</a> can still open a ride while armed.</p>
+<p class="field-case"><strong>D-Bah · First wave.</strong> With 1, #4645 (14.12 km/h ACW) opens the ride. Fix #4646 (16.23 km/h CW) renews it. With 0, #4646 opens it 654 ms later. The first setting also picks up paddle-outs at #4323 and #4419. <a href="LTF%20Wave%20Ride%20Logic.html#dbah-172">Compare both runs</a>.</p>
+</section>
+<section class="takeoff-directions" id="tap-takeoff-diagrams" aria-labelledby="tap-diagram-title">
+<h2 id="tap-diagram-title"><a href="#tap-ref-movement">S02</a> · Tap takeoff with CW selected</h2>
+<p>A tap suspends GOTOF until takeoff or expiry. For both <a href="#S05-03">S05-03 · ACW HS</a> and <a href="#S05-09">S05-09 · ACW GOTOF</a>, the same fix must be <strong>far enough CW of the saved line</strong> and <strong>closer to the mount pivot than the previous fix</strong>. FM checks <a href="#SPEED-GO">speed first</a>. These examples stay at or below 12 km/h.</p>
+<div class="speed-compare">
+<label for="tap-distance-choice">LTF tap takeoff distance (m)</label>
+<select id="tap-distance-choice"><option value="0.5">0.5 m</option><option value="1.0" selected>1.0 m (default)</option><option value="1.1">1.1 m</option><option value="1.2">1.2 m</option><option value="1.3">1.3 m</option><option value="1.5">1.5 m</option></select>
+<span class="tap-preview">Diagram preview only · FM settings stay unchanged</span>
+<output id="tap-distance-result" for="tap-distance-choice" aria-live="polite">At 1.0 m, E2 and E4 trigger takeoff. E1 and E3 wait.</output>
+</div>
+<div class="tap-legend"><span>Line from pivot through furthest saved fix</span><span class="tap-previous">Previous fix</span><span class="tap-width">Sideways distance</span><span class="tap-limit">CW threshold</span></div>
+<div class="takeoff-views tap-pair">
+<figure data-side-m="0.239" data-closer="yes" data-case="E1">
+<figcaption>E1 · Fix #11225 · Below the CW threshold</figcaption>
+<svg viewBox="0 0 520 304" role="img" aria-labelledby="tap-E1-title tap-E1-desc">
+<title id="tap-E1-title">D-Bah fix #11225 · 0.239 m CW of the saved line</title>
+<desc id="tap-E1-desc">The saved line joins the mount pivot to fix #11210. Range decreases from 177.32 m to 176.35 m. The current fix is 0.239 m clockwise from the line through #11210.</desc>
+<g transform="translate(214 0)">
+  <g data-offset-scale="112" transform="translate(112 0)">
+    <rect width="360" height="260" fill="#fff2cd" opacity=".6"/>
+    <line class="tap-boundary" y2="260"/>
+    <text x="11" y="33" fill="var(--limit)" data-limit-label="">1.0 m CW</text>
+  </g>
+</g>
+<path class="tap-guide" d="M149 40H214 M149 100H256.9 M149 194H214"/>
+<path class="tap-ref" d="M214 260V15"/>
+<path class="tap-ref-dot" d="M214 32l8 8-8 8-8-8Z"/>
+<text x="14" y="34">Saved #11210</text><text class="tap-range" x="14" y="56">182.34 m</text>
+<text x="14" y="94">Previous #11224</text><text class="tap-range" x="14" y="116">177.32 m</text>
+<text x="14" y="188">Now #11225</text><text class="tap-range" x="14" y="210">176.35 m</text>
+<path class="tap-dim" d="M214 194H240.77 M214 184h10v10 M240.77 186v16"/>
+<text class="tap-side clear-line" x="226" y="226">0.239 m CW</text>
+<g class="no" data-tap-path="">
+  <line class="route" x1="256.9" y1="100" x2="243.31" y2="179.22"/>
+  <circle class="tap-current" cx="240.77" cy="194" r="8"/>
+</g>
+<use href="#previous-fix" x="256.9" y="100"/>
+<path class="tap-shore" d="M-1 306V260H521V306"/>
+<use href="#mount-tripod" transform="translate(214 -72)"/>
+<text class="tap-label" x="241" y="286">Mount pivot</text>
+</svg>
+<div class="tap-verdict"><strong class="no">× Wait</strong><span>Closer to the pivot, but short of 1.0 m CW.</span></div>
+</figure>
+<figure data-side-m="1.196" data-closer="yes" data-case="E2">
+<figcaption>E2 · Fix #11226 · Moving farther CW</figcaption>
+<svg viewBox="0 0 520 304" role="img" aria-labelledby="tap-E2-title tap-E2-desc">
+<title id="tap-E2-title">D-Bah fix #11226 · 1.196 m CW of the saved line</title>
+<desc id="tap-E2-desc">The saved line joins the mount pivot to fix #11210. Range decreases from 176.35 m to 175.23 m. The current fix is 1.196 m clockwise from the line through #11210.</desc>
+<g transform="translate(214 0)">
+  <g data-offset-scale="112" transform="translate(112 0)">
+    <rect width="360" height="260" fill="#fff2cd" opacity=".6"/>
+    <line class="tap-boundary" y2="260"/>
+    <text x="11" y="33" fill="var(--limit)" data-limit-label="">1.0 m CW</text>
+  </g>
+</g>
+<path class="tap-guide" d="M149 40H214 M149 100H240.77 M149 194H214"/>
+<path class="tap-ref" d="M214 260V15"/>
+<path class="tap-ref-dot" d="M214 32l8 8-8 8-8-8Z"/>
+<text x="14" y="34">Saved #11210</text><text class="tap-range" x="14" y="56">182.34 m</text>
+<text x="14" y="94">Previous #11225</text><text class="tap-range" x="14" y="116">176.35 m</text>
+<text x="14" y="188">Now #11226</text><text class="tap-range" x="14" y="210">175.23 m</text>
+<path class="tap-dim" d="M214 194H347.95 M214 184h10v10 M347.95 186v16"/>
+<text class="tap-side clear-line" x="226" y="226">1.196 m CW</text>
+<g class="yes" data-tap-path="">
+  <line class="route" x1="240.77" y1="100" x2="336.67" y2="184.11"/>
+  <circle class="tap-current" cx="347.95" cy="194" r="8"/>
+</g>
+<use href="#previous-fix" x="240.77" y="100"/>
+<path class="tap-shore" d="M-1 306V260H521V306"/>
+<use href="#mount-tripod" transform="translate(214 -72)"/>
+<text class="tap-label" x="241" y="286">Mount pivot</text>
+</svg>
+<div class="tap-verdict"><strong class="yes">✓ Takeoff</strong><span>Closer to the pivot and at least the required distance CW.</span></div>
+</figure>
+</div>
+<p class="field-case"><strong>D-Bah · Run 1, ride 28.</strong> Tap #25 saved fix #11210. At #11226 the surfer was 1.196 m CW of that line and 1.13 m closer to the pivot than at #11225. At 10.67 km/h the <strong>1.0 m tap setting</strong> opened the ride. With a 1.2 m threshold, FM would have waited.</p>
+<h3 id="tap-mount-left">Mount on the left · Same sideways distance, different ranges</h3>
+<p>These are two possible next fixes from the same starting point. Measure the purple segment at a right angle to the saved line. Compare each new range with <strong>179.0 m</strong>, the previous range. Only a new maximum beyond the saved <strong>180.0 m</strong> updates the reference.</p>
+<div class="takeoff-views tap-pair">
+<figure data-side-m="1.30" data-closer="no" data-case="E3">
+<figcaption>E3 · Paddling farther from the mount</figcaption>
+<svg viewBox="0 0 520 304" role="img" aria-labelledby="tap-E3-title tap-E3-desc">
+<title id="tap-E3-title">Angled mount · Paddling farther from the mount</title>
+<desc id="tap-E3-desc">The saved line runs from the mount on the left to a fix 180 m away. The new fix is 1.30 m CW of this line. Range changes from 179.0 m to 180.2 m.</desc>
+<g transform="translate(64 260) rotate(-36.86989765)">
+  <g data-offset-scale="80" data-axis="y" transform="translate(0 80)">
+    <rect width="620" height="300" fill="#fff2cd" opacity=".6"/>
+    <line class="tap-boundary" x2="620"/>
+  </g>
+  <path class="tap-ref" d="M0 0H406"/>
+  <path class="tap-ref-dot" d="M360 -8l8 8-8 8-8-8Z"/>
+  <path class="tap-dim" d="M376 0v104 m-8 0h16 M376 10h-10v-10"/>
+</g>
+<path class="tap-guide" d="M159 44H341 M159 92H276"/>
+<text x="14" y="49">Saved · 180.0 m</text>
+<text x="14" y="97">Prev. · 179.0 m</text>
+<text class="tap-side" x="429" y="215" text-anchor="middle">1.30 m CW</text>
+<g class="no" data-tap-path="">
+  <line class="route" x1="288" y1="92" x2="412.45" y2="114.89"/>
+  <circle class="tap-current" cx="427.2" cy="117.6" r="8"/>
+</g>
+<use href="#previous-fix" x="288" y="92"/>
+<text class="tap-range" x="429" y="190" text-anchor="middle">Now · 180.2 m</text>
+<path class="tap-shore" d="M-1 306V260H521V306"/>
+<use href="#mount-tripod" transform="translate(64 -72)"/>
+<text class="tap-label" x="91" y="286">Mount pivot</text>
+<path class="tap-boundary" d="M317 280h43"/>
+<text x="372" y="286" fill="var(--limit)" data-limit-label="">1.0 m CW</text>
+</svg>
+<div class="tap-verdict"><strong class="no">× Wait</strong><span>Farther out. Save this fix as the new reference.</span></div>
+</figure>
+<figure data-side-m="1.30" data-closer="yes" data-case="E4">
+<figcaption>E4 · Coming closer to the mount</figcaption>
+<svg viewBox="0 0 520 304" role="img" aria-labelledby="tap-E4-title tap-E4-desc">
+<title id="tap-E4-title">Angled mount · Coming closer to the mount</title>
+<desc id="tap-E4-desc">The saved line runs from the mount on the left to a fix 180 m away. The new fix is 1.30 m CW of this line. Range changes from 179.0 m to 178.0 m.</desc>
+<g transform="translate(64 260) rotate(-36.86989765)">
+  <g data-offset-scale="80" data-axis="y" transform="translate(0 80)">
+    <rect width="620" height="300" fill="#fff2cd" opacity=".6"/>
+    <line class="tap-boundary" x2="620"/>
+  </g>
+  <path class="tap-ref" d="M0 0H406"/>
+  <path class="tap-ref-dot" d="M360 -8l8 8-8 8-8-8Z"/>
+  <path class="tap-dim" d="M200 0v104 m-8 0h16 M200 10h-10v-10"/>
+</g>
+<path class="tap-guide" d="M159 44H341 M159 92H276"/>
+<text x="14" y="49">Saved · 180.0 m</text>
+<text x="14" y="97">Prev. · 179.0 m</text>
+<text class="tap-side" x="399" y="239" text-anchor="middle">1.30 m CW</text>
+<g class="yes" data-tap-path="">
+  <line class="route" x1="288" y1="92" x2="286.58" y2="208.2"/>
+  <circle class="tap-current" cx="286.4" cy="223.2" r="8"/>
+</g>
+<use href="#previous-fix" x="288" y="92"/>
+<text class="tap-range" x="399" y="214" text-anchor="middle">Now · 178.0 m</text>
+<path class="tap-shore" d="M-1 306V260H521V306"/>
+<use href="#mount-tripod" transform="translate(64 -72)"/>
+<text class="tap-label" x="91" y="286">Mount pivot</text>
+<path class="tap-boundary" d="M317 280h43"/>
+<text x="372" y="286" fill="var(--limit)" data-limit-label="">1.0 m CW</text>
+</svg>
+<div class="tap-verdict"><strong class="yes">✓ Takeoff</strong><span>Closer to the pivot and at least the required distance CW.</span></div>
+</figure>
+</div>
+<p class="tap-note">The diagrams enlarge the movement near the surfer. Use the labelled ranges for distance to the mount pivot. The camera aim line and lead play no part in the <a href="#REF-START">tap-distance test</a>. With CW selected, FM waits if the fix is on the ACW side or the range stays the same. If <a href="#TAP-04">arming expires</a> first, S01 resumes GOTOF.</p>
+<script>
+(() => {
+  const section = document.getElementById('tap-takeoff-diagrams');
+  const choice = section.querySelector('#tap-distance-choice');
+  const output = section.querySelector('#tap-distance-result');
+  const examples = section.querySelectorAll('[data-side-m]');
+  function showDistance() {
+    const limit = Number(choice.value);
+    const takeoffs = [];
+    const waits = [];
+    for (const figure of examples) {
+      const side = Number(figure.dataset.sideM);
+      const closer = figure.dataset.closer === 'yes';
+      const qualifies = closer && side >= limit;
+      const status = qualifies ? 'yes' : 'no';
+      const boundary = figure.querySelector('[data-offset-scale]');
+      const offset = limit * Number(boundary.dataset.offsetScale);
+      boundary.setAttribute('transform', boundary.dataset.axis === 'y' ? 'translate(0 ' + offset + ')' : 'translate(' + offset + ' 0)');
+      figure.querySelector('[data-limit-label]').textContent = choice.value + ' m CW';
+      figure.querySelector('[data-tap-path]').setAttribute('class', status);
+      const verdict = figure.querySelector('.tap-verdict strong');
+      verdict.className = status;
+      verdict.textContent = qualifies ? '✓ Takeoff' : '× Wait';
+      const message = figure.querySelector('.tap-verdict span');
+      if (!closer) {
+        message.textContent = 'Farther out. Save this fix as the new reference.';
+      } else if (qualifies) {
+        message.textContent = 'Closer to the pivot and at least ' + choice.value + ' m CW.';
+      } else {
+        message.textContent = 'Closer to the pivot, but short of ' + choice.value + ' m CW.';
+      }
+      (qualifies ? takeoffs : waits).push(figure.dataset.case);
+    }
+    const summary = takeoffs.length ? 'Takeoff at ' + takeoffs.join(', ') + '.' : 'No tap takeoff.';
+    output.textContent = choice.value + ' m selected. ' + summary + ' Wait at ' + waits.join(', ') + '.';
+  }
+  choice.addEventListener('change', showDistance);
+  showDistance();
+})();
+</script>
+</section>
+<section aria-labelledby="intro-rules"><h2 id="intro-rules">S00 · Intro with zero lead</h2>
+<p>GOTOF tracks the surfer with <strong>0 m lead</strong> while S00 is active. The distance check uses the first fresh, accepted surfer position as a fixed origin. A fresh fix at least <strong>50 m</strong> from that point in any direction, or <strong>Skip intro</strong>, starts S01. A tap or takeoff can leave S00 earlier. <a href="FM-Design.html#ltf-intro-exits">See all four exit rules in FM Design</a>.</p>
+<p><strong>First tap → S02.</strong> Apply <a href="#TAP-01">the usual tap rule</a> once, including capture during NOFIX. Hold the current heading while armed. There is no intervening GOTOF move to add lead. The tap uses its own <a href="#tap-ref-movement">takeoff reference</a>, separate from the intro’s starting fix. A qualifying speed fix can also open the ride directly from S00 via <a href="#SPEED-GO">S03</a>.</p>
+<p><strong>Example · CW before takeoff, 9 m lead, ACW GOTOF with ride lead OFF.</strong> A tap 12 m from the starting fix arms at zero lead. If takeoff follows, <a href="#S05-09">S05-09</a> aims on the surfer. The saved 9 m setting alone gives no physical lead to preserve. If arming expires, <a href="#normal-tracking">S01</a> restores 9 m CW. If you ride, <a href="#post-ride">S06</a> keeps zero lead after the ride until its timer expires or another tap or takeoff intervenes. The intro runs only once.</p>
+</section>
+<section aria-labelledby="pan-lead-examples"><h2 id="pan-lead-examples">Worked examples · Pan and lead before, during and after each ride</h2>
+<p>In the <a href="#intro-rules">S00 intro</a>, every combination below starts with zero lead. The first S01 column applies only if normal tracking occurs before takeoff. A direct tap or speed takeoff from S00 skips that column. The amber column shows the <a href="#post-ride">S06</a> at its 30 s default. The final column applies when S01 resumes. With S06 disabled, go directly to that column.</p>
+<p>Start by selecting the takeoff direction, the pan mode after takeoff (including <a href="#gotof-ride-direction">ride direction for GOTOF</a>), and the two lead switches. These examples use <strong>LTF lead distance (m) = 15</strong> and keep those selections for one ride. “15 m CW” means the aim target is offset 15 m on the clockwise side of the surfer as seen from the mount. “On surfer” means zero offset.</p>
+<p><strong>Example · CW → HS ACW, both leads ON.</strong> In <a href="#normal-tracking">S01</a>, GOTOF aims 15 m CW of the surfer. If you tap, <a href="#tap-ref-movement">S02</a> stops pan and waits for takeoff. A qualifying <a href="#speed-to-takeoff">S03 speed fix</a> can also trigger takeoff. At <a href="#ltf-pan-after-takeoff">S04</a>, FM selects the ride action. In <a href="#S05-03">S05-03</a>, HS pans ACW with the target 15 m ACW of the surfer. When the <a href="#RIDE-04">ride ends</a>, S06 aims directly at the surfer. After 30 s without a tap or another takeoff, S01 restores 15 m CW lead.</p>
+<p>Both lead switches can be selected independently in FM 0.1.172. See <a href="#ltf-lead-combinations">lead settings</a>. For GOTOF, the ride column shows the normal ride target. During a <a href="#gotof-hold-cycle">tap hold</a>, the mount keeps its heading and uses the reset setting until reversal.</p>
+<table class="lead-examples" aria-labelledby="pan-lead-examples"><thead><tr><th scope="col">Lead before</th><th scope="col">Lead after</th><th scope="col">S01 · Before takeoff</th><th scope="col">S05 · During ride</th><th scope="col">S06 · Up to 30 s</th><th scope="col">S01 · On return</th></tr></thead>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-01">S05-01</a> · CW before takeoff → HS CW during the ride</th></tr>
+<tr id="EX-S05-01-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-01-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-01-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-01-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-02">S05-02</a> · ACW before takeoff → HS ACW during the ride</th></tr>
+<tr id="EX-S05-02-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">15 m ACW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-02-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-02-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">15 m ACW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-02-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-03">S05-03</a> · CW before takeoff → HS ACW during the ride</th></tr>
+<tr id="EX-S05-03-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">15 m ACW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-03-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-03-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">15 m ACW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-03-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-04">S05-04</a> · ACW before takeoff → HS CW during the ride</th></tr>
+<tr id="EX-S05-04-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-04-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-04-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-04-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-05">S05-05</a> · CW before takeoff → CW GOTOF during the ride</th></tr>
+<tr id="EX-S05-05-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-05-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-05-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-05-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-06">S05-06</a> · ACW before takeoff → ACW GOTOF during the ride</th></tr>
+<tr id="EX-S05-06-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">15 m ACW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-06-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-06-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">15 m ACW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-06-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-09">S05-09</a> · CW before takeoff → ACW GOTOF during the ride</th></tr>
+<tr id="EX-S05-09-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">15 m ACW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-09-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-09-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">15 m ACW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-09-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-10">S05-10</a> · ACW before takeoff → CW GOTOF during the ride</th></tr>
+<tr id="EX-S05-10-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-10-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-10-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-10-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">On surfer</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-07">S05-07</a> · CW before takeoff → Hold pan during the ride</th></tr>
+<tr id="EX-S05-07-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">Hold heading · lead unused</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-07-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">Hold heading · lead unused</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
+<tr id="EX-S05-07-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">Hold heading · lead unused</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-07-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">Hold heading · lead unused</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+<tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-08">S05-08</a> · ACW before takeoff → Hold pan during the ride</th></tr>
+<tr id="EX-S05-08-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">Hold heading · lead unused</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-08-ON-OFF"><td data-label="Lead before">ON</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">15 m ACW</td><td data-label="S05 · Ride">Hold heading · lead unused</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m ACW</td></tr>
+<tr id="EX-S05-08-OFF-ON"><td data-label="Lead before">OFF</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">Hold heading · lead unused</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+<tr id="EX-S05-08-OFF-OFF"><td data-label="Lead before">OFF</td><td data-label="Lead after">OFF</td><td data-label="S01 · Before takeoff">On surfer</td><td data-label="S05 · Ride">Hold heading · lead unused</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">On surfer</td></tr>
+</tbody>
+</table></section>
+<section aria-labelledby="normal-tracking"><h2 id="normal-tracking">S01 · LTF Normal Tracking Rules</h2>
+<p>With the intro enabled, the distance and Skip intro exits enter S01. Armed timeout returns directly to S01. After a ride, S01 resumes when <a href="#post-ride">S06</a> expires or is disabled. <a href="#shutter-triggers">Independent shutter triggers</a> can fire without changing the tracking stage.</p>
+<table aria-labelledby="normal-tracking"><thead><tr><th scope="col">ID</th><th scope="col">Condition</th><th scope="col">FM action</th></tr></thead><tbody>
+<tr id="NORMAL-ENTER"><td><a class="row-id" href="#NORMAL-ENTER">NORMAL-ENTER</a></td><th scope="row" data-label="Condition">Start without an intro, reach the intro distance, press Skip intro, let the armed or post-ride timer expire, or finish a ride with S06 disabled.</th><td data-label="FM action">Enter normal tracking. Use the selected pre-takeoff direction and lead for ordinary GOTOF framing.</td></tr>
+<tr id="TRACK-02"><td><a class="row-id" href="#TRACK-02">TRACK-02</a></td><th scope="row" data-label="Condition">No tap and no detected ride. A fresh, in-range GPS fix is available.</th><td data-label="FM action">Acquire the surfer with GOTOF. After acquisition, measure ground displacement from the saved GOTOF fix. Hold up to <strong>LTF pan aim tolerance (m)</strong> (default 1.5 m). On the side opposite the selected direction, multiply by <strong>LTF away-side tolerance factor</strong> (default 1.5, giving 2.25 m). Above tolerance, aim at the latest usable fix with the applicable lead. Complete the active move, then reassess after <strong>LTF GOTOF cooldown (s)</strong> (default 2 s from confirmed completion). See the <a href="#takeoff-handover">one-time takeoff exception</a>.</td></tr>
+<tr id="NORMAL-TAP"><td><a class="row-id" href="#NORMAL-TAP">NORMAL-TAP</a></td><th scope="row" data-label="Condition">A distinct Heltec single or double tap arrives.</th><td data-label="FM action">Request pan Stop, hold GOTOF and enter <a href="#tap-ref-movement">tap armed</a>. In SNAP ON GTI, request the burst immediately, including during NOFIX.</td></tr>
+<tr id="TRACK-TAKEOFF"><td><a class="row-id" href="#TRACK-TAKEOFF">TRACK-TAKEOFF</a></td><th scope="row" data-label="Condition">A GPS fix qualifies for <a href="#speed-to-takeoff">speed takeoff</a>.</th><td data-label="FM action">Detect takeoff directly. Open the ride window and apply the selected <a href="#ltf-pan-after-takeoff">after-takeoff pan action</a>.</td></tr>
+</tbody></table></section>
+<section aria-labelledby="tap-before-takeoff"><h2 id="tap-before-takeoff">TAP BEFORE TAKEOFF</h2>
+<table aria-labelledby="tap-before-takeoff"><thead><tr><th scope="col">ID</th><th scope="col">Condition and display setting label</th><th scope="col">Takeoff / pan action</th><th scope="col">Triggers burst?</th></tr></thead><tbody>
+<tr id="TAP-01"><td><a class="row-id" href="#TAP-01">TAP-01</a></td><th scope="row" data-label="Condition and display setting label">Single or double Heltec tap, at any speed. <code>LTF tap armed duration (s) = 5</code> <code>LTF snap on burst hold (s) = 6</code></th><td data-label="Takeoff / pan action">Arm takeoff detection. Request Stop for any active pan, even in the chosen direction. Hold GOTOF.</td><td data-label="Triggers burst?">Request SNAP ON immediately, even during NOFIX. The tap hold is 6 s.</td></tr>
+<tr id="TAP-REF"><td><a class="row-id" href="#TAP-REF">TAP-REF</a></td><th scope="row" data-label="Condition and display setting label">Armed under Note #1. A usable fix sets a new maximum distance from the mount pivot. <code>LTF GPS max age (ms) = 2000</code> <a href="#tap-ref-movement">See Note #1</a></th><td data-label="Takeoff / pan action">Save the furthest fix, for either CW or ACW movement. Equal range keeps the existing reference.</td><td data-label="Triggers burst?">The tap hold runs on its own timer.</td></tr>
+<tr id="TAP-02"><td><a class="row-id" href="#TAP-02">TAP-02</a></td><th scope="row" data-label="Condition and display setting label">Armed under Note #1. Range is decreasing and the fix reaches <code>LTF tap takeoff distance (m) = 1.0</code> sideways in the selected direction from the furthest saved reference line.</th><td data-label="Takeoff / pan action">Detect takeoff and open the ride window. Apply the <a href="#ltf-pan-after-takeoff">selected pan action</a>.</td><td data-label="Triggers burst?">Start the ride burst. If the tap burst is still active, keep the same shutter press.</td></tr>
+<tr id="TAP-03"><td><a class="row-id" href="#TAP-03">TAP-03</a></td><th scope="row" data-label="Condition and display setting label">Armed. Ground speed meets the active direction rule and exceeds <code>LTF wave ride speed threshold (km/h) = 12</code> before the tap takeoff distance is reached.</th><td data-label="Takeoff / pan action">Detect takeoff under the <a href="#speed-to-takeoff">speed rules</a>. Open the ride window and apply the <a href="#ltf-pan-after-takeoff">selected pan action</a>.</td><td data-label="Triggers burst?">Start the ride burst or continue the active press.</td></tr>
+<tr id="TAP-04"><td><a class="row-id" href="#TAP-04">TAP-04</a></td><th scope="row" data-label="Condition and display setting label">Armed timer expires before either trigger.</th><td data-label="Takeoff / pan action">Clear the tap reference. Resume GOTOF in S01. Any cancelled S06 timer stays cancelled. Normal speed takeoff remains available.</td><td data-label="Triggers burst?">Expiry does not release the shutter. Each active hold ends on its own timer.</td></tr>
+</tbody></table></section>
+<section aria-labelledby="tap-ref-movement"><h2 id="tap-ref-movement">S02 · LTF Tap-to-Takeoff Rules</h2>
+<p><a href="#tap-takeoff-diagrams">See the distance diagrams and try a different threshold.</a></p>
+<p>For a camera aimed nearly along the shoreline, the paddle to the peak can take the surfer farther from the mount. Compare range with the previous usable fix to tell whether the surfer is coming back. Measure sideways movement from the line joining the pivot to the furthest saved surfer fix. The camera aim line plays no part in either check.</p>
+<table aria-labelledby="tap-ref-movement"><thead><tr><th colspan="4">CW is the selected before-takeoff direction in these examples. The same rules apply whether the camera is aimed ahead of the surfer or behind them.</th></tr><tr><th scope="col">ID</th><th scope="col">Condition</th><th scope="col">FM action</th><th scope="col">Surfing example (CW before takeoff)</th></tr></thead><tbody>
+<tr id="REF-TAP"><td><a class="row-id" href="#REF-TAP">REF-TAP</a></td><th scope="row" data-label="Condition">Single or double tap before takeoff</th><td data-label="FM action">Request pan Stop and SNAP ON immediately. Arm takeoff detection and save the latest usable surfer fix. If needed, use the first usable fix while armed. A distinct new tap while armed resets both the reference and the timer.</td><td data-label="Surfing example (CW before takeoff)">You tap in the lineup. In the field example, the first reference would be #6229 at 125.33 m from the mount pivot.</td></tr>
+<tr id="REF-SPEED"><td><a class="row-id" href="#REF-SPEED">REF-SPEED</a></td><th scope="row" data-label="Condition">Ground speed above 12 km/h qualifying under the active speed rule</th><td data-label="FM action">This independent speed trigger can open the ride before the distance test, including on an outward fix. Detect takeoff under the <a href="#speed-to-takeoff">speed rules</a> and start or continue the ride burst.</td><td data-label="Surfing example (CW before takeoff)">A fix at 13 km/h with CW movement can trigger takeoff even before you have moved 1.0 m CW from the reference.</td></tr>
+<tr id="REF-UPDATE"><td><a class="row-id" href="#REF-UPDATE">REF-UPDATE</a></td><th scope="row" data-label="Condition">New fix is farther from the physical mount pivot than the saved furthest fix</th><td data-label="FM action">Save the new fix as the furthest reference, whether the surfer moved CW or ACW. Stay armed on the distance trigger. Equal range keeps the existing reference.</td><td data-label="Surfing example (CW before takeoff)">You zigzag out to the peak. Fix #6234 reaches 125.43 m and is 1.48 m CW of the previous reference. Save #6234 and wait. Later, #6243 sets a new maximum at 131.36 m.</td></tr>
+<tr id="REF-WAIT"><td><a class="row-id" href="#REF-WAIT">REF-WAIT</a></td><th scope="row" data-label="Condition">No inward movement since the previous usable fix, or inward movement with less than 1.0 m sideways in the selected direction</th><td data-label="FM action">If no new maximum was reached, keep the furthest reference and wait. This includes an outward zigzag that stays inside the saved maximum.</td><td data-label="Surfing example (CW before takeoff)">You start coming back. Fix #6244 is 130.57 m from the pivot, but it moved ACW from #6243. With CW selected, keep #6243 and wait.</td></tr>
+<tr id="REF-START"><td><a class="row-id" href="#REF-START">REF-START</a></td><th scope="row" data-label="Condition">Closer to the pivot than the previous usable fix AND at least 1.0 m sideways in the selected direction from the furthest reference line</th><td data-label="FM action">Detect takeoff, open the ride window and apply the <a href="#ltf-pan-after-takeoff">selected pan action</a>. Start or continue the ride burst.</td><td data-label="Surfing example (CW before takeoff)">Suppose you keep coming closer to the pivot. At 0.4 m CW from the saved peak line, wait. Another 0.7 m CW makes 1.1 m in total and detects takeoff.</td></tr>
+</tbody>
+<tbody aria-labelledby="note-1-sample"><tr><th scope="rowgroup" colspan="4" id="note-1-sample">Worked example · CW selected · Recorded ranges and Note #1 actions</th></tr>
+<tr id="FIX-6229"><th scope="row"><a class="row-id" href="#FIX-6229">#6229</a></th><td data-label="Range from pivot">125.33 m from pivot</td><td data-label="FM action">Save #6229 as the first tap reference.</td><td data-label="Surfing example (CW before takeoff)">Single tap received.</td></tr>
+<tr id="FIX-6234"><th scope="row"><a class="row-id" href="#FIX-6234">#6234</a></th><td data-label="Range from pivot">125.43 m from pivot</td><td data-label="FM action">Update the reference to #6234 and stay armed.</td><td data-label="Surfing example (CW before takeoff)">The surfer moves 1.48 m CW while paddling farther from the pivot.</td></tr>
+<tr id="FIX-6243"><th scope="row"><a class="row-id" href="#FIX-6243">#6243</a></th><td data-label="Range from pivot">131.36 m from pivot</td><td data-label="FM action">Update the reference to #6243.</td><td data-label="Surfing example (CW before takeoff)">This is the furthest recorded point on the paddle out.</td></tr>
+<tr id="FIX-6244"><th scope="row"><a class="row-id" href="#FIX-6244">#6244</a></th><td data-label="Range from pivot">130.57 m from pivot</td><td data-label="FM action">Keep #6243 as the reference. Measure CW displacement from its line and wait.</td><td data-label="Surfing example (CW before takeoff)">The surfer moves closer to the pivot. This fix moves ACW from #6243.</td></tr>
+</tbody></table>
+<p><strong>Observed in FM 0.1.167, 13 December 2026.</strong> Fix #6226 was 1.54 s before the tap. The tap armed on #6229. From reference #6232 to #6234 the range increased from 125.33 m to 125.43 m while the surfer moved 1.48 m CW. FM opened the ride on #6234. Range continued out to 131.36 m at #6243 and first decreased at #6244. That build started HS during the paddle out. Under the current <a href="#REF-UPDATE">reference rule</a>, FM would save #6234 and wait for the surfer to move closer to the pivot.</p>
+</section>
+<section aria-labelledby="speed-to-takeoff"><h2 id="speed-to-takeoff">S03 · LTF Speed-to-Takeoff Rules</h2>
+<p>Use fresh, accepted GPS steps between in-range fixes. Compare ground speed with <strong>LTF wave ride speed threshold (km/h)</strong> (default 12). The active pan branch determines which speed rule applies. FM checks speed before tap distance.</p>
+<ul><li><strong>S05-09 and S05-10</strong> use <code>LTF opposite GOTOF takeoff any direction</code>. <strong>S05-03 and S05-04</strong> use <code>LTF opposite HS takeoff any direction</code>. Each defaults to <strong>1</strong>. Any direction can open and <a href="#RIDE-RENEW">renew</a> a ride. This includes CW, ACW and motion directly towards or away from the mount pivot.</li>
+<li><strong>0 · Directional.</strong> To open, the bearing from the mount to the surfer must turn in the selected before-takeoff direction. To renew, it must turn in the ride direction. HS same, GOTOF same and Hold pan always use this rule.</li></ul>
+<table aria-labelledby="speed-to-takeoff"><thead><tr><th scope="col">ID</th><th scope="col">GPS condition</th><th scope="col">Takeoff decision</th></tr></thead><tbody>
+<tr id="SPEED-GO"><td><a class="row-id" href="#SPEED-GO">SPEED-GO</a></td><th scope="row" data-label="GPS condition">Ground speed is above the threshold and the active rule accepts this GPS step.</th><td data-label="Takeoff decision">Takeoff detected. This works from S00, S01, S02 or S06. Speed takes priority if tap distance also qualifies on the same fix. Open the ride window and apply the <a href="#ltf-pan-after-takeoff">after-takeoff pan action</a>.</td></tr>
+<tr id="SPEED-LOW"><td><a class="row-id" href="#SPEED-LOW">SPEED-LOW</a></td><th scope="row" data-label="GPS condition">Ground speed is at or below the threshold.</th><td data-label="Takeoff decision">Continue in the current stage. While tap-armed, the separate tap-distance test can still detect takeoff.</td></tr>
+<tr id="TRACK-04"><td><a class="row-id" href="#TRACK-04">TRACK-04</a></td><th scope="row" data-label="GPS condition">Directional rule only. Speed exceeds the threshold and bearing turns opposite to the selected side.</th><td data-label="Takeoff decision">No speed takeoff. <strong>LTF opposite-ride zoom factor</strong> (default 0.7) can request a wider shot. With any direction enabled, the same step can both trigger takeoff and refresh this independent zoom timer.</td></tr>
+<tr id="SPEED-RADIAL"><td><a class="row-id" href="#SPEED-RADIAL">SPEED-RADIAL</a></td><th scope="row" data-label="GPS condition">Directional rule only. Speed is above the threshold and the mount-to-surfer bearing stays the same.</th><td data-label="Takeoff decision">No speed takeoff. Moving straight toward or away from the pivot supplies no CW or ACW turn.</td></tr>
+<tr id="SPEED-RANGE"><td><a class="row-id" href="#SPEED-RANGE">SPEED-RANGE</a></td><th scope="row" data-label="GPS condition">The previous position was inside the minimum tracking range.</th><td data-label="Takeoff decision">Wait for an in-range GPS step. A missing usable starting position is different from travelling on a constant bearing.</td></tr>
+</tbody></table></section>
+<section aria-labelledby="ltf-pan-after-takeoff"><h2 id="ltf-pan-after-takeoff">S04 · Pan after takeoff rules</h2>
+<p>A takeoff detected by <a href="#tap-ref-movement">tap and movement</a> or by <a href="#speed-to-takeoff">speed</a> opens the ride window. The live <strong>Pan after takeoff</strong> selection determines how the mount pans during that window.</p>
+<h3 id="ltf-lead-combinations">Lead before and after takeoff</h3>
+<p>FM makes <strong>LTF enable lead before takeoff</strong> and <strong>LTF enable lead after takeoff</strong> independent and selectable live. With lead ON, <strong>LTF lead distance (m)</strong> (default 15 m) offsets the target sideways. Before takeoff, use the selected takeoff side. During a ride, use the direction specified in the pan table below. Lead OFF aims at the surfer (0 m offset). A <a href="#gotof-hold-cycle">tap hold</a> temporarily defers the ride lead choice, whether it is ON or OFF.</p>
+<table aria-labelledby="ltf-lead-combinations"><thead><tr><th scope="col">Lead before takeoff</th><th scope="col">Lead after takeoff</th><th scope="col">Available today?</th></tr></thead><tbody>
+<tr><th scope="row" data-label="Lead before takeoff">ON</th><td data-label="Lead after takeoff">ON</td><td data-label="Available today?"><strong>Yes.</strong> <code>LTF enable lead before takeoff = true</code><code>LTF enable lead after takeoff = 1</code></td></tr>
+<tr><th scope="row" data-label="Lead before takeoff">ON</th><td data-label="Lead after takeoff">OFF</td><td data-label="Available today?"><strong>Yes.</strong> <code>LTF enable lead before takeoff = true</code><code>LTF enable lead after takeoff = 0</code></td></tr>
+<tr><th scope="row" data-label="Lead before takeoff">OFF</th><td data-label="Lead after takeoff">OFF</td><td data-label="Available today?"><strong>Yes.</strong> <code>LTF enable lead before takeoff = false</code><code>LTF enable lead after takeoff = 0</code></td></tr>
+<tr><th scope="row" data-label="Lead before takeoff">OFF</th><td data-label="Lead after takeoff">ON</td><td data-label="Available today?"><strong>Yes.</strong> <code>LTF enable lead before takeoff = false</code><code>LTF enable lead after takeoff = 1</code></td></tr>
+</tbody></table>
+<p>Pan options when LTF detects takeoff. All four examples show the surfer riding toward the mount. For any applied lead and for directional renewal, use the HS direction in configs 1 and 2. For GOTOF, use the <a href="#gotof-ride-direction">selected GOTOF ride direction</a>. Hold uses the takeoff side for window renewal and holds its heading. An aim line parallel to the wave crest is 0°. An aim line across it is 90°. Face direction assumes the surfer is looking along the ride.</p>
+<ul class="pan-legend" aria-label="Geometry key"><li><svg viewBox="0 0 32 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 7 H30" stroke="#3181a0" stroke-width="3"/></svg>Wave crest</li><li><svg viewBox="0 0 32 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 7 H30" stroke="#47585c" stroke-width="2" stroke-dasharray="5 3"/></svg>Camera aim at takeoff</li><li><svg viewBox="0 0 32 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 7 H26" stroke="#a8561a" stroke-width="2.5" stroke-dasharray="2 3"/><path d="m22 3 6 4-6 4" fill="none" stroke="#a8561a" stroke-width="2"/></svg>Approach (CW)</li><li><svg viewBox="0 0 32 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="7" r="4.5" fill="white" stroke="#263735" stroke-width="2"/></svg>Takeoff</li><li><svg viewBox="0 0 32 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 7 H25" stroke="#087158" stroke-width="3"/><path d="M22 2 L31 7 L22 12 Z" fill="#087158"/></svg>Ride direction</li></ul>
+<table class="pan-modes" aria-labelledby="ltf-pan-after-takeoff"><thead><tr><th scope="col">Config</th><th scope="col">Mount aim line relative to wave line</th><th scope="col">Before takeoff</th><th scope="col">After takeoff</th><th scope="col">Surfer’s movement in frame</th><th scope="col">During the ride, which way is the surfer facing?</th><th scope="col">Geometry (top-down view)</th></tr></thead><tbody>
+<tr id="PAN-01"><th scope="row" data-label="Config"><a class="row-id" href="#PAN-01">1</a></th><td data-label="Mount aim line relative to wave line">More square to the wave line, closer to 90°</td><td data-label="Before takeoff">CW selected</td><td data-label="After takeoff"><strong>HS · same direction</strong><br>Pan CW for this example. <a href="#hs-pan-rules">HS settings</a>. <a href="#ride-window">When this ride mode ends</a>.<span class="pan-branch" id="S05-01"><a class="row-id" href="#S05-01">S05-01</a> · CW → CW</span><span class="pan-branch" id="S05-02"><a class="row-id" href="#S05-02">S05-02</a> · ACW → ACW</span></td><td data-label="Surfer’s movement in frame">Continues CW across the frame.</td><td data-label="During the ride, which way is the surfer facing?">Mostly across the lens. Camera sees a side or three-quarter view of the face.</td><td data-label="Geometry (top-down view)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 166" role="img" aria-labelledby="pan-1-title pan-1-desc">
+<title id="pan-1-title">Config 1: HS CW</title><desc id="pan-1-desc">The crest crosses the aim line nearly at right angles. After takeoff the rider moves to the right, sweeping CW around the mount.</desc>
+<defs><marker id="pan-1-ride" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087158"/></marker></defs>
+<path d="M12 39 L200 47" fill="none" stroke="#3181a0" stroke-width="2.6"/>
+<path d="M106 150 V7" fill="none" stroke="#47585c" stroke-width="1.6" stroke-dasharray="5 4"/>
+<path d="M55 75 Q72 48 103 44" fill="none" stroke="#a8561a" stroke-width="2.7" stroke-linecap="round" stroke-dasharray="2 4"/>
+<path d="M89 45 L97 45 L92 51" fill="none" stroke="#a8561a" stroke-width="2.1" stroke-linejoin="round"/>
+<path d="M106 43 C138 45 160 54 176 77" fill="none" stroke="#087158" stroke-width="3.5" stroke-linecap="round" marker-end="url(#pan-1-ride)"/>
+<circle cx="106" cy="43" r="4.6" fill="white" stroke="#263735" stroke-width="2"/>
+<path d="M106 140 l-6 11 h12 Z" fill="#263735"/><text x="117" y="153" fill="#243a37" font-family="Segoe UI, sans-serif" font-size="12">Mount</text>
+</svg></td></tr>
+<tr id="PAN-02"><th scope="row" data-label="Config"><a class="row-id" href="#PAN-02">2</a></th><td data-label="Mount aim line relative to wave line">Diagonal to the wave line</td><td data-label="Before takeoff">CW selected</td><td data-label="After takeoff"><strong>HS · opposite direction</strong><br>Pan ACW after takeoff, even if the qualifying step was CW. <a href="#hs-pan-rules">HS settings</a>. <a href="#ride-window">When this ride mode ends</a>.<span class="pan-branch" id="S05-03"><a class="row-id" href="#S05-03">S05-03</a> · CW → ACW</span>
+<table class="speed-example">
+<caption>S05-03 example &middot; Pan after takeoff = HS opposite<br>LTF opposite HS takeoff any direction
+<span><strong>1</strong> · Any direction &nbsp; <strong>0</strong> · Directional. FM checks <a href="#SPEED-GO">speed first</a>. This setting changes only the speed test.</span></caption>
+<thead><tr><th scope="col">Stage</th><th scope="col">GPS step</th><th scope="col">Above 12 km/h</th><th scope="col">At or below 12 km/h</th><th scope="col">Tap trigger (S02)</th></tr></thead>
+<tbody>
+<tr><th scope="rowgroup" rowspan="3">Before takeoff</th><td>CW</td><td><a href="#SPEED-GO">Both · Trigger takeoff</a></td><td rowspan="3"><a href="#SPEED-LOW">No speed takeoff</a></td>
+<td rowspan="3"><strong><a href="#tap-takeoff-diagrams">LTF tap takeoff distance (m)</a></strong><br>Default <strong>1.0 m</strong>.<br><a href="#REF-START">Trigger takeoff</a> when the fix is <strong>at least this far CW</strong> of the saved line and <strong>closer to the mount pivot</strong> than the previous fix. Otherwise <a href="#REF-WAIT">wait</a>.</td></tr>
+<tr><td>ACW</td><td><strong>1</strong> · <a href="#SPEED-GO">Trigger takeoff</a><br>0 · <a href="#TRACK-04">Ignore</a></td></tr>
+<tr><td>Straight in or out</td><td><strong>1</strong> · <a href="#SPEED-GO">Trigger takeoff</a><br>0 · <a href="#SPEED-RADIAL">Ignore</a></td></tr>
+</tbody>
+<tbody>
+<tr><th scope="rowgroup" rowspan="3">During ride</th><td>CW</td><td><strong>1</strong> · <a href="#RIDE-RENEW">Renew</a><br>0 · No renewal</td><td rowspan="3">No renewal</td><td rowspan="3">Taps cannot restart or renew a ride.</td></tr>
+<tr><td>ACW</td><td><a href="#RIDE-RENEW">Both · Renew</a></td></tr>
+<tr><td>Straight in or out</td><td><strong>1</strong> · <a href="#RIDE-RENEW">Renew</a><br>0 · No renewal</td></tr>
+</tbody>
+<tfoot><tr><td colspan="5">
+<p><strong><a href="#TRACK-02">S01</a> · Normal tracking.</strong> GOTOF corrects framing as needed.</p>
+<p><strong><a href="#TAP-01">S02</a> · GOTOF is suspended</strong> from the tap until either trigger opens the ride or <a href="#TAP-04">the armed timer expires</a>. Expiry resumes S01. Takeoff switches to <a href="#hs-pan-rules">ACW HS</a>.</p>
+<p>Measure sideways from the line joining the pivot to the <a href="#REF-UPDATE">furthest saved surfer fix</a>. The GPS step column applies to speed. <a href="#tap-takeoff-diagrams">See the tap-distance diagrams</a>.</p>
+</td></tr></tfoot>
+</table>
+<span class="pan-branch" id="S05-04"><a class="row-id" href="#S05-04">S05-04</a> · ACW → CW</span></td><td data-label="Surfer’s movement in frame">Turns and rides ACW across the frame.</td><td data-label="During the ride, which way is the surfer facing?">Diagonally toward the lens, looking past one side of the camera.</td><td data-label="Geometry (top-down view)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 166" role="img" aria-labelledby="pan-2-title pan-2-desc">
+<title id="pan-2-title">Config 2: HS ACW</title><desc id="pan-2-desc">The crest crosses the aim line diagonally. The approach is CW, then the rider moves left and closer to the mount, sweeping ACW.</desc>
+<defs><marker id="pan-2-ride" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087158"/></marker></defs>
+<path d="M36 113 L141 8" fill="none" stroke="#3181a0" stroke-width="2.6"/>
+<path d="M106 150 V7" fill="none" stroke="#47585c" stroke-width="1.6" stroke-dasharray="5 4"/>
+<path d="M55 75 Q72 48 103 44" fill="none" stroke="#a8561a" stroke-width="2.7" stroke-linecap="round" stroke-dasharray="2 4"/>
+<path d="M89 45 L97 45 L92 51" fill="none" stroke="#a8561a" stroke-width="2.1" stroke-linejoin="round"/>
+<path d="M106 43 C95 56 79 72 63 92" fill="none" stroke="#087158" stroke-width="3.5" stroke-linecap="round" marker-end="url(#pan-2-ride)"/>
+<circle cx="106" cy="43" r="4.6" fill="white" stroke="#263735" stroke-width="2"/>
+<path d="M106 140 l-6 11 h12 Z" fill="#263735"/><text x="117" y="153" fill="#243a37" font-family="Segoe UI, sans-serif" font-size="12">Mount</text>
+</svg></td></tr>
+<tr id="PAN-03"><th scope="row" data-label="Config"><a class="row-id" href="#PAN-03">3</a></th><td data-label="Mount aim line relative to wave line">Nearly parallel to the wave line</td><td data-label="Before takeoff">CW selected</td><td data-label="After takeoff"><strong>GOTOF</strong><br>Check the <a href="#gotof-hold-cycle">tap hold</a> first. For normal ride tracking, aim at the latest usable surfer position using the <a href="#TRACK-02">GOTOF tolerance and cooldown</a>. Correct either way as needed. Use the <a href="#takeoff-handover">first-target cooldown bypass</a> on ride entry. Choose the <a href="#gotof-ride-direction">GOTOF ride direction</a>. <a href="#ride-window">When this ride mode ends</a>.<span class="pan-branch" id="S05-05"><a class="row-id" href="#S05-05">S05-05</a> · CW → CW GOTOF</span><span class="pan-branch" id="S05-06"><a class="row-id" href="#S05-06">S05-06</a> · ACW → ACW GOTOF</span><span class="pan-branch" id="S05-09"><a class="row-id" href="#S05-09">S05-09</a> · CW → ACW GOTOF</span>
+<table class="speed-example">
+<caption>S05-09 example &middot; GOTOF ride direction = Opposite<br>LTF opposite GOTOF takeoff any direction
+<span><strong>1</strong> · Any direction &nbsp; <strong>0</strong> · Directional. FM checks <a href="#SPEED-GO">speed first</a>. This setting changes only the speed test.</span></caption>
+<thead><tr><th scope="col">Stage</th><th scope="col">GPS step</th><th scope="col">Above 12 km/h</th><th scope="col">At or below 12 km/h</th><th scope="col">Tap trigger (S02)</th></tr></thead>
+<tbody>
+<tr><th scope="rowgroup" rowspan="3">Before takeoff</th><td>CW</td><td><a href="#SPEED-GO">Both · Trigger takeoff</a></td><td rowspan="3"><a href="#SPEED-LOW">No speed takeoff</a></td>
+<td rowspan="3"><strong><a href="#tap-takeoff-diagrams">LTF tap takeoff distance (m)</a></strong><br>Default <strong>1.0 m</strong>.<br><a href="#REF-START">Trigger takeoff</a> when the fix is <strong>at least this far CW</strong> of the saved line and <strong>closer to the mount pivot</strong> than the previous fix. Otherwise <a href="#REF-WAIT">wait</a>.</td></tr>
+<tr><td>ACW</td><td><strong>1</strong> · <a href="#SPEED-GO">Trigger takeoff</a><br>0 · <a href="#TRACK-04">Ignore</a></td></tr>
+<tr><td>Straight in or out</td><td><strong>1</strong> · <a href="#SPEED-GO">Trigger takeoff</a><br>0 · <a href="#SPEED-RADIAL">Ignore</a></td></tr>
+</tbody>
+<tbody>
+<tr><th scope="rowgroup" rowspan="3">During ride</th><td>CW</td><td><strong>1</strong> · <a href="#RIDE-RENEW">Renew</a><br>0 · No renewal</td><td rowspan="3">No renewal</td><td rowspan="3">Taps cannot restart or renew a ride.</td></tr>
+<tr><td>ACW</td><td><a href="#RIDE-RENEW">Both · Renew</a></td></tr>
+<tr><td>Straight in or out</td><td><strong>1</strong> · <a href="#RIDE-RENEW">Renew</a><br>0 · No renewal</td></tr>
+</tbody>
+<tfoot><tr><td colspan="5">
+<p><strong><a href="#TRACK-02">S01</a> · Normal tracking.</strong> GOTOF corrects framing as needed.</p>
+<p><strong><a href="#TAP-01">S02</a> · GOTOF is suspended</strong> from the tap until either trigger opens the ride or <a href="#TAP-04">the armed timer expires</a>. Expiry resumes S01. Takeoff switches to <a href="#gotof-ride-direction">ACW GOTOF</a>. A tap-distance start with lead may first <a href="#gotof-hold-cycle">hold the current heading</a>.</p>
+<p>Measure sideways from the line joining the pivot to the <a href="#REF-UPDATE">furthest saved surfer fix</a>. The GPS step column applies to speed. <a href="#tap-takeoff-diagrams">See the tap-distance diagrams</a>.</p>
+</td></tr></tfoot>
+</table>
+<span class="pan-branch" id="S05-10"><a class="row-id" href="#S05-10">S05-10</a> · ACW → CW GOTOF</span></td><td data-label="Surfer’s movement in frame">Rides toward the mount with some sideways drift.</td><td data-label="During the ride, which way is the surfer facing?">Mostly toward the lens, slightly to one side as the rider drifts.</td><td data-label="Geometry (top-down view)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 166" role="img" aria-labelledby="pan-3-title pan-3-desc">
+<title id="pan-3-title">Config 3: GOTOF</title><desc id="pan-3-desc">The crest runs nearly along the aim line. The rider approaches the mount and drifts sideways, first right then left. GOTOF can correct as needed.</desc>
+<defs><marker id="pan-3-ride" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087158"/></marker></defs>
+<path d="M99 8 L125 138" fill="none" stroke="#3181a0" stroke-width="2.6"/>
+<path d="M106 150 V7" fill="none" stroke="#47585c" stroke-width="1.6" stroke-dasharray="5 4"/>
+<path d="M55 75 Q72 48 103 44" fill="none" stroke="#a8561a" stroke-width="2.7" stroke-linecap="round" stroke-dasharray="2 4"/>
+<path d="M89 45 L97 45 L92 51" fill="none" stroke="#a8561a" stroke-width="2.1" stroke-linejoin="round"/>
+<path d="M106 43 C107 55 124 61 124 75 S108 94 102 107" fill="none" stroke="#087158" stroke-width="3.5" stroke-linecap="round" marker-end="url(#pan-3-ride)"/>
+<circle cx="106" cy="43" r="4.6" fill="white" stroke="#263735" stroke-width="2"/>
+<path d="M106 140 l-6 11 h12 Z" fill="#263735"/><text x="117" y="153" fill="#243a37" font-family="Segoe UI, sans-serif" font-size="12">Mount</text>
+</svg></td></tr>
+<tr id="PAN-04"><th scope="row" data-label="Config"><a class="row-id" href="#PAN-04">4</a></th><td data-label="Mount aim line relative to wave line">Nearly parallel to the wave line</td><td data-label="Before takeoff">CW selected</td><td data-label="After takeoff"><strong>Hold pan</strong><br>Stop any active pan and hold the heading reached at standstill. Apply zero pan lead and retain the selected lead preference. <a href="#ride-window">When this ride mode ends</a>.<span class="pan-branch" id="S05-07"><a class="row-id" href="#S05-07">S05-07</a> · CW → Hold</span><span class="pan-branch" id="S05-08"><a class="row-id" href="#S05-08">S05-08</a> · ACW → Hold</span></td><td data-label="Surfer’s movement in frame">Rides toward the mount and stays framed.</td><td data-label="During the ride, which way is the surfer facing?">Almost straight into the lens. Camera gets a near head-on view.</td><td data-label="Geometry (top-down view)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 166" role="img" aria-labelledby="pan-4-title pan-4-desc">
+<title id="pan-4-title">Config 4: Hold pan</title><desc id="pan-4-desc">With the same crest angle as config 3, the rider now comes straight back along the fixed camera aim line.</desc>
+<defs><marker id="pan-4-ride" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#087158"/></marker></defs>
+<path d="M99 8 L125 138" fill="none" stroke="#3181a0" stroke-width="2.6"/>
+<path d="M106 150 V7" fill="none" stroke="#47585c" stroke-width="1.6" stroke-dasharray="5 4"/>
+<path d="M55 75 Q72 48 103 44" fill="none" stroke="#a8561a" stroke-width="2.7" stroke-linecap="round" stroke-dasharray="2 4"/>
+<path d="M89 45 L97 45 L92 51" fill="none" stroke="#a8561a" stroke-width="2.1" stroke-linejoin="round"/>
+<path d="M106 43 L106 109" fill="none" stroke="#087158" stroke-width="3.5" stroke-linecap="round" marker-end="url(#pan-4-ride)"/>
+<circle cx="106" cy="43" r="4.6" fill="white" stroke="#263735" stroke-width="2"/>
+<path d="M106 140 l-6 11 h12 Z" fill="#263735"/><text x="117" y="153" fill="#243a37" font-family="Segoe UI, sans-serif" font-size="12">Mount</text>
+</svg></td></tr>
+</tbody></table>
+<h3 id="gotof-ride-direction">GOTOF ride direction</h3>
+<p>When <strong>Pan after takeoff</strong> is <strong>GOTOF</strong>, the live <strong>GOTOF ride direction</strong> choice is <strong>Same as before takeoff</strong> (default) or <strong>Opposite</strong>. S01 framing and tap displacement use the before-takeoff direction. Speed uses the <a href="#speed-to-takeoff">active rule</a>. When the ride opens, use the chosen GOTOF side for any ride lead, the away-side test in the <a href="#TRACK-02">shared GOTOF rules</a>, and, under the directional rule, the bearing change that <a href="#RIDE-RENEW">renews the ride window</a>. Outside the <a href="#gotof-hold-cycle">tap hold and resets</a>, ride lead OFF aims at the surfer. The chosen side still applies to tolerance. The motor can turn CW or ACW to reach the target.</p>
+<p>For <a href="#S05-09">S05-09</a>, select CW before takeoff and Opposite for GOTOF. With both leads ON at 15 m, the aim goes from 15 m CW in S01 to 15 m ACW when normal ride GOTOF starts, then to 0 m in the S06 and back to 15 m CW on return to S01. <a href="#EX-S05-09-ON-ON">See the lead examples</a>.</p>
+<h3 id="hs-pan-rules">HS settings for configs 1 and 2</h3>
+<table aria-labelledby="hs-pan-rules"><thead><tr><th scope="col">ID</th><th scope="col">When</th><th scope="col">FM action</th></tr></thead><tbody>
+<tr id="RIDE-RATE"><td><a class="row-id" href="#RIDE-RATE">RIDE-RATE</a></td><th scope="row" data-label="When">First HS start in this ride</th><td data-label="FM action">A speed-triggered takeoff uses <strong>LTF first HS pan speed on speed takeoff (× sidereal)</strong> (default 800). A tap-distance takeoff and later HS restarts calculate angular speed from the current surfer-to-mount range, <strong>LTF range-based HS speed (km/h at the surfer)</strong> (default 9) and <strong>LTF range-based HS speed multiplier</strong> (default 1.1).</td></tr>
+<tr id="RIDE-01"><td><a class="row-id" href="#RIDE-01">RIDE-01</a></td><th scope="row" data-label="When">First HS start acknowledged by the GTi</th><td data-label="FM action"><strong>LTF HS kickoff period (s)</strong> (default 3) allows the first start even with the camera ahead and delays stop-at-target from that acknowledgement. Set 0 to apply the normal target check immediately.</td></tr>
+<tr id="RIDE-02"><td><a class="row-id" href="#RIDE-02">RIDE-02</a></td><th scope="row" data-label="When">Kickoff ends</th><td data-label="FM action">At the first valid pan encoder reading at or past the current ride target in the ride direction, request Stop. Otherwise keep panning.</td></tr>
+<tr id="RIDE-RESTART"><td><a class="row-id" href="#RIDE-RESTART">RIDE-RESTART</a></td><th scope="row" data-label="When">HS is stopped and the ride target moves ahead again</th><td data-label="FM action">Restart in the ride direction using the range-based rate. Apply stop-at-target immediately. Kickoff runs once per ride.</td></tr>
+</tbody></table>
+<h3 id="takeoff-handover">First pan at takeoff · timing and waits</h3>
+<p>For a tap-distance takeoff with pre-takeoff lead, evaluate the <a href="#gotof-hold-cycle">GOTOF hold and reset rules</a> first. The hold defers normal ride framing until F05. Speed-triggered rides keep the usual first correction, including when speed qualifies before the tap-distance trigger.</p>
+<p><strong>First ride GOTOF correction.</strong> When the hold does not apply, evaluate the first ride GOTOF target using the latest usable fix, even if the previous GOTOF cooldown still has time left. This applies once per ride to all four GOTOF branches (S05-05, 06, 09 and 10). Keep the evaluation pending while the GTi finishes an in-flight command or confirms standstill for a reversal. If already framed, hold. Otherwise issue the correction at the first safe opportunity. After that decision, ordinary <a href="#TRACK-02">GOTOF tolerance and cooldown</a> apply. A speed renewal, duplicate packet or live edit does not grant another bypass.</p>
+<table aria-labelledby="takeoff-handover"><thead><tr><th scope="col">From → to</th><th scope="col">What can take time</th><th scope="col">FM behavior and timing</th></tr></thead><tbody>
+<tr><th scope="row" data-label="From → to">Gesture → FM receives the tap</th><td data-label="What can take time">Gesture classification, radio delivery and FM reading the UDP socket. A lost first copy defers receipt to a later copy.</td><td data-label="Behavior or timing">Use the first distinct event immediately, including during NOFIX. In 0.1.167 the tracking worker has a 150 ms idle interval. A Heltec datagram does not wake that idle wait. An in-flight GTi exchange can add more time. FM wakes the idle worker when its Loko socket is readable and keeps GTi commands serialized.</td></tr>
+<tr><th scope="row" data-label="From → to">Tap received → takeoff detected</th><td data-label="What can take time">The surfer must meet the <a href="#REF-START">armed displacement rule</a> or the <a href="#SPEED-GO">speed rule</a>. Missing, rejected or out-of-range fixes can postpone detection. Without a usable reference, the first usable fix can establish one.</td><td data-label="Behavior or timing">Use the latest usable reference at the tap. Evaluate each accepted fix immediately. The 5 s armed duration is a deadline. The first qualifying fix opens the ride, even if pan is still stopping. Keep the qualifying fix ID and decision time.</td></tr>
+<tr><th scope="row" data-label="From → to">Tap received → SNAP ON</th><td data-label="What can take time">In SNAP ON GTI, request the shutter on receipt. A busy GTi command sequence or failed shutter exchange can delay the physical press.</td><td data-label="Behavior or timing">SNAP ON has first priority at a free command boundary. Keep burst duration and Canon zoom independent of takeoff detection. A GTi shutter acknowledgement confirms the output command. Actual first exposure requires camera-side evidence.</td></tr>
+<tr><th scope="row" data-label="From → to">Takeoff detected → first pan Start</th><td data-label="What can take time">A fresh fix, pan encoder, command boundary, motor setup and GTi replies. A tap requests Stop even if the motor is moving the selected way. For a speed-only HS takeoff, an existing same-way GOTOF can finish first.</td><td data-label="Behavior or timing">Confirm standstill before reversing. HS bypasses the GOTOF cooldown. Its kickoff starts at GTi Start acknowledgement. Hold issues no ride-pan Start. GOTOF can enter <a href="#F01">F01</a> without starting a pan. The ride and capture start on the usual triggers.</td></tr>
+<tr><th scope="row" data-label="From → to">Missing reply → recovery</th><td data-label="What can take time">FM 0.1.167 allows up to 700 ms per ordinary GTi reply and 250 ms for a SNAP reply. SNAP failure recovery is eligible after 500 ms. Missing HS timing can defer a new timing read for 2 s.</td><td data-label="Behavior or timing">These are per-command timeouts or retry intervals. Healthy replies can arrive sooner. Record failed exchanges separately from normal handover time.</td></tr>
+</tbody></table>
+<p>For a field check, compare FM’s tap-received time, qualifying fix and takeoff time, SNAP request/acknowledgement, Stop/confirmed standstill, and pan Start sent/acknowledged. Log the branch and the first GOTOF decision (cooldown bypassed, already framed or correction sent). FM timestamps the UDP record when it reads it, so the log alone cannot measure the time from the physical gesture to that read.</p>
+<h3 id="live-ride-options">Live selections and motor handover</h3>
+<p>Apply changes to the active stage. During a GOTOF ride, changing Same/Opposite applies the new side on the next eligible evaluation. Finish the in-flight GTi command sequence. An existing GOTOF moving the same way can finish before HS starts. For a reversal, request Stop and wait for confirmed standstill before starting in the new direction. An edit keeps the current capture, ride deadline and kickoff history. Tilt and configured zoom continue independently of the pan selection.</p>
+<p>Log the initial pan and lead selections, including the GOTOF Same/Opposite choice, then each live edit with its time, latest fix ID when available, and old and new values. At takeoff and transitions, log the trigger, effective ride direction and lead, requested pan action or rate, GTi acknowledgement, and ride expiry or renewal fix. See <a href="#ride-window">S05 for the common timer, capture and ride end</a>.</p>
+</section>
+<section aria-labelledby="shutter-triggers"><h2 id="shutter-triggers">Independent Shutter Triggers</h2>
+<table aria-labelledby="shutter-triggers"><thead><tr><th scope="col">ID</th><th scope="col">Condition and display setting label</th><th scope="col">Tracking effect</th><th scope="col">Triggers burst?</th></tr></thead><tbody>
+<tr id="TRACK-01"><td><a class="row-id" href="#TRACK-01">TRACK-01</a></td><th scope="row" data-label="Condition and display setting label">Start live LTF in SNAP ON GTI.</th><td data-label="Tracking effect">No.</td><td data-label="Triggers burst?">One 0.5 s shutter cable test.</td></tr>
+<tr id="TRACK-03"><td><a class="row-id" href="#TRACK-03">TRACK-03</a></td><th scope="row" data-label="Condition and display setting label">Before takeoff, surfer enters or re-enters the aim band. <code>LTF pan aim tolerance (m) = 1.5</code> <code>LTF aim-entry burst hold (s) = 0</code></th><td data-label="Tracking effect">No HS. GOTOF checks displacement from its saved GPS reference.</td><td data-label="Triggers burst?">Off by default. A positive aim-entry hold enables one burst per entry.</td></tr>
+<tr id="TRACK-05"><td><a class="row-id" href="#TRACK-05">TRACK-05</a></td><th scope="row" data-label="Condition and display setting label">Optional early burst in either direction. <code>LTF burst start speed (km/h) = -1</code> <code>LTF speed-triggered burst hold (s) = 6</code></th><td data-label="Tracking effect">This independent threshold triggers only the shutter. The ride speed rule still applies separately.</td><td data-label="Triggers burst?">−1 disables it. With a positive setting, each fix above it starts or extends the burst for 6 s.</td></tr>
+<tr id="TRACK-06"><td><a class="row-id" href="#TRACK-06">TRACK-06</a></td><th scope="row" data-label="Condition and display setting label">Press SNAP_ON on the phone. <code>LTF snap on burst hold (s) = 6</code></th><td data-label="Tracking effect">No. The phone button is shutter-only.</td><td data-label="Triggers burst?">Request SNAP ON for 6 s.</td></tr>
+</tbody></table></section>
+<section aria-labelledby="ride-window"><h2 id="ride-window">S05 · Once the ride window is open</h2>
+<table aria-labelledby="ride-window"><thead><tr><th scope="col">ID</th><th scope="col">When</th><th scope="col">FM action</th></tr></thead><tbody>
+<tr id="RIDE-OPEN"><td><a class="row-id" href="#RIDE-OPEN">RIDE-OPEN</a></td><th scope="row" data-label="When">Takeoff detected</th><td data-label="FM action">Start the <strong>LTF wave window duration (s)</strong> timer (factory default 60 s). The same timer applies to HS same, HS opposite, GOTOF and Hold pan. The window can stay open while the pan motor is stationary. Apply the <a href="#takeoff-handover">first pan evaluation</a> for the selected branch.</td></tr>
+<tr id="RIDE-RENEW"><td><a class="row-id" href="#RIDE-RENEW">RIDE-RENEW</a></td><th scope="row" data-label="When">A fresh, in-range fix arrives during the ride</th><td data-label="FM action">Renew the full window when ground speed is above <strong>LTF wave ride speed threshold (km/h)</strong> (default 12) and the <a href="#speed-to-takeoff">active speed rule</a> accepts the step. With 1 in the relevant opposite mode, any direction renews. With 0 or any other mode, require the ride side. A change of direction alone never ends a ride or starts a cooldown. At or below the speed threshold the deadline stays unchanged. With a 20 s window and the last qualifying fix at +7 s, expiry is at +27 s.</td></tr>
+<tr id="RIDE-CAPTURE"><td><a class="row-id" href="#RIDE-CAPTURE">RIDE-CAPTURE</a></td><th scope="row" data-label="When">Ride capture</th><td data-label="FM action">In SNAP ON GTI, press once at takeoff or continue an existing press. Release when the ride window and any <a href="#shutter-triggers">independent shutter hold</a> have ended. In Video with Canon control, <strong>LTF start recording only at takeoff or tap</strong> at 0 records the session through ride expiry. At 1, tap or takeoff starts a clip. Takeoff continues an existing tap clip until ride expiry. A tap with no takeoff ends its clip at armed expiry.</td></tr>
+<tr id="RIDE-04"><td><a class="row-id" href="#RIDE-04">RIDE-04</a></td><th scope="row" data-label="When">The deadline passes without renewal or the <a href="LTF%20Wave%20Ride%20Logic.html#early">early end</a> is confirmed</th><td data-label="FM action">End S05. For HS same or opposite, request Stop if HS is moving. For ride GOTOF, finish or stop the active ride correction before reframing. For Hold pan, release the fixed heading. With a usable fix, resume GOTOF at 0 m lead in the <a href="#post-ride">S06</a>. A duration of 0 s returns directly to <a href="#normal-tracking">S01</a>.</td></tr>
+</tbody></table>
+</section>
+<section aria-labelledby="post-ride"><h2 id="post-ride">S06 · Post-ride tracking</h2>
+<p>After any of the ten S05 branches, GOTOF follows the surfer with <strong>0 m lead</strong> for up to <strong>30 s</strong>. The timer starts when the ride ends. Releasing the shutter or stopping pan alone leaves the ride window unchanged. <a href="FM-Design.html#ltf-post-ride">See S06-01 to S06-06 in FM Design</a>.</p>
+<p><strong>Timer expires → S01.</strong> Restore the pre-takeoff direction and lead setting. <strong>Heltec tap → S02.</strong> Cancel the timer and use that tap immediately, without a move to restore lead. If arming expires, go straight to S01. <strong>Speed takeoff → S03 → S04 → S05.</strong> Cancel the timer and start the new ride. Each completed ride starts a fresh S06.</p>
+<p>The phone’s <a href="#TRACK-06">SNAP_ON</a> button only controls the shutter. S06 adds no recording, burst, tilt or zoom commands. <a href="LTF%20Wave%20Ride%20Logic.html#effects">See the ride-end rules</a> and <a href="FM-Design.html#ltf-post-ride-example">the +10 s tap example</a>.</p>
+</section>
+<section aria-labelledby="ltf-settings-review"><h2 id="ltf-settings-review">LTF settings by stage and pan mode</h2>
+<p><strong>FM 0.1.172.</strong> The JSON file uses the current screen names. Missing direction switches default to 1. Set them independently before starting LTF. Changing the live pan branch selects its rule on the next fix. Lead before and after takeoff are independent.</p>
+<table class="settings-audit" aria-labelledby="ltf-settings-review"><thead><tr><th scope="col">Scope</th><th scope="col">Current settings-file key</th><th scope="col">Factory default</th><th scope="col">Display label</th><th scope="col">What it controls</th></tr></thead><tbody>
+<tr><td data-label="Scope">S00</td><th scope="row" data-label="Current settings-file key">LTF intro distance (m)</th><td data-label="Factory default">50</td><td data-label="Display label">LTF intro distance (m)</td><td data-label="What it controls">Straight-line distance from the first fresh accepted surfer position. Zero skips S00.</td></tr>
+<tr><td data-label="Scope">S05</td><th scope="row" data-label="Current settings-file key">LTF end of wave ride speed threshold (km/h)</th><td data-label="Factory default">4</td><td data-label="Display label">LTF end of wave ride speed threshold (km/h)</td><td data-label="What it controls">After this ride exceeds the wave ride threshold, speeds strictly below this limit count toward an early end.</td></tr>
+<tr><td data-label="Scope">S05</td><th scope="row" data-label="Current settings-file key">LTF end of wave ride hold (s)</th><td data-label="Factory default">2</td><td data-label="Display label">LTF end of wave ride hold (s)</td><td data-label="What it controls">Continuous slow interval measured on the GPS clock. A confirming fix is required.</td></tr>
+<tr><td data-label="Scope">S06</td><th scope="row" data-label="Current settings-file key">LTF post wave ride no lead duration (s)</th><td data-label="Factory default">30</td><td data-label="Display label">LTF post wave ride no lead duration (s)</td><td data-label="What it controls">GOTOF with zero lead. A Heltec tap or new speed takeoff ends the timer. Zero bypasses S06.</td></tr>
+<tr><td data-label="Scope">Tap and takeoff</td><th scope="row" data-label="Current settings-file key">LTF tap takeoff distance (m)</th><td data-label="Factory default">1.0</td><td data-label="Display label">LTF tap takeoff distance (m)</td><td data-label="What it controls">S02. Sideways displacement in the selected before-takeoff direction for a tap-armed takeoff. The inward-range check is in REF-START. Any of the ten ride branches can follow.</td></tr>
+<tr><td data-label="Scope">Tap and takeoff</td><th scope="row" data-label="Current settings-file key">LTF tap armed duration (s)</th><td data-label="Factory default">5</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">S02. Time allowed for a qualifying fix after a tap. Expiry returns to normal tracking if takeoff has not occurred.</td></tr>
+<tr><td data-label="Scope">Takeoff and ride</td><th scope="row" data-label="Current settings-file key">LTF wave ride speed threshold (km/h)</th><td data-label="Factory default">12</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">S03 opens a ride and S05 renews it on a qualifying step strictly above the threshold.</td></tr>
+<tr><td data-label="Scope">Takeoff and ride</td><th scope="row" data-label="Current settings-file key">LTF opposite GOTOF takeoff any direction</th><td data-label="Factory default">1</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">S05-09 and S05-10. 1 accepts any direction for speed takeoff and renewal. 0 checks the selected side before takeoff and the ride side during S05.</td></tr>
+<tr><td data-label="Scope">Takeoff and ride</td><th scope="row" data-label="Current settings-file key">LTF opposite HS takeoff any direction</th><td data-label="Factory default">1</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">S05-03 and S05-04. 1 accepts any direction for speed takeoff and renewal. 0 checks the selected side before takeoff and the ride side during S05.</td></tr>
+<tr><td data-label="Scope">Takeoff and ride</td><th scope="row" data-label="Current settings-file key">LTF wave window duration (s)</th><td data-label="Factory default">60</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">All rides. Time from takeoff or the last qualifying renewal to ride expiry. FM also uses this duration for the opposite-direction zoom window.</td></tr>
+<tr><td data-label="Scope">GPS</td><th scope="row" data-label="Current settings-file key">LTF GPS max age (ms)</th><td data-label="Factory default">2000</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Freshness limit for GPS-based tracking and decisions. A Heltec tap can request capture before a fresh fix is available.</td></tr>
+<tr><td data-label="Scope">Framing</td><th scope="row" data-label="Current settings-file key">LTF enable lead before takeoff</th><td data-label="Factory default">true</td><td data-label="Display label">LTF enable lead before takeoff</td><td data-label="What it controls">Controls S01 framing independently of the ride switch.</td></tr>
+<tr><td data-label="Scope">Framing</td><th scope="row" data-label="Current settings-file key">LTF enable lead after takeoff</th><td data-label="Factory default">1</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Independently enables ride lead for HS and GOTOF. Hold keeps its heading. In 0.1.167 this switch also requires LTF enable lead before takeoff.</td></tr>
+<tr><td data-label="Scope">Framing</td><th scope="row" data-label="Current settings-file key">LTF lead distance (m)</th><td data-label="Factory default">15</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">One sideways offset distance for both stages. Apply it on the side selected for that stage whenever lead is enabled.</td></tr>
+<tr><td data-label="Scope">GOTOF and shutter</td><th scope="row" data-label="Current settings-file key">LTF pan aim tolerance (m)</th><td data-label="Factory default">1.5</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">GOTOF uses the base tolerance for repositioning. Aim-entry capture also uses this value to compare the surfer with the camera aim line. The tap-distance test has its own setting.</td></tr>
+<tr><td data-label="Scope">GOTOF</td><th scope="row" data-label="Current settings-file key">LTF away-side tolerance factor</th><td data-label="Factory default">1.5</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Multiplies the GOTOF tolerance for displacement on the opposite side of the saved GOTOF reference. Use the direction for the current stage.</td></tr>
+<tr><td data-label="Scope">GOTOF resets</td><th scope="row" data-label="Current settings-file key">LTF preserve lead across GOTOF resets</th><td data-label="Factory default">0</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">At each <a href="#F07">F07 reset</a>, 0 aims at the latest usable fix and 1 reapplies the pre-takeoff lead. Both preserve the first hold. Choose before starting LTF.</td></tr>
+<tr><td data-label="Scope">GOTOF</td><th scope="row" data-label="Current settings-file key">LTF GOTOF cooldown (s)</th><td data-label="Factory default">2</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Wait after confirmed GOTOF completion before another ordinary correction in S01 or ride GOTOF. The <a href="#takeoff-handover">first ride evaluation</a> bypasses the remaining cooldown once. F07 resets observe the cooldown after a correction. F05 evaluates the ride target at the first safe opportunity.</td></tr>
+<tr><td data-label="Scope">HS motor only</td><th scope="row" data-label="Current settings-file key">LTF first HS pan speed on speed takeoff (× sidereal)</th><td data-label="Factory default">800</td><td data-label="Display label">LTF first HS pan speed on speed takeoff (× sidereal)</td><td data-label="What it controls">Fixed command rate for the first HS start of a speed-opened ride. A tap-distance takeoff uses the range-based calculation.</td></tr>
+<tr><td data-label="Scope">HS motor only</td><th scope="row" data-label="Current settings-file key">LTF range-based HS speed (km/h at the surfer)</th><td data-label="Factory default">9</td><td data-label="Display label">LTF range-based HS speed (km/h at the surfer)</td><td data-label="What it controls">Surfer-speed input to the angular-rate calculation for the first HS start of a tap-distance ride and subsequent HS restarts.</td></tr>
+<tr><td data-label="Scope">HS motor only</td><th scope="row" data-label="Current settings-file key">LTF range-based HS speed multiplier</th><td data-label="Factory default">1.1</td><td data-label="Display label">LTF range-based HS speed multiplier</td><td data-label="What it controls">Scales the range-based angular rate for those same HS starts.</td></tr>
+<tr><td data-label="Scope">HS motor only</td><th scope="row" data-label="Current settings-file key">LTF HS kickoff period (s)</th><td data-label="Factory default">3</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Grace period for stop-at-target from the first acknowledged HS Start of a ride. Zero disables kickoff.</td></tr>
+<tr><td data-label="Scope">Tilt</td><th scope="row" data-label="Current settings-file key">LTF tilt tolerance (deg)</th><td data-label="Factory default">0.5</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Angular tolerance for automatic tilt corrections while tilt tracking is enabled, across pan modes.</td></tr>
+<tr><td data-label="Scope">Camera zoom</td><th scope="row" data-label="Current settings-file key">LTF opposite-ride zoom factor</th><td data-label="Factory default">0.7</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Canon automatic zoom scale factor for qualifying motion in the opposite direction. A factor of 1 gives the normal scale.</td></tr>
+<tr><td data-label="Scope">SNAP ON GTI</td><th scope="row" data-label="Current settings-file key">LTF burst start speed (km/h)</th><td data-label="Factory default">-1</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Optional independent speed burst. −1 disables it. The settings validator requires a positive threshold when enabled.</td></tr>
+<tr><td data-label="Scope">SNAP ON GTI</td><th scope="row" data-label="Current settings-file key">LTF speed-triggered burst hold (s)</th><td data-label="Factory default">6</td><td data-label="Display label">LTF speed-triggered burst hold (s)</td><td data-label="What it controls">Duration of shutter demand from the independent burst-speed trigger. Each qualifying fix extends it.</td></tr>
+<tr><td data-label="Scope">SNAP ON GTI</td><th scope="row" data-label="Current settings-file key">LTF snap on burst hold (s)</th><td data-label="Factory default">6</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Independent shutter hold requested by a Heltec tap or the live SNAP_ON button. Ride capture has its own window.</td></tr>
+<tr><td data-label="Scope">SNAP ON GTI</td><th scope="row" data-label="Current settings-file key">LTF aim-entry burst hold (s)</th><td data-label="Factory default">0</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Shutter hold when the surfer enters the aim band before a ride. Zero disables this trigger alone.</td></tr>
+<tr><td data-label="Scope">Video</td><th scope="row" data-label="Current settings-file key">LTF start recording only at takeoff or tap</th><td data-label="Factory default">0</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">With live Canon-controlled video, 0 records the session. Set 1 to start a clip on a Heltec tap or detected takeoff.</td></tr>
+<tr><td data-label="Scope">Testing</td><th scope="row" data-label="Current settings-file key">LTF freeze GPS coordinates</th><td data-label="Factory default">0</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Live input test. Set 1 to hold the first eligible in-range coordinates and use zero motion speed. Tap events can still arrive.</td></tr>
+</tbody></table>
+<p>The live controls <a href="#ltf-pan-after-takeoff">Pan after takeoff</a> and <a href="#gotof-ride-direction">GOTOF ride direction</a> select the ride branch. Settings store <code>Pan after takeoff</code> (HS_SAME by default, HS_OPPOSITE, GOTOF or HOLD) and <code>GOTOF ride direction</code> (0 for same, 1 for opposite). The older file key <strong>LTF start recording only at takeoff</strong> is read as a fallback when the current video key is absent.</p></section>
+<div class="notes">
+<p>Note #1 example with CW selected. Tap, paddle farther from the pivot, then turn back. While range decreases, 0.5 m CW from the furthest reference line means wait. Another 0.5 m CW reaches the 1.0 m distance trigger.</p>
+</div>
+<section id="gotof-reset-proposal" aria-labelledby="gotof-resets">
+<h2 id="gotof-resets">GOTOF hold and lead across resets</h2>
+<p><strong>FM 0.1.172 · S05-05, S05-06, S05-09 and S05-10.</strong> A tap-distance takeoff with positive lead before takeoff can preserve the existing camera heading. Taps from S00 or S06 have zero lead and skip this hold. The takeoff fix must lie between the original tap line and the actual aim line in the selected direction. Otherwise <a href="#takeoff-handover">normal ride GOTOF</a> applies immediately.</p>
+<p><strong>Both values keep the initial hold.</strong> Choose the setting before starting LTF. It controls the target only on <a href="#F07">F07 resets</a>. After a confirmed reversal, the selected ride direction and <strong>LTF enable lead after takeoff</strong> control all remaining ride corrections.</p>
+<code>"LTF preserve lead across GOTOF resets": "0"</code>
+<p id="gotof-reset-example"><strong>Example · <a href="#S05-09">S05-09</a>.</strong> The surfer starts with 10 m CW lead and selects ACW GOTOF with ride lead OFF. A new fix is 2 m CW beyond the old aim line.</p>
+<table class="settings-audit" aria-labelledby="gotof-reset-example"><thead><tr><th scope="col">ID</th><th scope="col">Value</th><th scope="col">Target on each reset</th><th scope="col">Example target relative to the old aim line</th></tr></thead><tbody>
+<tr id="RESET-0"><td><a class="row-id" href="#RESET-0">RESET-0</a></td><th scope="row" data-label="Value">0 · OFF (default)</th><td data-label="Target on each reset">Aim directly at the latest usable surfer fix.</td><td data-label="Example target">2 m CW, on the surfer.</td></tr>
+<tr id="RESET-1"><td><a class="row-id" href="#RESET-1">RESET-1</a></td><th scope="row" data-label="Value">1 · ON</th><td data-label="Target on each reset">Apply the pre-takeoff lead distance and direction once to the latest usable fix. Each reset starts from a fresh fix.</td><td data-label="Example target">12 m CW, giving the surfer 10 m of CW lead again.</td></tr>
+</tbody></table>
+<h3 id="gotof-hold-cycle">When GOTOF holds, resets and resumes</h3>
+<p>Both lines start at the mount pivot. The initial <strong>tap line</strong> passes through the fix at the latest distinct tap, or the first usable fix if the tap arrived without one. It stays separate from the furthest fix used to detect takeoff. The <strong>aim line</strong> follows the actual camera heading. The example uses CW before takeoff. Swap CW and ACW for an ACW start.</p>
+<table aria-labelledby="gotof-hold-cycle"><thead><tr><th scope="col">ID</th><th scope="col">When</th><th scope="col">Pan action</th></tr></thead><tbody>
+<tr id="F01"><td><a class="row-id" href="#F01">F01</a></td><th scope="row" data-label="When">Takeoff between the tap and aim lines</th><td data-label="Pan action">Hold the actual camera heading. Continue processing GPS, capture and the ride timer.</td></tr>
+<tr id="F02"><td><a class="row-id" href="#F02">F02</a></td><th scope="row" data-label="When">Surfer moves CW toward the aim line</th><td data-label="Pan action">Hold pan and keep reading fresh fixes.</td></tr>
+<tr id="F03"><td><a class="row-id" href="#F03">F03</a></td><th scope="row" data-label="When">Surfer stays still</th><td data-label="Pan action">Keep the current hold.</td></tr>
+<tr id="F04"><td><a class="row-id" href="#F04">F04</a></td><th scope="row" data-label="When">Only the distance to the mount pivot changes</th><td data-label="Pan action">Keep holding. The surfer’s bearing is unchanged.</td></tr>
+<tr id="F05"><td><a class="row-id" href="#F05">F05</a></td><th scope="row" data-label="When">Surfer reverses ACW toward the current tap line</th><td data-label="Pan action">Confirm on the first fix showing at least <strong>LTF pan aim tolerance (m)</strong> of ACW movement from the furthest CW bearing. Small steps add up. No tap-line crossing is required. End the cycle and resume normal ride GOTOF. If a reset is moving, stop it and confirm standstill before issuing a new pan.</td></tr>
+<tr id="F06"><td><a class="row-id" href="#F06">F06</a></td><th scope="row" data-label="When">Surfer crosses the aim line CW</th><td data-label="Pan action">Use that aim line as the new virtual tap line. Keep the original tap fix in the log.</td></tr>
+<tr id="F07"><td><a class="row-id" href="#F07">F07</a></td><th scope="row" data-label="When">Surfer moves CW beyond the virtual tap line by more than <strong>LTF pan aim tolerance (m)</strong> (default 1.5 m)</th><td data-label="Pan action">After any remaining GOTOF cooldown, use the latest valid fix to issue one correction using <a href="#RESET-0">0</a> or <a href="#RESET-1">1</a>. Once the mount stops, use its measured heading as the new aim line. Repeat from <a href="#F02">F02</a> while the surfer continues CW.</td></tr>
+<tr id="F08"><td><a class="row-id" href="#F08">F08</a></td><th scope="row" data-label="When">Ride ends at any stage of the hold</th><td data-label="Pan action">Clear the hold and follow <a href="#RIDE-04">RIDE-04</a>. Enter the <a href="#post-ride">S06</a> or return directly to S01 if disabled.</td></tr>
+<h3 id="gotof-after-reversal">Example · 3 m CW lead before takeoff and ACW GOTOF during the ride</h3>
+<table class="settings-audit" aria-labelledby="gotof-after-reversal"><thead><tr><th scope="col">Stage</th><th scope="col">Preserve = 0</th><th scope="col">Preserve = 1</th></tr></thead><tbody>
+<tr><th scope="row">First hold at takeoff</th><td data-label="Preserve = 0">Keep heading</td><td data-label="Preserve = 1">Keep heading</td></tr>
+<tr><th scope="row">Each CW reset</th><td data-label="Preserve = 0">On surfer</td><td data-label="Preserve = 1">3 m CW</td></tr>
+<tr><th scope="row">ACW reversal with ride lead OFF</th><td data-label="Preserve = 0">On surfer</td><td data-label="Preserve = 1">On surfer</td></tr>
+<tr><th scope="row">ACW reversal with ride lead ON</th><td data-label="Preserve = 0">3 m ACW</td><td data-label="Preserve = 1">3 m ACW</td></tr>
+<tr><th scope="row">Ride ends · S06 enabled</th><td data-label="Preserve = 0">0 m</td><td data-label="Preserve = 1">0 m</td></tr>
+<tr><th scope="row">Return to S01</th><td data-label="Preserve = 0">3 m CW</td><td data-label="Preserve = 1">3 m CW</td></tr>
+</tbody></table>
+<p><strong>Recorded run check.</strong> With the logged 10 m CW lead and 1.5 m tolerance, the simulated mount held at #17702, moved the virtual tap line at #17709 and first corrected at #17715. The requested correction was 2.18 m CW with preserve OFF and 12.18 m CW with preserve ON.</p>
+<p>A reset creates no new tap or takeoff. Capture, tilt, zoom and <a href="#RIDE-RENEW">ride renewal</a> stay independent. Changing the pre-takeoff lead, side, ride mode or GOTOF direction ends the hold. A ride-lead toggle takes effect when normal ride GOTOF resumes.</p>
+<p>See <strong>ltf_gotof_hold</strong> in the LTF log for the original tap and takeoff fix IDs, virtual tap line, measured aim heading, furthest bearing, reversal distance, cycle and decision. Compare with <strong>ltf_pan_start_sent</strong> and <strong>ltf_pan_start_ack</strong> for actual commands.</p>
+<p>This option leaves the ride direction, ride timer, capture, tilt and zoom unchanged. A reset creates no new tap or takeoff.</p>
+</section></main></body></html>

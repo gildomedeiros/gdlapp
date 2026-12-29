@@ -11,6 +11,19 @@ import static org.junit.Assert.*;
 public class LtfKmlTest {
     @Rule public TemporaryFolder folder=new TemporaryFolder();
 
+    @Test public void zoomMarkersSurviveSimultaneousRideAndZoomEventsAndOldLogs() throws Exception {
+        var doc=export("""
+            {"event":"ltf_start","elapsedMs":0}
+            {"event":"gpf_raw","packet":10,"latitude":-28,"longitude":153}
+            {"event":"gpf_fast_direction","packet":10,"direction":"ACW","timer":"zoom","groundKmh":16}
+            {"event":"gpf_raw","packet":11,"latitude":-28,"longitude":153}
+            {"event":"gpf_fast_direction","packet":11,"direction":"ACW","timer":"pan","zoomRenewed":true,"groundKmh":16}
+            """);
+        var names=doc.getDocumentElement().getTextContent();
+        assertTrue(names.contains("Zoom trigger #10"));
+        assertTrue(names.contains("Zoom trigger #11"));
+    }
+
     @Test public void pairsOnlyTheOpeningTapAndFirstConfirmedStartEvenWhenFixChanges() throws Exception {
         Document doc=export("""
             {"event":"ltf_start","wallTimeMs":1700000000000,"elapsedMs":100}

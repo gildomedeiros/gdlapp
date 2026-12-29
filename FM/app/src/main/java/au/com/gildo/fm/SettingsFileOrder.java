@@ -28,6 +28,7 @@ final class SettingsFileOrder {
     private static final List<String> LAST = Arrays.asList(
         "LTF intro distance (m)", "Pan after takeoff", "GOTOF ride direction", "LTF lead distance (m)", "LTF enable lead before takeoff", "LTF enable lead after takeoff", "LTF preserve lead across GOTOF resets", "LTF pan aim tolerance (m)", "LTF GOTOF cooldown (s)", "LTF tilt tolerance (deg)", "LTF wave window duration (s)",
         "LTF opposite-ride zoom factor", "LTF away-side tolerance factor",
+        "LTF opposite GOTOF takeoff any direction", "LTF opposite HS takeoff any direction",
         "LTF wave ride speed threshold (km/h)", "LTF end of wave ride speed threshold (km/h)", "LTF end of wave ride hold (s)", "LTF post wave ride no lead duration (s)", "LTF GPS max age (ms)", "LTF first HS pan speed on speed takeoff (× sidereal)", "LTF range-based HS speed (km/h at the surfer)", "LTF range-based HS speed multiplier", "LTF burst start speed (km/h)", "LTF speed-triggered burst hold (s)", "LTF snap on burst hold (s)", "LTF aim-entry burst hold (s)", "LTF HS kickoff period (s)", "LTF tap armed duration (s)", "LTF tap takeoff distance (m)", "LTF start recording only at takeoff", "LTF start recording only at takeoff or tap", "LTF freeze GPS coordinates",
         "Calibration basis", "Canon zoom scales", "Canon zoom bands (JSON)", "Canon zoom mapping (JSON)",
         "GPG2 pan radius (m)", "GPG2 tilt tolerance (deg)", "GPG2 wave lead (m)",

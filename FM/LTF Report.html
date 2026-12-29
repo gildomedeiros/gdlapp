@@ -10,6 +10,8 @@
 main{max-width:2400px;padding-inline:clamp(10px,1.5vw,32px)}
 main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-width:1116px;justify-self:center}
 #sessionResults{min-width:0}
+#pickedKmlItems{max-height:9rem;overflow:auto;padding:5px 2px}
+#pickedKmlItems button{font-size:.9rem;padding:3px 8px}
 #sessionResults .wrap{max-height:none;overflow:visible}
 #sessionResults .wrap table{table-layout:fixed}
 #sessionResults :is(th,td){overflow-wrap:anywhere}
@@ -47,6 +49,7 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 #tapZoomControls{gap:6px}
 #tapZoomControls output{min-width:3em;text-align:center;font-variant-numeric:tabular-nums}
 #tapZoomControls label{margin-left:6px}
+#exportFixes{margin-left:auto}
 #tapZoomIn,#tapZoomOut{min-width:2.4em;font-weight:700}
 #tapPlot{display:block;width:100%;height:auto;background:var(--surface)}
 #tapPlot:empty{display:none}
@@ -94,8 +97,27 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 <section class="panel stack"><div class="row"><button id="play">Play</button><label>Speed <select id="speed"><option>1×</option><option>2×</option><option>4×</option><option>8×</option></select></label><button id="nextMove">Next pan Start</button><button type="button" id="nextRide" disabled>Skip to next wave ride</button><label>Fix <input type="number" id="fixId" min="0" placeholder="GPS ID"></label><button id="jump">Go to fix</button><output id="when" class="mono"></output></div>
 <input id="slider" type="range" step="1" min="0" value="0" aria-label="Session timeline"><div class="row mono"><span id="cursor"></span><output id="fixVideo" hidden></output></div>
 <label class="browse-fixes">Browse fixes <input id="fixBrowse" type="range" min="0" max="0" step="1" value="0" aria-label="Browse GPS fixes"></label>
-<div id="videoControls" class="stack"><div class="row"><button type="button" class="primary" id="videoFolder">Find videos in folder</button><button type="button" id="videoRecent" aria-expanded="false" aria-controls="videoRecentPanel">Recent folders</button><span id="videoStatus" class="file" role="status">Select the camera folder containing the MP4s or subtitles.</span><input type="file" id="videoFiles" webkitdirectory multiple hidden></div>
-<div id="videoRecentPanel" class="row" aria-label="Recent video folders" hidden></div></div>
+<div class="row" role="group" aria-label="KML for selected GPS fixes">
+ <button type="button" id="addToKml" disabled>Add to KML file</button>
+ <button type="button" id="generateKml" disabled>Generate KML file</button>
+ <output id="pickedKmlCount" class="file">0 fixes added</output>
+ <span id="pickedKmlHint" class="file"></span>
+</div>
+<details id="pickedKmlList" hidden>
+ <summary>Review selected fixes</summary>
+ <div class="row note subtle">Select a fix to remove it. Reloading or closing this page clears the list.
+  <button type="button" id="clearKml">Clear list</button>
+ </div>
+ <div id="pickedKmlItems" class="row"></div>
+</details>
+<div id="videoControls" class="stack"><div class="row">
+<button type="button" class="primary" id="videoFolder">Find videos in folder</button>
+<button type="button" class="primary" id="picFolder" title="Search this folder and all subfolders for JPEG capture times">Find pics in folder</button>
+<button type="button" id="videoRecent" aria-expanded="false" aria-controls="videoRecentPanel">Recent folders</button>
+<select id="mediaMode" aria-label="Show media for each fix" hidden><option value="pics">Pic ID</option><option value="videos">MP4 · time</option></select>
+<span id="videoStatus" class="file" role="status">Choose a camera folder. Subfolders are included.</span>
+<input type="file" id="videoFiles" webkitdirectory multiple hidden><input type="file" id="picFiles" webkitdirectory multiple hidden></div>
+<div id="videoRecentPanel" class="row" aria-label="Recent camera folders" hidden></div></div>
 <div class="metrics" aria-label="Current fix measurements"><span>Surfer-to-mount distance · <b id="nowRange">—</b></span><span title="Sideways pan distance at the raw surfer fix, from the latest real encoder reading at or before that fix (up to 1 second old).">Real surfer aim gap · <b id="nowGap">—</b></span><span title="HS command rate for an acknowledged HS Start. GoTo has its own motor mode.">Mount HS speed · <b id="nowHs">—</b></span><span>Lead selection · <b id="nowSelection">—</b></span><span>Pan command · <b id="nowLead">—</b></span></div><p id="panWhy" class="note subtle"></p>
 <div class="row"><label><input id="showRef" type="checkbox" checked> Show GOTOF reference radius</label><span id="refInfo" class="note subtle"></span></div>
 <div class="row"><label><input id="includeLandmark" type="checkbox"> Include saved landmark in map bounds</label></div><svg id="map" viewBox="0 0 900 300" role="img" aria-label="Surfer GPS, camera heading, recorded lead and pan targets"></svg><div class="legend"><span><i></i> Recorded track · dark green through the current fix</span><span id="leadLegend" hidden><i class="leadKey"></i> Lead · surfer fix to intended aim</span><span id="actualLegend" hidden><i class="actualKey"></i> Surfer to actual camera aim · <b id="cameraOffset">—</b></span><span><i class="aim"></i> Target sent at pan Start</span><span class="subtle"><i class="cameraKey"></i> Blue line · latest recorded camera heading (pan encoder). North up.</span></div></section>
@@ -111,13 +133,15 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 <div class="row"><label><span id="beforeLabel">Seconds before first armed fix</span> <input type="number" id="tapBefore" min="0" step="any" value="2" style="width:6em"></label><label><span id="afterLabel">Seconds after last armed fix</span> <input type="number" id="tapAfter" min="0" step="any" value="5" style="width:6em"></label></div>
 <div class="row" id="tapMountRow" hidden><strong>Mount reference</strong><span id="tapMountInfo" class="mono"></span></div>
 <p id="tapSubtitle" class="subtle"></p>
-<div class="row" id="tapZoomControls" role="group" aria-label="Detailed map zoom" hidden>
+<div class="row" id="tapZoomControls" role="group" aria-label="Detailed map controls" hidden>
  <strong>Map zoom</strong>
  <button type="button" id="tapZoomOut" aria-label="Zoom out" title="Zoom out">−</button>
  <output id="tapZoomLevel" aria-label="Map magnification">1×</output>
  <button type="button" id="tapZoomIn" aria-label="Zoom in" title="Zoom in on the highlighted fix">+</button>
  <button type="button" id="tapFit">Fit fixes</button>
  <label><input id="tapIncludeMount" type="checkbox"> Fit mount and fixes on map</label>
+ <button type="button" id="exportFixes" disabled title="Download one point per fix, including repeats. The recorded mount and calibration landmark are included even when off the map.">Download KML</button>
+ <label id="visibleFixesLabel" hidden><input type="checkbox" id="visibleFixesOnly"> Only visible fixes</label>
 </div>
 <svg id="tapPlot" role="group" tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight Plus - 0" aria-labelledby="tapHeading tapSubtitle" aria-describedby="tapNotes tapMountInfo"></svg><p id="tapNotes" class="note subtle"></p>
 <details id="tapSteps" hidden><summary>Fix-by-fix displacement</summary><div class="wrap"><table><thead><tr id="stepHeaders"></tr></thead><tbody id="tapStepsBody"></tbody></table></div></details></section>
@@ -129,6 +153,7 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 <p class="subtle note">Times in the table are relative to session start. Source line numbers refer to the original JSONL. Missing evidence is shown as —. A zoom window records a tracking decision. Physical lens movement needs Canon readback.</p>
 </section></main><script type="application/json" id="embedded">[]</script>
 <script type="application/json" id="embeddedVideos">null</script>
+<script type="application/json" id="embeddedPictures">null</script>
 <script type="application/json" id="embeddedLogFolder">null</script>
 <script type="application/json" id="nativeLogBundle">null</script>
 
@@ -268,6 +293,85 @@ async function* folderFiles(folder, directory = []) {
   }
 }
 
+// JPEG APP1 contains a TIFF directory. Only read the EXIF capture clock, never decode the image.
+function exifCaptureTime(bytes) {
+  if (bytes.length < 14 || String.fromCharCode(...bytes.subarray(0,6)) !== 'Exif\0\0') return null;
+  const tiff = new DataView(bytes.buffer,bytes.byteOffset+6,bytes.length-6);
+  const little = tiff.getUint16(0) === 0x4949;
+  if (!little && tiff.getUint16(0) !== 0x4d4d) return null;
+  const u16 = i => tiff.getUint16(i,little), u32 = i => tiff.getUint32(i,little);
+  if (u16(2) !== 42) return null;
+  function entry(offset, tag) {
+    if (offset < 8 || offset + 2 > tiff.byteLength) return null;
+    const end = offset + 2 + 12*u16(offset);
+    if (end > tiff.byteLength) return null;
+    for (let p=offset+2; p<end; p+=12) if (u16(p) === tag) return p;
+    return null;
+  }
+  const pointer = entry(u32(4), 0x8769);
+  if (!pointer) return null;
+  const exif = u32(pointer+8);
+  function ascii(tag) {
+    const p = entry(exif, tag);
+    if (!p || u16(p+2) !== 2) return '';
+    const count = u32(p+4), start = count <= 4 ? p+8 : u32(p+8);
+    if (count>64 || start+count>tiff.byteLength) return '';
+    return String.fromCharCode(...bytes.subarray(6+start,6+start+count)).split('\0')[0].trim();
+  }
+  const date = ascii(0x9003).match(/^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d:\d\d)$/);
+  if (!date) return null;
+  const fraction = ascii(0x9291).match(/^\d+/)?.[0] ?? '';
+  const offset = ascii(0x9011);
+  const zone = /^[+-]\d\d:\d\d$/.test(offset) ? offset : '+10:00';
+  const ms = (fraction+'000').slice(0,3);
+  const time = utcTime(date[1]+'-'+date[2]+'-'+date[3]+'T'+date[4]+'.'+ms+zone);
+  return time == null ? null : {time, assumedZone: zone !== offset};
+}
+
+async function readPicture(file) {
+  let chunk = new Uint8Array(await file.slice(0,65536).arrayBuffer()), base = 0;
+  if (chunk[0] !== 0xff || chunk[1] !== 0xd8) return null;
+  for (let pos=2; pos+4<=file.size;) {
+    if (pos+4 > base+chunk.length) {
+      base = pos;
+      chunk = new Uint8Array(await file.slice(pos,pos+65536).arrayBuffer());
+    }
+    const i = pos-base, marker = chunk[i+1];
+    if (chunk[i] !== 0xff || marker === 0xda || marker === 0xd9) return null;
+    if (marker === 0xff) {pos++; continue}
+    const size = 256*chunk[i+2]+chunk[i+3], end = pos+2+size;
+    if (size<2 || end>file.size) return null;
+    if (marker === 0xe1) {
+      const payload = end<=base+chunk.length ? chunk.subarray(i+4,end-base)
+        : new Uint8Array(await file.slice(pos+4,end).arrayBuffer());
+      const clock = exifCaptureTime(payload);
+      if (clock) {
+        const stem = file.name.replace(/\.jpe?g$/i,'');
+        return {...clock, name:file.name, id:stem.match(/\d+$/)?.[0] ?? stem};
+      }
+    }
+    pos = end;
+  }
+  return null;
+}
+
+async function indexPictures(handles, progress) {
+  const found = [];
+  let next = 0, done = 0;
+  async function worker() {
+    while (next < handles.length) {
+      const handle = handles[next++];
+      try {
+        const shot = await readPicture(await handle.getFile());
+        if (shot) found.push(shot);
+      } catch { /* Skip unreadable files and continue through the rest of the burst. */ }
+      if (++done % 100 === 0) progress(done,handles.length);
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(8,handles.length)},worker));
+  return {found,skipped:handles.length-found.length};
+}
+
 async function readVideoFolder(folder) {
   const files = [];
   for await (const { handle, directory: path } of folderFiles(folder)) {
@@ -370,7 +474,7 @@ const receptionHeaders=Object.keys(receptionFields),receptionKeys=Object.values(
 const receptionValues=f=>receptionKeys.map(key=>num(f[key])??'—');
 const point=(a,b)=>num(a)!==null&&num(b)!==null&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null;
 function geometry(s,i){if(!Array.isArray(s)||[s[i],s[i+1]].some(v=>v==null||String(v).trim()===''))return null;return point(Number(s[i]),Number(s[i+1]));}
-const safeFields=('packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal speedReason waveWindowId encoderCount encoderReadMs headingDeg aimBearingDeg surferRangeM appliedMultiplier referencePacket displacementM displacementSide eligibility decision aimSourcePacket remainingM action selectionId decisionPacket tapMs changeElapsedMs previousLeadM selectedLeadM previousUseLead enableLeadAfterTakeoff previousEnableLeadAfterTakeoff previousSide previousSignedLeadM panUnderway activeSignedLeadM heightM previousM tapPacket rangeM readMs targetCount fromCount branch ridePan oppositeGoto gotoOpposite effectiveSide confirmedAtMs cooldownRemainingMs elapsedSinceStopMs gotoCooldownMs').split(' ');
+const safeFields=('packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal hsSpeedMode speedReason baselineKmh takeoffSource waveWindowId encoderCount encoderReadMs headingDeg aimBearingDeg surferRangeM appliedMultiplier referencePacket displacementM displacementSide eligibility decision aimSourcePacket remainingM action selectionId decisionPacket tapMs changeElapsedMs previousLeadM selectedLeadM previousUseLead enableLeadAfterTakeoff previousEnableLeadAfterTakeoff previousSide previousSignedLeadM panUnderway activeSignedLeadM heightM previousM tapPacket rangeM readMs targetCount fromCount branch ridePan oppositeGoto gotoOpposite effectiveSide confirmedAtMs cooldownRemainingMs elapsedSinceStopMs gotoCooldownMs').split(' ');
 const tapFields=['receivedMs','referenceReceivedMs','tapReceivedMs','armedTapReceivedMs','source','eventType','eventNumber','bootId','deviceId','outcome','opened','thresholdM','sidewaysM','previousRangeM','referenceRangeM','inward'];
 const pick=(o,ks)=>Object.fromEntries(ks.filter(k=>o[k]!=null && ['number','boolean','string'].includes(typeof o[k])).map(k=>[k,o[k]]));
 // FM derives counts/second from pan CPR, HS rate and the sidereal day.
@@ -461,7 +565,7 @@ function parseLog(text,name){
   }
   if(k==='ltf_replay_source'){source=typeof x.sourceRun==='string'?x.sourceRun:null;continue}
   if(k==='ltf_start'||k==='ltf_replay_start'){
-   const header=pick(x,['run','build','wallTimeMs','initialSide','useLead','leadDistanceM','enableLeadAfterTakeoff','toleranceM','awayToleranceFactor','windowMs','waveThresholdKmh','oppositeZoomFactor','hsRate','panCpr','firstHsSidereal','restartGroundKmh','restartMultiplier','gpsMaxAgeMs','gotoTrigger','gotoCooldownMs','tiltToleranceDeg']);
+   const header=pick(x,['run','build','wallTimeMs','initialSide','useLead','leadDistanceM','enableLeadAfterTakeoff','toleranceM','awayToleranceFactor','windowMs','waveThresholdKmh','oppositeZoomFactor','hsRate','panCpr','firstHsSidereal','speedTakeoffHsMode','restartGroundKmh','restartMultiplier','gpsMaxAgeMs','gotoTrigger','gotoCooldownMs','tiltToleranceDeg']);
    current={file:name,source:k==='ltf_replay_start'?source:null,replay:k==='ltf_replay_start',...header,origin:num(x.elapsedMs),headerLine:l,mount:point(x.mountLatitude,x.mountLongitude)??geometry(x.settings,8),landmark:point(x.landmarkLatitude,x.landmarkLongitude)??geometry(x.settings,18),fixes:[],events:[],raw:0,rejected:0,noPosition:0,malformed:0};
    const stored=i=>{const v=x.settings?.[i];return v==null||String(v).trim()===''?null:num(Number(v))};
    current.gpsMaxAgeMs??=stored(3);
@@ -660,7 +764,16 @@ function eventInfo(e){const v=[];
  if(e.referencePacket!=null&&num(e.referenceReceivedMs)!=null&&num(e.receivedMs)!=null){
   v.push('From '+fix(e.referencePacket)+' at '+stamp(e.referenceReceivedMs-a.origin)+' · '+((e.receivedMs-e.referenceReceivedMs)/1000).toFixed(3)+' s since reference');
  }
- if(num(e.cooldownRemainingMs)!=null)v.push((e.cooldownRemainingMs/1000).toFixed(2)+' s remaining');if(e.k==='gotof_cooldown_start')v.push((e.gotoCooldownMs/1000)+' s after confirmed standstill');if(e.k==='ltf_tilt_height_saved')v.push('Target elevation '+metre(e.previousM)+' → '+metre(e.heightM)+' · range '+metre(e.rangeM)+' · tap '+fix(e.tapPacket));if(e.k==='ltf_lead_saved')v.push(metre(e.selectedLeadM));if(e.k==='ltf_lead_change')v.push(e.previousEnableLeadAfterTakeoff!==e.enableLeadAfterTakeoff?'Lead after takeoff '+(e.enableLeadAfterTakeoff?'on':'off'):e.action+' · '+metre(e.previousLeadM)+' → '+metre(e.selectedLeadM));if(e.active!=null)v.push(e.active?'ON':'OFF');if(e.axis!=null)v.push(e.axis===1?'Pan':e.axis===2?'Tilt':'Axis '+e.axis);if(e.stopped!=null)v.push(e.stopped?'Stopped':'Moving');if(e.confirmed!=null)v.push(e.confirmed?'Confirmed':'Unconfirmed');if(e.side!=null)v.push(side(e.side));if(e.useLead!=null)v.push('Lead '+(e.useLead?'on':'off'));if(e.pending===true)v.push('Pending');if(e.direction)v.push(e.direction);if(e.selectedSide)v.push('Selected '+e.selectedSide);if(num(e.groundKmh)!=null)v.push(e.groundKmh.toFixed(2)+' km/h');if(e.timer)v.push(e.timer+' timer');if(e.target!=null)v.push('Target '+e.target);if(e.hsSidereal!=null)v.push(e.hsSidereal.toFixed(1)+'× sidereal · '+e.speedReason);if(e.encoderCount!=null)v.push('Encoder '+e.encoderCount);if(e.headingDeg!=null)v.push(e.headingDeg.toFixed(2)+'°');if(e.reason)v.push(e.reason);return v.join(' · ')||dash}
+ if(num(e.cooldownRemainingMs)!=null)v.push((e.cooldownRemainingMs/1000).toFixed(2)+' s remaining');if(e.k==='gotof_cooldown_start')v.push((e.gotoCooldownMs/1000)+' s after confirmed standstill');if(e.k==='ltf_tilt_height_saved')v.push('Target elevation '+metre(e.previousM)+' → '+metre(e.heightM)+' · range '+metre(e.rangeM)+' · tap '+fix(e.tapPacket));if(e.k==='ltf_lead_saved')v.push(metre(e.selectedLeadM));if(e.k==='ltf_lead_change')v.push(e.previousEnableLeadAfterTakeoff!==e.enableLeadAfterTakeoff?'Lead after takeoff '+(e.enableLeadAfterTakeoff?'on':'off'):e.action+' · '+metre(e.previousLeadM)+' → '+metre(e.selectedLeadM));if(e.active!=null)v.push(e.active?'ON':'OFF');if(e.axis!=null)v.push(e.axis===1?'Pan':e.axis===2?'Tilt':'Axis '+e.axis);if(e.stopped!=null)v.push(e.stopped?'Stopped':'Moving');if(e.confirmed!=null)v.push(e.confirmed?'Confirmed':'Unconfirmed');if(e.side!=null)v.push(side(e.side));if(e.useLead!=null)v.push('Lead '+(e.useLead?'on':'off'));if(e.pending===true)v.push('Pending');if(e.direction)v.push(e.direction);if(e.selectedSide)v.push('Selected '+e.selectedSide);if(num(e.groundKmh)!=null)v.push(e.groundKmh.toFixed(2)+' km/h');if(e.timer)v.push(e.timer+' timer');if(e.target!=null)v.push('Target '+e.target);
+ if(num(e.hsSidereal)!=null){
+  v.push(e.hsSidereal.toFixed(1)+'× sidereal');
+  if(e.hsSpeedMode)v.push(e.hsSpeedMode);
+  if(e.speedReason)v.push(e.speedReason);
+  if(num(e.surferRangeM)!=null)v.push('Range '+metre(e.surferRangeM));
+  if(num(e.baselineKmh)!=null)v.push('Reference '+e.baselineKmh+' km/h');
+  if(num(e.appliedMultiplier)!=null)v.push('Multiplier '+e.appliedMultiplier);
+ }
+ if(e.encoderCount!=null)v.push('Encoder '+e.encoderCount);if(e.headingDeg!=null)v.push(e.headingDeg.toFixed(2)+'°');if(e.reason)v.push(e.reason);return v.join(' · ')||dash}
 function stopLabel(m){if(m.stop?.reason)return m.stop.reason;if(m.stop)return eventLabel(m.stop);if(m.end?.k==='gotof_finished')return 'GoTo finished';return m.end?eventLabel(m.end):dash}
 function showSessions(list,msg){
  refreshCanonFolder(list);
@@ -682,7 +795,7 @@ function activate(i,offset=0){
  put('file',(allSessions?'Session '+(i+1)+' of '+sessions.length+' · ':'')+s.file+' · FM '+(s.build??dash));$('folderPlaybackNote').hidden=!allSessions;
  $('slider').max=playbackEnd();$('slider').setAttribute('aria-label',allSessions?'All sessions timeline':'Session timeline');
  page=0;sel=null;tableKey=null;known=null;selectedTime=null;put('detail','Select a row to see the recorded fields and source lines.');
- const badges=[minimumName+' · '+(num(s.minimumRangeM)==null?dash:s.minimumRangeM+' m'),...(num(s.hsRate)!=null?['Configured HS speed · '+rateText(s.hsRate)]:num(s.firstHsSidereal)!=null?['Configured first HS speed · '+rateText(s.firstHsSidereal)]:[]),nAccepted(s)+' accepted GPS fixes', a.taps.length+' Heltec taps',a.goto+' GoTo Starts acknowledged',a.hs+' HS Starts acknowledged',a.rideStarts.length+' ride windows opened',s.events.filter(e=>e.k==='ltf_zoom_window'&&e.active===true).length+' opposite zoom windows opened',a.confirmed?'Final stop confirmed':'No final stop confirmation'];
+ const badges=[minimumName+' · '+(num(s.minimumRangeM)==null?dash:s.minimumRangeM+' m'),...(num(s.hsRate)!=null?['Configured HS speed · '+rateText(s.hsRate)]:num(s.firstHsSidereal)!=null?['First HS on speed takeoff · '+(s.firstHsSidereal===0?'range-based':rateText(s.firstHsSidereal))]:[]),nAccepted(s)+' accepted GPS fixes', a.taps.length+' Heltec taps',a.goto+' GoTo Starts acknowledged',a.hs+' HS Starts acknowledged',a.rideStarts.length+' ride windows opened',s.events.filter(e=>e.k==='ltf_zoom_window'&&e.active===true).length+' opposite zoom windows opened',a.confirmed?'Final stop confirmed':'No final stop confirmation'];
  $('metrics').innerHTML=badges.map(v=>'<span>'+esc(v)+'</span>').join('');drawMap();setClock(a.origin+offset);drawTable()
 }
 // A lead-only re-aim can retain the same reference on acceptance.
@@ -898,8 +1011,9 @@ function setDetailView(rides){
  put('beforeLabel',rides?'Seconds before ride':'Seconds before first armed fix');
  put('afterLabel',rides?'Seconds after ride':'Seconds after last armed fix');
  $('tapSteps').dataset.ride=String(rides);
- const heads=rides?['GPS fix','From start (s)','Phase','Speed (km/h)','From prev (m)','From ref (m)','To mount (m)','Real gap (m)','Pan','Target fix','Applied lead','Zoom','MP4 · time']:
+ const heads=rides?['GPS fix','From start (s)','Phase','Speed (km/h)','From prev (m)','From ref (m)','To mount (m)','Real gap (m)','Pan','Target fix','Applied lead','Zoom',mediaColumn()]:
   ['GPS fix','Previous fix','From last armed fix (s)','From previous fix (m)','Ref fix','Ref time in session','Since Ref (s)','From Ref (m)','Tap phase','Pan','Target fix','Applied lead'];
+ if(!rides&&pictureMode)heads.push(mediaColumn());
  $('stepHeaders').innerHTML=[...heads,...receptionHeaders].map(h=>'<th scope="col">'+h+'</th>').join('');
  if(rides)$('stepHeaders').cells[heads.indexOf('Zoom')].title='Latest Canon zoom reading at or before the GPS fix, up to 5 seconds old.';
  $('tapSteps').querySelector('summary').textContent=rides?'Wave ride · GPS fixes':'Fix-by-fix displacement';
@@ -969,6 +1083,118 @@ function tapDisplacement(from,to,loggedSideways=null){
  }
  return '['+Number(moved.toFixed(2))+', '+lateral+']';
 }
+// Both downloads write points only. The playback selection and map window choose their fixes independently.
+function saveFixesKml(filename,name,refs,points){
+ const xml=value=>esc(String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''));
+ const kmlPoint=([lat,lon])=>'<Point><coordinates>'+lon+','+lat+',0</coordinates></Point>';
+ const colors={before:'ff726350',reference:'ffbe5c21',track:'ff506a00',last:'ff0058cf',after:'ffaa3e71',mount:'ff0066ff',landmark:'ff00ffff'};
+ const lines=['<?xml version="1.0" encoding="UTF-8"?>','<kml xmlns="http://www.opengis.net/kml/2.2"><Document>',
+  '<name>'+xml(name)+'</name>','<description>'+points.length+' recorded surfer GPS fixes</description>'];
+ for(const [id,color] of Object.entries(colors)){
+  const scale=id==='mount'||id==='landmark'?1:0.65;
+  lines.push('<Style id="'+id+'"><IconStyle><color>'+color+'</color><scale>'+scale+'</scale></IconStyle><LabelStyle><scale>0.8</scale></LabelStyle></Style>');
+ }
+ for(const [id,label,position] of refs){
+  lines.push('<Placemark><name>'+xml(label)+'</name><styleUrl>#'+id+'</styleUrl>'+kmlPoint(position)+'</Placemark>');
+ }
+ lines.push('<Folder><name>Surfer positions</name>');
+ for(const {position,style,data} of points){
+  lines.push('<Placemark><name>GPS '+xml(fix(data.sequence))+'</name><styleUrl>#'+style+'</styleUrl><ExtendedData>');
+  for(const [field,value] of Object.entries(data)){
+   if(value!=null&&value!==dash)lines.push('<Data name="'+xml(field)+'"><value>'+xml(value)+'</value></Data>');
+  }
+  lines.push('</ExtendedData>'+kmlPoint(position)+'</Placemark>');
+ }
+ lines.push('</Folder></Document></kml>');
+ const link=document.createElement('a');
+ link.download=filename;
+ link.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'application/vnd.google-earth.kml+xml;charset=utf-8'}));
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function kmlReferences(session){
+ return [['mount','Mount position',session.mount],['landmark','Calibration landmark',session.landmark]].filter(r=>r[2]);
+}
+function kmlFix(f,style,extra){
+ const utc=num(f.utc)??(num(s.wallTimeMs)==null?null:s.wallTimeMs+f.t-a.origin);
+ const time=utc==null?null:new Date(utc);
+ // Keep times as metadata so Google Earth shows all points on opening.
+ const data={sequence:f.id,timestamp:time&&Number.isFinite(time.getTime())?time.toISOString():null,
+  senderMs:f.sender,'Session time':at(f),...extra,[mediaColumn()]:getFixMedia(f).short,
+  RSSI:f.rssi,SNR:f.snr,satellites:f.satellites,HDOP:f.hdop};
+ return {position:f.xy,style,data};
+}
+// Export the original positions in time order, before drawing groups can merge repeats.
+function downloadFixesKml(tap,steps){
+ if(!steps.length)return;
+ const run=s.run??s.file.replace(/\.jsonl$/i,''),name='LTF '+run+' · '+tapName(tap);
+ const id=String(run).replace(/[^a-zA-Z0-9_-]/g,'_');
+ const filename='LTF-'+id+'-'+tap.kind+'-'+(tap.number??tap.line)+'-GPS-'+steps[0].f.id+'-'+steps.at(-1).f.id+'.kml';
+ const points=steps.map(({f,phase,group})=>{
+  const pan=group.pan;
+  const style=f===tap.reference?'reference':group.pre?'before':group.post?'after':group.lastArmed&&f===group.fixes.at(-1)?'last':'track';
+  return kmlFix(f,style,{Phase:phase,'Speed (km/h)':num(f.speed)?.toFixed(2),
+   Pan:pan.action,'Target fix':pan.target,'Applied lead':pan.lead,Zoom:zoomReadingAtFix(f).text});
+ });
+ saveFixesKml(filename,name,kmlReferences(s),points);
+}
+// Take a snapshot on Add. Changing session, zoom or media later cannot alter a saved fix.
+const pickedKml=new Map();
+const pickKey=f=>JSON.stringify([s.run??s.file,f.id,f.t,f.line]);
+function updateKmlAdd(f){
+ const reason=!f?.xy||f.id==null?'Waiting for a GPS fix':!s.mount?'No mount position recorded in this session':
+  pickedKml.has(pickKey(f))?fix(f.id)+' is in the list':'';
+ $('addToKml').disabled=!!reason;
+ $('addToKml').title=reason||'Add current GPS '+fix(f.id)+' with its recorded mount position';
+ put('pickedKmlHint',reason?'· '+reason:'');
+}
+function refreshPickedKml(){
+ const n=pickedKml.size;
+ $('generateKml').disabled=!n;
+ put('pickedKmlCount',n+(n===1?' fix':' fixes')+' added');
+ const list=$('pickedKmlList');list.hidden=!n;
+ if(!n)list.open=false;
+ const items=$('pickedKmlItems');items.replaceChildren();
+ for(const [key,{point}] of pickedKml){
+  const b=document.createElement('button'),data=point.data;
+  const label=fix(data.sequence)+' · '+data['Session time']+' · '+data.Run;
+  b.type='button';b.textContent=label+' ×';b.title='Remove '+label;
+  b.setAttribute('aria-label',b.title);
+  b.onclick=()=>{pickedKml.delete(key);refreshPickedKml()};
+  items.append(b);
+ }
+ updateKmlAdd(known?.f);
+}
+$('addToKml').onclick=()=>{
+ const f=known?.f;
+ if(!f?.xy||f.id==null||!s.mount||pickedKml.has(pickKey(f)))return;
+ const point=kmlFix(f,'track',{Run:s.run??s.file,'Speed (km/h)':num(f.speed)?.toFixed(2)});
+ pickedKml.set(pickKey(f),{point,refs:kmlReferences(s)});
+ refreshPickedKml();
+};
+$('clearKml').onclick=()=>{pickedKml.clear();refreshPickedKml()};
+$('generateKml').onclick=()=>{
+ if(!pickedKml.size)return;
+ const refs=new Map(),points=[];
+ for(const item of pickedKml.values()){
+  points.push(item.point);
+  for(const ref of item.refs)refs.set(JSON.stringify(ref),ref);
+ }
+ const filename='LTF-selected-GPS-'+new Date().toISOString().replace(/[:.]/g,'-')+'.kml';
+ saveFixesKml(filename,'LTF · Selected GPS fixes',refs.values(),points);
+};
+function setFixExport(tap,steps=[],visible=steps){
+ const button=$('exportFixes'),only=$('visibleFixesOnly');
+ const clipped=visible.length<steps.length;
+ $('visibleFixesLabel').hidden=!clipped;
+ const update=()=>{
+  const selected=clipped&&only.checked?visible:steps;
+  button.disabled=!selected.length;
+  button.textContent='Download KML · '+selected.length+(selected.length===1?' fix':' fixes');
+  button.onclick=selected.length?()=>downloadFixesKml(tap,selected):null;
+ };
+ only.onchange=update;update();
+}
 function chooseTap(entry){
  if(!entry)return;
  pause();tab='fixes';
@@ -1000,6 +1226,7 @@ function prepareTapView(){
  tapButtons=[];displayedTap=null;lastMapTap=null;highlightedTapFix=null;
  $('tapMountRow').hidden=true;
  $('tapZoomControls').hidden=true;
+ setFixExport(null);
  put('tapMountInfo','');
  for(const entry of entries){
   const b=document.createElement('button');
@@ -1042,6 +1269,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  $('tapIncludeMount').disabled=!s.mount||!tap.reference?.xy;
  put('tapMountInfo',s.mount?xy(s.mount):'Position unavailable in this log');
  if(!tap.reference?.xy){
+  setFixExport(null);
   put('tapNotes',ride?'No accepted GPS position was recorded for this ride.':'The receiver logged this tap without a GPS reference position.');return;
  }
  const [lat,lon]=tap.reference.xy, earth=6371000;
@@ -1113,10 +1341,12 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const g=a.measured.get(f);
   const zoom=ride?zoomReadingAtFix(f):null;
   const values=ride?[fix(f.id),((f.t-tap.t)/1000).toFixed(3),phase,num(f.speed)?.toFixed(2)??dash,
-   fromPrevious,fromRef,num(g?.range)?.toFixed(2)??dash,num(g?.gap)?.toFixed(2)??dash,action,target,lead,zoom.text,getFixVideo(f).short]:
+   fromPrevious,fromRef,num(g?.range)?.toFixed(2)??dash,num(g?.gap)?.toFixed(2)??dash,action,target,lead,zoom.text]:
    [fix(f.id),prev?fix(prev.id):dash,lastArmed?((f.t-lastArmed.t)/1000).toFixed(3):dash,fromPrevious,fix(refId),refStamp,sinceRef,fromRef,phase,action,target,lead];
+  if(ride||pictureMode)values.push(getFixMedia(f).short);
   for(const value of [...values,...receptionValues(f)])tr.insertCell().textContent=value;
   if(ride)tr.cells[values.length-2].title=zoom.title;
+  if(ride||pictureMode)tr.cells[values.length-1].title=getFixMedia(f).title;
   tr.dataset.step=f.id;tr.dataset.phase=phase.toLowerCase();tr.tabIndex=0;
   tr.onclick=()=>{highlightedTapFix={f,caption:fix(f.id)};drawHighlight();svg.focus({preventScroll:true})};
   tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tr.click()}};
@@ -1145,6 +1375,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const ox=(left+right)/2-center[0]*scale,oy=(top+bottom)/2+center[1]*scale;
  const screen=([x,y])=>[ox+x*scale,oy-y*scale];
  const inPlot=([x,y])=>x>=left&&x<=right&&y>=top&&y<=bottom;
+ setFixExport(tap,steps,steps.filter(step=>inPlot(screen(step.group.p))));
  function add(tag,attrs,parent=svg){
   const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
@@ -1229,7 +1460,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
    wrapper.classList.remove('selected-label');
    heading.textContent=title;prevLine.textContent='Prev '+selectedGroup.fromPrevious;
    timeLine.textContent=timingText(selectedGroup.fixes[0],selectedGroup);
-   videoLine.textContent=getFixVideo(selectedGroup.fixes[0]).tapLabel;
+    videoLine.textContent=getFixMedia(selectedGroup.fixes[0]).tapLabel;
    target.setAttribute('aria-label','Highlight '+title);linkFixes.set(target,selectedGroup.fixes[0]);
    if(!selectedGroup.alwaysLabel)wrapper.setAttribute('display','none');
    selectedGroup=null;
@@ -1253,7 +1484,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   wrapper.removeAttribute('display');wrapper.classList.add('selected-label');
   heading.textContent=fix(f.id);prevLine.textContent='Prev '+step.fromPrevious;
   timeLine.textContent=timingText(f,group);
-  videoLine.textContent=getFixVideo(f).tapLabel;
+  videoLine.textContent=getFixMedia(f).tapLabel;
   target.setAttribute('aria-label','Highlight '+fix(f.id));linkFixes.set(target,f);
   if(selectedGroup!==group)svg.append(wrapper);
   selectedGroup=group;
@@ -1267,12 +1498,12 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  }
  function annotate(point,text,detail,color,prefs,leader=false,pairs=[],group=null){
   const timing=group?timingText(group.fixes[0],group):'';
-  const video=group?getFixVideo(group.fixes[0]).tapLabel:'';
+  const video=group?getFixMedia(group.fixes[0]).tapLabel:'';
   const panLine=group?group.pan.action+' · Target '+group.pan.target:'';
   const leadLine=group?'Lead = '+group.pan.lead:'';
   const lines=[detail,timing,video,panLine,leadLine,...pairs].filter(Boolean);
   const badgeWidth=group?.hsStarts.length?72:0,titleWidth=text.length*7.4;
-  const videoWidth=group?group.fixes.reduce((w,f)=>Math.max(w,getFixVideo(f).tapLabel.length*6.6),0):0;
+  const videoWidth=group?group.fixes.reduce((w,f)=>Math.max(w,getFixMedia(f).tapLabel.length*6.6),0):0;
   const width=Math.max(titleWidth+badgeWidth,videoWidth,...lines.map(line=>line.length*6.6))+12,h=20+lines.length*15;
   const [px,py]=point;
   let best,penalty=Infinity;
@@ -1479,6 +1710,7 @@ function setClock(t){
   if(pos){const [x,y]=project(pos.xy);out+='<circle id="currentDot" cx="'+x+'" cy="'+y+'" r="5" fill="var(--gps)" stroke="var(--surface)" stroke-width="1.5"/><text id="mapFix" x="'+(x+8)+'" y="'+(y+15)+'">'+esc(fix(pos.id))+'</text>'}
   $('liveMarks').innerHTML=out
  }
+ if(!known||known.f!==f)updateKmlAdd(f);
  known={f,pos,m,end,stop,ack,event,encoder,leadLine:lead?.line,showLead,active,freshCamera};
  // Rebuild once per relevant logged change, without resetting scroll at video frame rate.
  const key=[tab,$('filter').value,f?.line,event?.l,m&&first(m).l,end,stop,ack,pan.target?.id,f?.decisionAt!=null&&f.decisionAt<=clock,selectedTime===clock].join('|');
@@ -1492,7 +1724,7 @@ function detailFor(r,t){
  if(tab==='fixes'){const v=['Line '+r.line+' · GPS '+fix(r.id)+' · '+xy(r.xy)];if(r.decisionLine&&r.decisionAt<=t)v.push('Line '+r.decisionLine+' · '+r.decision);if(r.rejection)v.push(r.rejection);
  for(const tap of a.tapsByFix.get(r)??[])if(tap.t<=t)v.push(tapName(tap)+' · received at '+at(tap)+' · log line '+tap.line+(tap.reference?'':' · associated by time only'));
  v.push(zoomInfo(r));
- const video=getFixVideo(r);if(video.full)v.push('Video · '+video.full);
+ const media=getFixMedia(r);if(media.full)v.push((pictureMode?'Pic ID · ':'Video · ')+media.full);
  const until=fixRowTime(r,t),pan=panInfo(until),target=pan.target;if(target)v.push('Camera target fix '+fix(target.id)+' · '+target.event.k+' · line '+target.event.l);
  v.push(leadColumn+' · '+fixLeadPair(until,pan));
  for(const e of a.referenceForFix.get(r.line)??[])if(e.t<=t)v.push(referenceText(e));
@@ -1519,14 +1751,14 @@ function drawTable(){
   cols=e=>[at(e),eventLabel(e),fix(e.packet),mode(e.mode??(a.byEvent.has(e.l)?first(a.byEvent.get(e.l)).mode:null)),eventInfo(e),e.l];
   caption=follow?'Latest logged events through playback time, newest first.':'All recorded events in time order.';
  }else{
-  heads=['Fix time','GPS fix','Tap event',rangeColumn,'Camera target fix','MP4 · time','Real aim gap (m)','Mount HS speed','Last zoom command','Ground speed','Speed flag','Below minimum range?','Pan during this fix',leadColumn,...receptionHeaders];base=a.fixes;current=known?.f;
+  heads=['Fix time','GPS fix','Tap event',rangeColumn,'Camera target fix',mediaColumn(),'Real aim gap (m)','Mount HS speed','Last zoom command','Ground speed','Speed flag','Below minimum range?','Pan during this fix',leadColumn,...receptionHeaders];base=a.fixes;current=known?.f;
   cols=f=>{const until=fixRowTime(f,limit);
    const pi=panInfo(until),decision=f.decisionAt!=null&&f.decisionAt<=until;
    const g=a.measured.get(f)??{},op=latest(a.options,until),idle=!pi.m||pi.end;
    const assessment=idle?idleAssessment(f,until,op):null;
    const panSummary=[pi.text,assessment?.why].filter(Boolean).join(' · ');
    const taps=(a.tapsByFix.get(f)??[]).filter(tap=>tap.t<=limit);
-   return [at(f),fix(f.id),taps,metre(g.range),fix(pi.target?.id),getFixVideo(f).short,num(g.gap)==null?dash:g.gap.toFixed(2),hsStatus(pi),zoomLabel(latest(s.zoomCommands??[],f.t)),decision&&num(f.speed)!=null?f.speed.toFixed(2)+' km/h':dash,decision&&f.fast!=null?(f.fast?'ON':'OFF'):dash,decision&&f.inside!=null?(f.inside?'Yes':'No'):dash,panSummary,fixLeadPair(until,pi),...receptionValues(f)]};
+   return [at(f),fix(f.id),taps,metre(g.range),fix(pi.target?.id),getFixMedia(f).short,num(g.gap)==null?dash:g.gap.toFixed(2),hsStatus(pi),zoomLabel(latest(s.zoomCommands??[],f.t)),decision&&num(f.speed)!=null?f.speed.toFixed(2)+' km/h':dash,decision&&f.fast!=null?(f.fast?'ON':'OFF'):dash,decision&&f.inside!=null?(f.inside?'Yes':'No'):dash,panSummary,fixLeadPair(until,pi),...receptionValues(f)]};
   caption=follow?'Current GPS fix first, followed by up to ten preceding fixes. Pan updates as Start, acknowledgement and stop events arrive.':'All GPS fixes in time order. Pan status uses the events logged before the next fix.';
  }
  if(tab==='fixes')caption+=' Last zoom command shows the latest Canon-acknowledged zoom target at fix time. A dash means no matching command has been recorded. Surfer to mount uses the raw GPS fix and the mount coordinates. Real aim gap measures how far sideways the camera was pointing from the surfer. Camera target fix identifies the GPS fix used for the pan move, including any lead. GoTo keeps its Start fix. HS updates when LTF logs a new target. Below minimum range uses the setting '+minimumName+(num(s.minimumRangeM)!=null?' ('+s.minimumRangeM+' m)':'')+'. Calculated aim checks use the preceding encoder reading (up to 1 s old).';
@@ -1538,7 +1770,7 @@ function drawTable(){
  const pages=Math.max(1,Math.ceil(rows.length/pageSize));page=follow?0:Math.min(page,pages-1);const i0=page*pageSize;
  $('thead').innerHTML='<tr>'+heads.map((h,k)=>'<th id="col-'+k+'" scope="col"'+(h===leadColumn?' title="'+esc(leadHelp)+'"':h===rangeColumn?' title="'+rangeHelp+'"':'')+'>'+esc(h)+'</th>').join('')+'</tr>';
  const active=follow?current:sel;
- const cell=(v,k,r)=>{const h=heads[k],attr=h==='Last zoom command'?' title="'+esc(zoomInfo(r))+'"':h==='MP4 · time'?' class="video-time" title="'+esc(getFixVideo(r).title)+'"':h===rangeColumn?' class="mount-range" title="'+rangeHelp+'"':'';
+ const cell=(v,k,r)=>{const h=heads[k],attr=h==='Last zoom command'?' title="'+esc(zoomInfo(r))+'"':h===mediaColumn()?' class="video-time" title="'+esc(getFixMedia(r).title)+'"':h===rangeColumn?' class="mount-range" title="'+rangeHelp+'"':'';
   let content;
   if(h==='Tap event'){
    content=v.map(tap=>'<button type="button" class="tap-event" data-tap-line="'+tap.line+'"><span class="tap-icon" aria-hidden="true">◆</span> '+esc(tapName(tap))+'<small>'+esc(at(tap))+(tap.reference?'':' · time only')+'</small></button>').join('')||dash;
@@ -1837,9 +2069,21 @@ $('files').onchange=async e=>{
  if(id===reading){if(ok)await rememberFolder(label,null,id);else showLogLocation(label)}
 };
 // Match the raw surfer fix shown in the row. A camera target can come from an earlier fix.
-let videoCache=new WeakMap(),sourceById=null,usableVideoFixes=[],videoFolderLabel='',videoBusy=false;
+let mediaCache=new WeakMap(),sourceById=null,usableVideoFixes=[],videoFolderLabel='',mediaBusy=false;
+let pictureMode=false,pictures=[],pictureStatus='',videoStatusText='';
+const mediaColumn=()=>pictureMode?'Pic ID':'MP4 · time';
+const maxPictureGapMs=500;
+function matchPicture(utc){
+ const i=lastIndex(pictures,utc),prev=pictures[i],next=pictures[i+1];
+ const shot=next&&(!prev||next.time-utc<utc-prev.time)?next:prev;
+ if(!shot||Math.abs(shot.time-utc)>maxPictureGapMs)return null;
+ const delta=shot.time-utc;
+ const title=shot.name+' · '+(delta===0?'At fix time':Math.abs(delta)+' ms '+(delta<0?'before':'after')+' fix')+
+  (shot.assumedZone?' · No EXIF offset, assumed Brisbane time':'');
+ return {short:shot.id,full:shot.id,tapLabel:'['+shot.id+']',title};
+}
 function prepareFixVideo(){
- videoCache=new WeakMap();sourceById=null;
+ mediaCache=new WeakMap();sourceById=null;
  if(s.replay&&s.source){
   const source=sessions.find(z=>!z.replay&&z.run===s.source);
   if(source){sourceById=new Map();for(const f of source.fixes){
@@ -1852,17 +2096,22 @@ function prepareFixVideo(){
 }
 function originalVideoFix(f){
  if(!s.replay)return {session:s,f};
- if(f.video)return {session:s,f,embeddedOnly:true};
+ if(f.video&&!pictureMode)return {session:s,f,embeddedOnly:true};
  let candidates=sourceById?.get(f.id)??[];
  if(num(f.sender)!=null)candidates=candidates.filter(o=>num(o.f.sender)==null||o.f.sender===f.sender);
  if(f.xy)candidates=candidates.filter(o=>o.f.xy&&f.xy[0]===o.f.xy[0]&&f.xy[1]===o.f.xy[1]);
  return candidates.length===1?candidates[0]:null;
 }
-function getFixVideo(f){
- if(!f||f.id==null)return {short:dash,full:'',title:'No GPS fix ID.',tapLabel:'MP4 '+dash};
- if(videoCache.has(f))return videoCache.get(f);
+function getFixMedia(f){
+ if(!f||f.id==null)return {short:dash,full:'',title:'No GPS fix ID.',tapLabel:pictureMode?dash:'MP4 '+dash};
+ if(mediaCache.has(f))return mediaCache.get(f);
  const origin=originalVideoFix(f),z=origin?.session,g=origin?.f;
  const utc=origin?.embeddedOnly?null:num(g?.utc)??(num(z?.wallTimeMs)!=null&&num(z.origin)!=null&&num(g?.t)!=null?z.wallTimeMs+(g.t-z.origin):null);
+ if(pictureMode){
+  const result=(utc!=null&&matchPicture(utc))||{short:dash,full:dash,tapLabel:dash,
+   title:utc==null?'Original fix time unavailable.':'No picture within '+maxPictureGapMs/1000+' s of this fix.'};
+  mediaCache.set(f,result);return result;
+ }
  const hit=findFixVideo({utc,video:g?.video});
  const result={short:dash,full:'',title:'',tapLabel:'MP4 '+dash};
  if(hit?.overlapping){
@@ -1879,13 +2128,13 @@ function getFixVideo(f){
   result.title=!origin?'Original LTF fix unavailable. Load the folder containing the original run.':utc==null?'No recording time was logged for this fix.':videoFolderLabel?'No matching video for '+fix(f.id):'Choose a camera folder to match this fix.';
   if(videoFolderLabel)result.full=result.title;
  }
- videoCache.set(f,result);return result;
+ mediaCache.set(f,result);return result;
 }
 function renderVideoAt(f,t){
  const slider=$('fixBrowse');const ix=lastIndex(usableVideoFixes,t,u=>u.t);
  const value=String((allSessions?segments[runIndex].fixStart:0)+Math.max(0,ix));if(slider.value!==value)slider.value=value;
  slider.setAttribute('aria-valuetext',ix<0?'Before first GPS fix':fix(usableVideoFixes[ix].id));
- const out=$('fixVideo'),v=getFixVideo(f);
+ const out=$('fixVideo'),v=getFixMedia(f);
  if(out.textContent!==v.full)out.textContent=v.full;
  out.title=v.title;out.hidden=!v.full;
 }
@@ -1901,68 +2150,128 @@ const videoDB=new Promise(resolve=>{
   r.onsuccess=()=>resolve(r.result);r.onerror=r.onblocked=()=>resolve(null);
  }catch{resolve(null)}
 });
-async function storedVideoHandles(entries){
+async function storedMediaHandles(key,entries){
  const db=await videoDB;if(!db)return [];
  return new Promise((ok,fail)=>{const tx=db.transaction('settings',entries?'readwrite':'readonly'),st=tx.objectStore('settings');
-  const req=entries?st.put(entries,'recent-video-folders'):st.get('recent-video-folders');
+  const req=entries?st.put(entries,key):st.get(key);
   tx.oncomplete=()=>ok(req.result??[]);tx.onabort=tx.onerror=()=>fail(tx.error);
  });
 }
-const videoNamesKey='ltf-recent-video-folder-names';
-let videoHandles=[],videoNames=[];
-try{const saved=JSON.parse(localStorage.getItem(videoNamesKey)||'[]');if(Array.isArray(saved))videoNames=saved.filter(n=>typeof n==='string').slice(0,8)}catch{}
-function showVideoRecents(){
+const mediaHistory={
+ videos:{label:'Videos',key:'recent-video-folders',namesKey:'ltf-recent-video-folder-names',handles:[],names:[]},
+ pics:{label:'Pics',key:'ltf-recent-pic-folders',namesKey:'ltf-recent-pic-folder-names',handles:[],names:[]}
+};
+function showMediaRecents(){
  const panel=$('videoRecentPanel');panel.replaceChildren();
- const names=new Set(videoHandles.map(h=>h.name));
- const entries=[...videoHandles.map(h=>({h,n:h.name})),...videoNames.filter(n=>!names.has(n)).map(n=>({n}))].slice(0,8);
- if(!entries.length){panel.textContent='No recent video folders yet.';return}
- for(const {h,n} of entries){const b=document.createElement('button');b.type='button';b.textContent=n+(h?'':' · Choose again');b.onclick=()=>chooseVideoFolder(h);panel.append(b)}
-}
-const videoHistoryReady=storedVideoHandles().then(entries=>{if(Array.isArray(entries))videoHandles=entries.filter(h=>h?.kind==='directory').slice(0,8)}).catch(()=>{}).then(showVideoRecents);
-async function rememberVideoSource(name,h){
- await videoHistoryReady;
- videoNames=[name,...videoNames.filter(n=>n!==name)].slice(0,8);
- try{localStorage.setItem(videoNamesKey,JSON.stringify(videoNames))}catch{}
- if(h){
-  const same=await Promise.all(videoHandles.map(o=>h.isSameEntry(o).catch(()=>false)));
-  videoHandles=[h,...videoHandles.filter((_,i)=>!same[i])].slice(0,8);
-  try{await storedVideoHandles(videoHandles)}catch{}
+ for(const [kind,{handles,names,label}] of Object.entries(mediaHistory)){
+  const known=new Set(handles.map(h=>h.name));
+  const entries=[...handles.map(h=>({h,n:h.name})),...names.filter(n=>!known.has(n)).map(n=>({n}))].slice(0,8);
+  for(const {h,n} of entries){
+   const b=document.createElement('button');b.type='button';b.textContent=label+' · '+n+(h?'':' · Choose again');
+   b.onclick=()=>chooseMediaFolder(kind,h);panel.append(b);
+  }
  }
- showVideoRecents();
+ if(!panel.childElementCount)panel.textContent='No recent camera folders yet.';
+}
+const mediaHistoryReady=Promise.all(Object.values(mediaHistory).map(async entry=>{
+ try{
+  const names=JSON.parse(localStorage.getItem(entry.namesKey)||'[]');
+  if(Array.isArray(names))entry.names=names.filter(n=>typeof n==='string').slice(0,8);
+ }catch{}
+ try{
+  const handles=await storedMediaHandles(entry.key);
+  if(Array.isArray(handles))entry.handles=handles.filter(h=>h?.kind==='directory').slice(0,8);
+ }catch{}
+})).then(showMediaRecents);
+async function rememberMediaSource(kind,name,h){
+ await mediaHistoryReady;
+ const entry=mediaHistory[kind];
+ entry.names=[name,...entry.names.filter(n=>n!==name)].slice(0,8);
+ try{localStorage.setItem(entry.namesKey,JSON.stringify(entry.names))}catch{}
+ if(h){
+  const same=await Promise.all(entry.handles.map(o=>h.isSameEntry(o).catch(()=>false)));
+  entry.handles=[h,...entry.handles.filter((_,i)=>!same[i])].slice(0,8);
+  try{await storedMediaHandles(entry.key,entry.handles)}catch{}
+ }
+ showMediaRecents();
 }
 $('videoRecent').onclick=()=>{const p=$('videoRecentPanel');p.hidden=!p.hidden;$('videoRecent').setAttribute('aria-expanded',String(!p.hidden))};
-async function useVideoSource(name,handle,index){
- videoBusy=true;$('videoFolder').disabled=true;$('videoRecentPanel').inert=true;put('videoStatus','Finding videos in '+name+'…');
+function showMedia(kind){
+ pictureMode=kind==='pics';mediaCache=new WeakMap();
+ $('mediaMode').hidden=!pictures.length;$('mediaMode').value=kind;
+ put('videoStatus',pictureMode?pictureStatus:videoStatusText||'Choose a video folder to match this fix.');
+ if(a){
+  tableKey=null;setClock(clock);drawTable();
+  if(displayedTap){setDetailView(rideView);showTap(displayedTap,{redraw:true})}
+ }
+}
+$('mediaMode').onchange=e=>showMedia(e.target.value);
+function setPictureIndex(found,name,skipped=0){
+ pictures=found.sort((a,b)=>a.time-b.time||a.name.localeCompare(b.name));
+ pictureStatus=found.length+' pic'+(found.length===1?'':'s')+' in '+name+' · nearest within '+maxPictureGapMs/1000+' s'+
+  (skipped?' · '+skipped+' skipped':'')+(found.some(p=>p.assumedZone)?' · Brisbane time for photos without an offset':'');
+}
+async function loadMediaFolder(kind,name,handle,files){
+ if(mediaBusy)return;
+ mediaBusy=true;
+ for(const id of ['videoFolder','picFolder','mediaMode'])$(id).disabled=true;
+ $('videoRecentPanel').inert=true;
+ put('videoStatus','Finding '+kind+' in '+name+' and subfolders…');
  try{
-  const found=await index();linkedVideos.clear();for(const [key,value] of found)linkedVideos.set(key,value);
-  videoCache=new WeakMap();videoFolderLabel=name;
-  put('videoStatus',found.size?found.size+' video'+(found.size===1?'':'s')+' found in '+name:'No videos with recording timestamps found in '+name);
-  if(a){tableKey=null;setClock(clock);drawTable();if(displayedTap)showTap(displayedTap,{redraw:true})}
-  await rememberVideoSource(name,handle);
+  if(kind==='pics'){
+   const handles=[];
+   if(handle){
+    for await(const item of folderFiles(handle))if(/\.jpe?g$/i.test(item.handle.name))handles.push(item.handle);
+   }else{
+    for(const file of files)if(/\.jpe?g$/i.test(file.name))handles.push({getFile:()=>file});
+   }
+   const {found,skipped}=await indexPictures(handles,(done,total)=>put('videoStatus','Reading capture times · '+done+' / '+total));
+   if(!found.length){put('videoStatus','No JPEGs with capture times found in '+name+' or its subfolders.');return}
+   setPictureIndex(found,name,skipped);
+  }else{
+   const found=handle?await indexVideoFolder(handle):await indexVideoFiles(files.filter(f=>/\.(srt|mp4)$/i.test(f.name))
+    .map(file=>({name:file.name,directory:file.webkitRelativePath.split('/').slice(1,-1).map(x=>x.toLowerCase()),file,handle:{getFile:async()=>file}})));
+   linkedVideos.clear();for(const [key,value] of found)linkedVideos.set(key,value);
+   videoFolderLabel=name;
+   videoStatusText=found.size?found.size+' video'+(found.size===1?'':'s')+' found in '+name:'No videos with recording timestamps found in '+name;
+  }
+  showMedia(kind);
+  await rememberMediaSource(kind,name,handle);
  }catch(e){put('videoStatus','Could not read '+name+'. '+(e.message||''))}
- finally{videoBusy=false;$('videoFolder').disabled=false;$('videoRecentPanel').inert=false}
+ finally{
+  mediaBusy=false;
+  for(const id of ['videoFolder','picFolder','mediaMode'])$(id).disabled=false;
+  $('videoRecentPanel').inert=false;
+ }
 }
-async function chooseVideoFolder(h){
- if(videoBusy)return;
+async function chooseMediaFolder(kind,h){
+ if(mediaBusy)return;
+ const prefix=kind==='pics'?'pic':'video';
  try{
-  if(h){if(await h.requestPermission({mode:'read'})!=='granted'){put('videoStatus','Read access declined. Select Find videos in folder to choose again.');return}}
-  else{if(!window.showDirectoryPicker){$('videoFiles').click();return}
-   h=await window.showDirectoryPicker({mode:'read',id:'fm-video-folder'});}
-  await useVideoSource(h.name,h,()=>indexVideoFolder(h));
- }catch(e){if(e.name!=='AbortError')put('videoStatus','Could not open the video folder. '+e.message)}
+  if(h){if(await h.requestPermission({mode:'read'})!=='granted'){put('videoStatus','Read access declined. Select Find '+kind+' in folder to choose again.');return}}
+  else{if(!window.showDirectoryPicker){$(prefix+'Files').click();return}
+   h=await window.showDirectoryPicker({mode:'read',id:'fm-'+prefix+'-folder'});}
+  await loadMediaFolder(kind,h.name,h);
+ }catch(e){if(e.name!=='AbortError')put('videoStatus','Could not open the folder. '+e.message)}
 }
-$('videoFolder').onclick=()=>chooseVideoFolder();
-$('videoFiles').onchange=e=>{
- const all=Array.from(e.target.files);e.target.value='';if(!all.length||videoBusy)return;
- const name=all[0].webkitRelativePath.split('/')[0]||'selected folder';
- const files=all.filter(f=>/\.(srt|mp4)$/i.test(f.name)).map(file=>({name:file.name,directory:file.webkitRelativePath.split('/').slice(1,-1).map(x=>x.toLowerCase()),file,handle:{getFile:async()=>file}}));
- useVideoSource(name,null,()=>indexVideoFiles(files));
-};
+for(const [prefix,kind] of [['video','videos'],['pic','pics']]){
+ $(prefix+'Folder').onclick=()=>chooseMediaFolder(kind);
+ $(prefix+'Files').onchange=e=>{
+  const files=Array.from(e.target.files);e.target.value='';if(!files.length)return;
+  loadMediaFolder(kind,files[0].webkitRelativePath.split('/')[0]||'selected folder',null,files);
+ };
+}
 
 const savedVideoIndex=JSON.parse($('embeddedVideos').textContent);
 if(savedVideoIndex?.clips?.length){
  for(const [key,clip] of savedVideoIndex.clips)linkedVideos.set(key,clip);
- videoFolderLabel=savedVideoIndex.folder;put('videoStatus',linkedVideos.size+' videos indexed from '+videoFolderLabel+' · saved with this report');
+ videoFolderLabel=savedVideoIndex.folder;videoStatusText=linkedVideos.size+' videos indexed from '+videoFolderLabel+' · saved with this report';
+ put('videoStatus',videoStatusText);
+}
+const savedPictureIndex=JSON.parse($('embeddedPictures').textContent);
+if(savedPictureIndex?.shots?.length){
+ setPictureIndex(savedPictureIndex.shots,savedPictureIndex.folder);
+ showMedia('pics');
 }
 const embedded=JSON.parse($('embedded').textContent),recordedFolder=JSON.parse($('embeddedLogFolder').textContent);
 if(embedded.length){showSessions(embedded,embedded.length+' recorded sessions included.');if(recordedFolder)showLogLocation('',recordedFolder,null,false)}

@@ -50,6 +50,8 @@
     "LTF wave window duration (s)": "60",
     "LTF opposite-ride zoom factor": "0.7",
     "LTF away-side tolerance factor": "1.5",
+    "LTF opposite GOTOF takeoff any direction": "1",
+    "LTF opposite HS takeoff any direction": "1",
     "LTF wave ride speed threshold (km/h)": "12",
     "LTF end of wave ride speed threshold (km/h)": "4",
     "LTF end of wave ride hold (s)": "2",
