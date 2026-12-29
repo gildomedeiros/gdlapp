@@ -26,7 +26,12 @@ public final class FmService extends Service {
     static final int LTF_LEAD=57, LTF_TOLERANCE=58, LTF_WINDOW=59, LTF_OPPOSITE_ZOOM=60, LTF_AWAY_TOLERANCE=61,
         LTF_WAVE_KMH=62, LTF_GPS_AGE=63, LTF_FIRST_HS=64, LTF_RESTART_KMH=65, LTF_RESTART_MULT=66, LTF_TILT_TOLERANCE=67, LTF_USE_LEAD=68, LTF_WAVE_LEAD=69, LTF_GOTOF_COOLDOWN=70, LTF_BURST_SPEED=71, LTF_BURST_HOLD=72, LTF_SNAP_HOLD=73, LTF_ENTRY_HOLD=74, LTF_HS_KICKOFF=75, LTF_VIDEO_TAKEOFF=76, LTF_FREEZE_GPS=77, LTF_TAP_ARM=78, LTF_TAP_DISTANCE=79, LTF_RIDE_PAN=80, LTF_GOTO_OPPOSITE=81, LTF_PRESERVE_GOTO_LEAD=82,
         LTF_INTRO=83, LTF_END_SPEED=84, LTF_END_HOLD=85, LTF_POST_RIDE=86,
-        LTF_OPPOSITE_GOTOF_ANY=87, LTF_OPPOSITE_HS_ANY=88;
+        LTF_OPPOSITE_GOTOF_ANY=87, LTF_OPPOSITE_HS_ANY=88, LTF_SAME_GOTOF_ANY=89,
+        LTF_SAME_HS_ANY=90, LTF_HOLD_ANY=91, LTF_OPPOSITE_GOTOF_TAP=92,
+        LTF_OPPOSITE_HS_TAP=93, LTF_SAME_GOTOF_TAP=94, LTF_SAME_HS_TAP=95,
+        LTF_HOLD_TAP=96, LTF_OPPOSITE_GOTOF_RANGE=97, LTF_OPPOSITE_HS_RANGE=98,
+        LTF_SAME_GOTOF_RANGE=99, LTF_SAME_HS_RANGE=100, LTF_HOLD_RANGE=101,
+        LTF_SAME_GOTOF_REF=102, LTF_SAME_HS_REF=103, LTF_HOLD_REF=104;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
@@ -45,7 +50,15 @@ public final class FmService extends Service {
         "LTF lead distance (m)","LTF pan aim tolerance (m)","LTF wave window duration (s)","LTF opposite-ride zoom factor","LTF away-side tolerance factor",
         "LTF wave ride speed threshold (km/h)","LTF GPS max age (ms)","LTF first HS pan speed on speed takeoff (× sidereal)","LTF range-based HS speed (km/h at the surfer)","LTF range-based HS speed multiplier","LTF tilt tolerance (deg)","LTF enable lead before takeoff","LTF enable lead after takeoff","LTF GOTOF cooldown (s)","LTF burst start speed (km/h)","LTF speed-triggered burst hold (s)","LTF snap on burst hold (s)","LTF aim-entry burst hold (s)","LTF HS kickoff period (s)","LTF start recording only at takeoff or tap","LTF freeze GPS coordinates","LTF tap armed duration (s)","LTF tap takeoff distance (m)","Pan after takeoff","GOTOF ride direction","LTF preserve lead across GOTOF resets",
         "LTF intro distance (m)","LTF end of wave ride speed threshold (km/h)","LTF end of wave ride hold (s)","LTF post wave ride no lead duration (s)",
-        "LTF opposite GOTOF takeoff any direction","LTF opposite HS takeoff any direction"};
+        "LTF opposite GOTOF takeoff any direction", "LTF opposite HS takeoff any direction",
+        "LTF same GOTOF takeoff any direction", "LTF same HS takeoff any direction",
+        "LTF Hold pan takeoff any direction", "LTF opposite GOTOF tap rule",
+        "LTF opposite HS tap rule", "LTF same GOTOF tap rule",
+        "LTF same HS tap rule", "LTF Hold pan tap rule",
+        "LTF opposite GOTOF tap range rule", "LTF opposite HS tap range rule",
+        "LTF same GOTOF tap range rule", "LTF same HS tap range rule",
+        "LTF Hold pan tap range rule", "LTF same GOTOF tap X reference",
+        "LTF same HS tap X reference", "LTF Hold pan tap X reference"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
@@ -53,7 +66,11 @@ public final class FmService extends Service {
         Integer.toString(LiveGpsFilter.DEFAULT_PAN_LEAD_M),Integer.toString(LiveFraming.DEFAULT_SHOT_WIDTH_M),
         "20","bands","40","1.648",CameraSettings.DEFAULT_BANDS,ZoomMapping.DEFAULT,"[1.0]","10","5","false","1.1","2",VideoInput.CANON.label,
         Integer.toString(LiveGpsFilter.DEFAULT_JUMP_CUTOFF_KMH),Integer.toString(LiveGpsFilter.DEFAULT_WAVE_RIDE_THRESHOLD_KMH),"1","3","10","0","6","30",
-        "60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M),"7","0.5","5","12","3","30","15","1.5","60","0.7","1.5","12","2000","800","9","1.1","0.5","true","1","2","-1","6","6","0","3","0","0","5","1.0","HS_SAME","0","0","50","4","2","30","1","1"};
+        "60",Double.toString(LiveGpsFilter.DEFAULT_REVERSAL_TOLERANCE_M),"7","0.5","5","12","3","30","15","1.5","60","0.7","1.5","12","2000","800","9","1.1","0.5","true","1","2","-1","6","6","0","3","0","0","5","1.0","HS_SAME","0","0","50","4","2","30",
+        "1", "1", "1", "1", "1",
+        "M5", "M5", "X", "X", "X",
+        "R1", "R1", "R1", "R1", "R1",
+        "AUTO", "AUTO", "AUTO"};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -2011,11 +2028,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Disable tilt motor must be true or false");
     }
 
-    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_OPPOSITE_HS_ANY; }
-
-    static Gpf.SpeedRules ltfSpeedRules(String[] values) {
-        return new Gpf.SpeedRules("1".equals(values[LTF_OPPOSITE_GOTOF_ANY]),"1".equals(values[LTF_OPPOSITE_HS_ANY]));
-    }
+    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_HOLD_REF; }
 
     static String ltfSettingsBlock(String[] values) {
         try {
@@ -2027,7 +2040,7 @@ public final class FmService extends Service {
             validateLtfField(values,LTF_TAP_DISTANCE);
             validateLtfField(values,LTF_RIDE_PAN);
             validateLtfField(values,LTF_GOTO_OPPOSITE);
-            for(int i=LTF_PRESERVE_GOTO_LEAD;i<=LTF_OPPOSITE_HS_ANY;i++) validateLtfField(values,i);
+            for(int i=LTF_PRESERVE_GOTO_LEAD;i<=LTF_HOLD_REF;i++) validateLtfField(values,i);
             if(!Double.isFinite(number(values,LTF_AWAY_TOLERANCE)*number(values,LTF_TOLERANCE)))
                 return KEYS[LTF_AWAY_TOLERANCE]+" must yield a finite tolerance";
             return "";
@@ -2044,13 +2057,16 @@ public final class FmService extends Service {
         } catch(IllegalArgumentException invalid) { return invalid.getMessage(); }
     }
     private static void validateLtfField(String[] values,int index) {
+        if(index>=LTF_OPPOSITE_GOTOF_ANY && index<=LTF_HOLD_REF) {
+            LtfRulePair.validate(values,index);
+            return;
+        }
         if(index==LTF_RIDE_PAN) {
             try { Gpf.RidePan.valueOf(values[index]); }
             catch(IllegalArgumentException invalid) { throw new IllegalArgumentException(KEYS[index]+" must be HS_SAME, HS_OPPOSITE, GOTOF or HOLD"); }
             return;
         }
-        if(index==LTF_PRESERVE_GOTO_LEAD || index==LTF_GOTO_OPPOSITE || index==LTF_WAVE_LEAD || index==LTF_VIDEO_TAKEOFF || index==LTF_FREEZE_GPS
-                || index==LTF_OPPOSITE_GOTOF_ANY || index==LTF_OPPOSITE_HS_ANY) {
+        if(index==LTF_PRESERVE_GOTO_LEAD || index==LTF_GOTO_OPPOSITE || index==LTF_WAVE_LEAD || index==LTF_VIDEO_TAKEOFF || index==LTF_FREEZE_GPS) {
             if(!"0".equals(values[index]) && !"1".equals(values[index]))
                 throw new IllegalArgumentException(KEYS[index]+" must be 0 or 1");
             return;
@@ -2459,8 +2475,7 @@ public final class FmService extends Service {
             age,number(values,LIVE_MIN_RANGE),liveJumpCutoff(values),number(values,LTF_WAVE_KMH),
             ()->controls.get().side(),log);
         gps.liveStages(stages);
-        var speedRules=ltfSpeedRules(values);
-        if(run==null) gps.configureSpeedRules(speedRules);
+        if(run==null) gps.configureRules(LtfRulePair.read(values));
         gps.configureTap(Math.round(1000*number(values,LTF_TAP_ARM)),number(values,LTF_TAP_DISTANCE));
         double wideFactor=number(values,LTF_OPPOSITE_ZOOM);
         boolean freezeLiveGps=run==null && "1".equals(values[LTF_FREEZE_GPS]);
@@ -2488,8 +2503,10 @@ public final class FmService extends Service {
             "snapOnBurstHoldMs",photos?Math.round(number(values,LTF_SNAP_HOLD)*1000):null,
             "aimEntryBurstHoldMs",photos?Math.round(number(values,LTF_ENTRY_HOLD)*1000):null,
             "ridePan",ridePan.name(),"gotoOpposite",oppositeGoto,"rideBranch",controls.get().branch(),"preserveLeadAcrossGotoResets",preserveGotoLead,
-            "oppositeGotofTakeoffAnyDirection",speedRules.oppositeGotof(),"oppositeHsTakeoffAnyDirection",speedRules.oppositeHs(),
-            "anyDirection",gps.anyDirection(controls.get()),
+            "oppositeGotofTakeoffAnyDirection","1".equals(values[LTF_OPPOSITE_GOTOF_ANY]),"oppositeHsTakeoffAnyDirection","1".equals(values[LTF_OPPOSITE_HS_ANY]),
+            "sameGotofTakeoffAnyDirection","1".equals(values[LTF_SAME_GOTOF_ANY]),"sameHsTakeoffAnyDirection","1".equals(values[LTF_SAME_HS_ANY]),
+            "holdPanTakeoffAnyDirection","1".equals(values[LTF_HOLD_ANY]),
+            "anyDirection",gps.rulesFor(controls.get()).anyDirection(),"takeoffSettings",gps.ruleSummary(controls.get()),
             "leadDistanceM",lead,"useLead",useLead,"enableLeadAfterTakeoff",waveLead,"initialSide",side,"toleranceM",tolerance,"awayToleranceFactor",awayFactor,"windowMs",window,
             "waveThresholdKmh",number(values,LTF_WAVE_KMH),"oppositeZoomFactor",wideFactor,"gpsMaxAgeMs",age,
             "gotoTrigger","reference_displacement","gotoCooldownMs",gotoCooldownMs,"tiltToleranceDeg",tiltToleranceDeg,"firstHsSidereal",speeds.first(),
@@ -4058,6 +4075,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Enter a valid "+KEYS[index]);
     }
     static void validateEditedField(String[] values,int index) {
+        if(index>=LTF_OPPOSITE_GOTOF_ANY && index<=LTF_HOLD_REF) { validateLtfField(values,index); return; }
         if(index>=GPG2_FIRST && index<=GPG2_LAST) gpg2Config(values);
         switch(index) {
             case 0,4 -> {
@@ -4065,8 +4083,7 @@ public final class FmService extends Service {
             }
             case 1,2,5 -> port(values,index);
             case 3,10,11,20 -> number(values,index);
-            case LTF_FIRST_HS,LTF_BURST_SPEED,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD,LTF_HS_KICKOFF,LTF_VIDEO_TAKEOFF,LTF_FREEZE_GPS,LTF_TAP_ARM,LTF_TAP_DISTANCE,LTF_RIDE_PAN,LTF_GOTO_OPPOSITE,LTF_PRESERVE_GOTO_LEAD,LTF_INTRO,LTF_END_SPEED,LTF_END_HOLD,LTF_POST_RIDE,
-                 LTF_OPPOSITE_GOTOF_ANY,LTF_OPPOSITE_HS_ANY -> validateLtfField(values,index);
+            case LTF_FIRST_HS,LTF_BURST_SPEED,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD,LTF_HS_KICKOFF,LTF_VIDEO_TAKEOFF,LTF_FREEZE_GPS,LTF_TAP_ARM,LTF_TAP_DISTANCE,LTF_RIDE_PAN,LTF_GOTO_OPPOSITE,LTF_PRESERVE_GOTO_LEAD,LTF_INTRO,LTF_END_SPEED,LTF_END_HOLD,LTF_POST_RIDE -> validateLtfField(values,index);
             case PR_DISTANCE,PR_DELAY,PR_WAVE_WINDOW -> recoverySetting(values,index);
             case LIVE_GPS_REVERSAL_TOLERANCE -> reversalTolerance(values);
             case LIVE_GPS_JUMP_KMH -> liveJumpCutoff(values);

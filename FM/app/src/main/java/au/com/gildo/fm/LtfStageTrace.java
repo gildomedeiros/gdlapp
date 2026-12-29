@@ -36,7 +36,7 @@ final class LtfStageTrace {
             String rule=switch(name) {
                 case "ltf_tap_distance" -> switch(row.optString("decision")) {
                     case "takeoff" -> "REF-START";
-                    case "furthest from pivot" -> "REF-UPDATE";
+                    case "furthest from pivot", "advance reference" -> "REF-UPDATE";
                     default -> "REF-WAIT";
                 };
                 case "ltf_tap_armed" -> "TAP-01";

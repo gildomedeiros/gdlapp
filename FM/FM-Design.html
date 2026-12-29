@@ -41,6 +41,29 @@
 </style>
 <style>body{font:16px/1.55 system-ui;color:#172827;background:#f5f8f7;margin:24px}main{max-width:1100px;margin:auto}h1{margin-bottom:0}h2{margin-top:32px}table{width:100%;border-collapse:collapse;background:white}th,td{padding:10px 13px;border:1px solid #d9e3e0;text-align:left;vertical-align:top}th{background:#e6efed}tr:nth-child(even) td{background:#f7faf9}.flow{overflow:auto}.flow table{min-width:690px}.flow td:nth-child(4){width:45%;background:#edf5f2}.axis-flow table{min-width:1070px}.axis-flow td:nth-child(4),.axis-flow td:nth-child(5){width:26%;background:#edf5f2}li+li{margin-top:6px}.gti-commands{margin:8px 0;padding-left:24px}.gti-commands code{white-space:nowrap}.ref{font:600 .78rem system-ui;color:#245b52;white-space:nowrap;margin-right:.4em}.component-figure{margin:1rem 0;background:#fff;border:1px solid #d9e3e0;border-radius:8px;overflow:hidden}.component-figure figcaption{padding:.65rem .9rem;border-bottom:1px solid #e6efed;color:#304d46}.component-scroll{overflow:auto}.component-scroll svg{display:block;width:100%;min-width:56rem;height:auto}.component-scroll svg a:hover text,.component-scroll svg a:focus text{text-decoration:underline}.gp-rules table{min-width:1080px;table-layout:fixed}.gp-rules th:nth-child(1){width:4%}.gp-rules th:nth-child(2){width:20%}.gp-rules th:nth-child(3){width:31%}.gp-rules th:nth-child(4){width:21%}.gp-rules td:nth-child(4){width:auto;background:inherit}.gp-rules code{overflow-wrap:anywhere}</style></head>
 <body><main><h1>FM Design</h1>
+<section class="ltf-intro" aria-labelledby="ltf-174">
+<h2 id="ltf-174">FM 0.1.174 · LTF takeoff rules</h2>
+<p><strong>Configure these rules in FM-settings.json before starting LTF.</strong> Both directions in a row share settings. Switching the live pan mode selects that pair’s saved rules. A change of pair or starting side while armed starts a fresh measurement on the next usable fix. The original tap remains available for the GOTOF hold.</p>
+<table aria-label="FM 0.1.174 defaults"><thead><tr><th>Group and S05 pair</th><th>JSON key prefix</th><th>tap rule</th><th>tap range rule</th><th>tap X reference</th><th>takeoff any direction</th></tr></thead>
+<tbody>
+<tr><th>GRP1 · 03 / 04</th><td>LTF opposite HS</td><td>M5</td><td>R1</td><td>—</td><td>1</td></tr>
+<tr><th>GRP1 · 09 / 10</th><td>LTF opposite GOTOF</td><td>M5</td><td>R1</td><td>—</td><td>1</td></tr>
+<tr><th>GRP2 · 01 / 02</th><td>LTF same HS</td><td>X</td><td>R1</td><td>AUTO</td><td>1</td></tr>
+<tr><th>GRP2 · 05 / 06</th><td>LTF same GOTOF</td><td>X</td><td>R1</td><td>AUTO</td><td>1</td></tr>
+<tr><th>GRP3 · 07 / 08</th><td>LTF Hold pan</td><td>X</td><td>R1</td><td>AUTO</td><td>1</td></tr>
+</tbody></table>
+<p>Join a prefix and column heading with one space, for example <code>"LTF opposite HS tap rule": "M5"</code>. The <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02">NS02 simulator</a> lets you test the rules without editing the file.</p>
+<ul>
+<li><strong>GRP1</strong> supports M1–M5. For CW → ACW, M5 saves the most CW GPS bearing since the tap, then looks for ACW movement from that line. ACW → CW mirrors it.</li>
+<li><strong>GRP2 and GRP3</strong> support S, M1–M4 and X. X with AUTO looks for movement in the pre-takeoff direction from the opposite extreme. CW or ACW explicitly selects the extreme to save. The measured return is in the opposite direction.</li>
+<li><strong>Tap distance</strong> uses <code>LTF tap takeoff distance (m)</code>. M1 measures new movement from the extreme offset relative to the held aim. M2 checks the position beyond the aim after a step in the test direction. M3 also requires a crossing. M1–M3 use the measured heading after pan stops. M4 measures a single step from the previous GPS bearing.</li>
+<li><strong>R1</strong> allows any range change. <strong>R2</strong> also requires a closer fix than the previous one. S retains the maximum-range reference and always requires R2.</li>
+<li><strong>Speed first.</strong> Above <code>LTF wave ride speed threshold (km/h)</code>, 1 accepts any direction to start or renew, including a paddle-out. At 0 the pre-takeoff side starts and the ride side renews. Hold uses the pre-takeoff side for both. With no speed takeoff, an armed tap can still qualify on that fix.</li>
+</ul>
+<h3>What stays the same</h3>
+<p>In SNAP ON GTI mode, tapping requests the burst immediately and suspends GOTOF while armed. Takeoff starts or continues ride capture. Before and after lead settings, intro, post-ride tracking, Hold pan, kickoff, video, tilt, zoom and early cancellation retain their rules. A different triggering fix can change timing. A speed takeoff while armed still uses the first HS speed setting and skips the tap-distance GOTOF hold.</p>
+<p><a href="FM-0.1.174-debug.apk">FM 0.1.174 APK</a> · <a href="FM%20Pending%20Changes.md">Release notes</a> · <a href="LTF%20Wave%20Ride%20Logic.html#lifecycle">Ride timing</a></p>
+</section>
 <section class="ltf-intro" aria-labelledby="ltf-173">
 <h2 id="ltf-173">FM 0.1.173 · First HS pan speed</h2>
 <p>Set <strong>LTF first HS pan speed on speed takeoff (× sidereal)</strong> to <strong>0</strong> to use the same range calculation as a tap-distance takeoff. The factory default stays at <strong>800</strong>. FM ignores the retired key <code>LTF first HS pan speed (× sidereal)</code>.</p>

@@ -11,7 +11,7 @@ public class LtfSettingsTest {
         cached[go]=cached[hs]="0";
         var fields=new JSONObject().put("Custom field","keep");
         var values=SettingsFile.decode(fields,cached);
-        assertEquals(new Gpf.SpeedRules(true,true),FmService.ltfSpeedRules(values));
+        for(var config:LtfRulePair.read(values).values()) assertTrue(config.anyDirection());
         assertTrue(SettingsFile.upgradeSettingsFields(fields,values));
         assertEquals("keep",fields.getString("Custom field"));
         assertEquals("1",fields.get("LTF opposite GOTOF takeoff any direction"));
@@ -22,7 +22,8 @@ public class LtfSettingsTest {
             FmService.validateEditedField(edited,i);
             var saved=SettingsFile.readSnapshot(fields,values).withValues(edited).document();
             var restored=SettingsFile.fromDocument(SettingsFile.parseDocument(SettingsFile.encode(saved)),values);
-            assertEquals(new Gpf.SpeedRules(i!=go,i!=hs),FmService.ltfSpeedRules(restored.values()));
+            for(var pair:LtfRulePair.values())
+                assertEquals(i!=pair.speed,LtfRulePair.read(restored.values()).get(pair).anyDirection());
             for(String bad:new String[]{"-1","2","true","1.0",""}) {
                 edited[i]=bad;
                 assertThrows(IllegalArgumentException.class,()->FmService.validateEditedField(edited,i));

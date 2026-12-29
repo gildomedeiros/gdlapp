@@ -344,10 +344,6 @@ public final class MainActivity extends Activity {
         for(int index=FmService.GPG2_FIRST;index<=FmService.GPG2_LAST;index++) addSetting(settingsPanel,values,index);
         for(int index=FmService.LTF_LEAD;index<=FmService.LTF_TILT_TOLERANCE;index++) {
             addSetting(settingsPanel,values,index);
-            if(index==FmService.LTF_WAVE_KMH) {
-                addSetting(settingsPanel,values,FmService.LTF_OPPOSITE_GOTOF_ANY);
-                addSetting(settingsPanel,values,FmService.LTF_OPPOSITE_HS_ANY);
-            }
             if(index==FmService.LTF_TOLERANCE) addSetting(settingsPanel,values,FmService.LTF_GOTOF_COOLDOWN);
             if(index==FmService.LTF_LEAD) {
                 ltfDefaultLead=new CheckBox(this);
@@ -1587,9 +1583,8 @@ public final class MainActivity extends Activity {
     }
 
     private EditText addSetting(LinearLayout root,String[] values,int index) {
-        boolean speedRule=index==FmService.LTF_OPPOSITE_GOTOF_ANY||index==FmService.LTF_OPPOSITE_HS_ANY;
-        boolean binary=index==FmService.LTF_WAVE_LEAD||index==FmService.LTF_PRESERVE_GOTO_LEAD||speedRule;
-        String hint=speedRule?" (1 = any direction for start and renewal, 0 = directional)":binary?" (1 = on, 0 = off)":"";
+        boolean binary=index==FmService.LTF_WAVE_LEAD||index==FmService.LTF_PRESERVE_GOTO_LEAD;
+        String hint=binary?" (1 = on, 0 = off)":"";
         if(index==FmService.LTF_FIRST_HS) hint=" (0 = range-based, 128–800 = fixed)";
         TextView caption=text(root,settingLabel(index)+hint,14);
         EditText input=new EditText(this);

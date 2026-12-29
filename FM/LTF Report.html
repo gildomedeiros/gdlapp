@@ -474,7 +474,7 @@ const receptionHeaders=Object.keys(receptionFields),receptionKeys=Object.values(
 const receptionValues=f=>receptionKeys.map(key=>num(f[key])??'—');
 const point=(a,b)=>num(a)!==null&&num(b)!==null&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null;
 function geometry(s,i){if(!Array.isArray(s)||[s[i],s[i+1]].some(v=>v==null||String(v).trim()===''))return null;return point(Number(s[i]),Number(s[i+1]));}
-const safeFields=('packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal hsSpeedMode speedReason baselineKmh takeoffSource waveWindowId encoderCount encoderReadMs headingDeg aimBearingDeg surferRangeM appliedMultiplier referencePacket displacementM displacementSide eligibility decision aimSourcePacket remainingM action selectionId decisionPacket tapMs changeElapsedMs previousLeadM selectedLeadM previousUseLead enableLeadAfterTakeoff previousEnableLeadAfterTakeoff previousSide previousSignedLeadM panUnderway activeSignedLeadM heightM previousM tapPacket rangeM readMs targetCount fromCount branch ridePan oppositeGoto gotoOpposite effectiveSide confirmedAtMs cooldownRemainingMs elapsedSinceStopMs gotoCooldownMs').split(' ');
+const safeFields=('takeoffSettings testSide referenceType tapRule rangeRule heldAimDeg crossedAim packet mode target signedGapM signedLeadM useLead aimLatitude aimLongitude rideSide gotoToleranceM sentMs replyMs confirmed active untilMs direction selectedSide groundKmh timer pending side reason phase count remainingCounts noProgressMs misses axis stopped activeMoveSide extendsActivePan samples period hsSidereal hsSpeedMode speedReason baselineKmh takeoffSource waveWindowId encoderCount encoderReadMs headingDeg aimBearingDeg surferRangeM appliedMultiplier referencePacket displacementM displacementSide eligibility decision aimSourcePacket remainingM action selectionId decisionPacket tapMs changeElapsedMs previousLeadM selectedLeadM previousUseLead enableLeadAfterTakeoff previousEnableLeadAfterTakeoff previousSide previousSignedLeadM panUnderway activeSignedLeadM heightM previousM tapPacket rangeM readMs targetCount fromCount branch ridePan oppositeGoto gotoOpposite effectiveSide confirmedAtMs cooldownRemainingMs elapsedSinceStopMs gotoCooldownMs').split(' ');
 const tapFields=['receivedMs','referenceReceivedMs','tapReceivedMs','armedTapReceivedMs','source','eventType','eventNumber','bootId','deviceId','outcome','opened','thresholdM','sidewaysM','previousRangeM','referenceRangeM','inward'];
 const pick=(o,ks)=>Object.fromEntries(ks.filter(k=>o[k]!=null && ['number','boolean','string'].includes(typeof o[k])).map(k=>[k,o[k]]));
 // FM derives counts/second from pan CPR, HS rate and the sidereal day.
@@ -759,7 +759,13 @@ function eventLabel(e){return eventNames[e.k]??e.k.replace(/_/g,' ')}
 function referenceText(e){return 'GPS '+fix(e.packet)+' · '+e.decision+(e.referencePacket==null?'':' · from '+fix(e.referencePacket)+' · '+metre(e.displacementM)+' ('+e.displacementSide+') · threshold '+metre(e.gotoToleranceM))+' · aim from '+fix(e.aimSourcePacket)}
 function eventInfo(e){const v=[];
  if(e.k==='ltf_lora_event')v.push([e.eventType,e.eventNumber!=null?'#'+e.eventNumber:'',e.outcome].filter(Boolean).join(' · '));
- if(e.k==='ltf_tap_distance')v.push(e.decision,num(e.sidewaysM)==null?'':e.sidewaysM.toFixed(2)+' m toward selected side');
+ if(e.takeoffSettings)v.push(e.takeoffSettings);
+ if(e.k==='ltf_tap_distance'){
+  const sign=e.testSide??e.selectedSide;
+  v.push(e.decision);
+  if(num(e.sidewaysM)!=null)v.push(Math.abs(e.sidewaysM).toFixed(2)+' m '+(e.sidewaysM===0?'on reference':side(Math.sign(e.sidewaysM)*sign)));
+  if(num(e.heldAimDeg)!=null)v.push('Held aim '+e.heldAimDeg.toFixed(2)+'°');
+ }
  if(e.k==='ltf_takeoff')v.push(e.opened?'Ride opened':'Ride already open');
  if(e.referencePacket!=null&&num(e.referenceReceivedMs)!=null&&num(e.receivedMs)!=null){
   v.push('From '+fix(e.referencePacket)+' at '+stamp(e.referenceReceivedMs-a.origin)+' · '+((e.receivedMs-e.referenceReceivedMs)/1000).toFixed(3)+' s since reference');
@@ -1306,7 +1312,9 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   if(ride){ref=tap.reference;refId=ref.id}
   else if(e){
    ref=check.ref;refId=e.referencePacket;
-   if(num(e.sidewaysM)!=null&&Math.abs(e.selectedSide)===1)loggedSideways=e.selectedSide*e.sidewaysM;
+   // M1–M3 use aim offsets. Keep their rule progress separate from GPS-to-GPS displacement.
+   const testSide=e.testSide??e.selectedSide;
+   if(!['M1','M2','M3'].includes(e.tapRule)&&num(e.sidewaysM)!=null&&Math.abs(testSide)===1)loggedSideways=testSide*e.sidewaysM;
   }else if(post){ref=finalRef;refId=finalRefId}
   else if(f===tap.reference){ref=f;refId=f.id}
   const fromPrevious=tapDisplacement(previous,f),fromRef=tapDisplacement(ref,f,loggedSideways);

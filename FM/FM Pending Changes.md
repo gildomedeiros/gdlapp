@@ -2,11 +2,17 @@
 
 ## Pending
 
-### Next build · LTF takeoff settings
+- Field-check 0.1.174 on the phone, mount and camera. Compare tap-distance and speed starts, lead at takeoff, burst continuity and ride end.
 
-- [ ] **Configure five pairs in `FM-settings.json`.** Each CW/ACW pair shares a tap rule, a range rule and a speed direction setting. Configure the five pairs independently before starting LTF. Keep these rules out of the FM UI, including the two GRP1 speed controls currently in Settings. Keep live pan and lead controls. The [HTML simulator](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02) remains interactive.
+## FM 0.1.174 · Built 30 December 2026
 
-| Group | NS05 pair | Proposed JSON tap rule key | Tap default | Range default | Any direction |
+[Signed debug APK](FM-0.1.174-debug.apk) · [Design and JSON settings](FM-Design.html#ltf-174) · [Interactive simulator](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02) · [Wave ride logic](LTF%20Wave%20Ride%20Logic.html#lifecycle)
+
+### What changed
+
+Live LTF now chooses tap and speed rules from the selected ride mode. Five mirrored CW/ACW pairs have independent settings in `FM-settings.json`. Edit them before starting LTF. The two existing opposite-mode speed switches have moved out of the FM Settings screen. Existing values are retained. Missing keys take the defaults below.
+
+| Group | S05 pair | JSON tap rule key | Tap default | Range default | Any direction |
 | --- | --- | --- | --- | --- | --- |
 | GRP1 · Opposite HS | 03 / 04 | `LTF opposite HS tap rule` | M5 | R1 | 1 |
 | GRP1 · Opposite GOTOF | 09 / 10 | `LTF opposite GOTOF tap rule` | M5 | R1 | 1 |
@@ -14,31 +20,28 @@
 | GRP2 · Same GOTOF | 05 / 06 | `LTF same GOTOF tap rule` | X | R1 | 1 |
 | GRP3 · Hold pan | 07 / 08 | `LTF Hold pan tap rule` | X | R1 | 1 |
 
-**Default behaviour.** S03 checks speed first. Above `LTF wave ride speed threshold (km/h)`, a qualifying fix can open a ride before a turn or tap-distance threshold is reached. R1 and R2 apply only to tap distance. If speed does not qualify while armed, check tap distance on the same fix. The selected ride pan stays unchanged.
+- **S02 · Tap distance.** GRP1 offers M1–M5. M5 measures ACW from the most CW bearing since tap for CW → ACW, mirrored for ACW → CW. GRP2 and GRP3 offer S, M1–M4 and X. X defaults to `AUTO`, measuring CW from the most ACW bearing for CW before takeoff, mirrored for ACW. Choose `CW` or `ACW` to fix the reference side. M5 and X use GPS bearings independently of lead and camera aim.
+- **Range.** R1 allows increasing, decreasing or unchanged distance from the pivot. R2 also requires a closer fix than the previous one. S retains the 0.1.173 maximum-range test and always requires R2. All modes use `LTF tap takeoff distance (m)`.
+- **S03 · Speed.** Above `LTF wave ride speed threshold (km/h)`, any direction can start or renew a ride by default. A fast paddle-out can qualify. Set a pair to `0` to check the pre-takeoff side for opening and the ride side for renewal. Hold uses the pre-takeoff side for both. Speed takes priority. If it fails while armed, FM checks tap distance on the same fix. R1 and R2 only affect tap distance.
+- **Analysis.** `LtfTapRules.java` and `LtfSpeedRules.java` evaluate the two paths separately. Session and decision logs identify the pair, tap rule, range, reference, speed setting and trigger. Recorded playback retains the previous rules.
 
-### Implementation and verification
+### What stays the same
 
-- [x] **S03 · Opposite mode speed defaults in the simulator.** Keep both `LTF opposite GOTOF takeoff any direction` and `LTF opposite HS takeoff any direction` at the existing default of `1`. The simulator shows both settings together for GRP1 and highlights the active one. They work independently. Speed must exceed the threshold. At 0 the pre-takeoff direction starts a ride and the ride direction renews it. At 1 either operation accepts any direction. A failed speed check leaves the armed tap test eligible on the same fix. [Compare marked GPS steps in the proposed simulator](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02).
+**Timing can change.** A different fix can open or renew the ride. This can move the start of ride framing and capture, or extend their duration. The initial Heltec tap still requests the picture burst immediately in SNAP ON GTI mode.
 
-- [ ] **S03 · Extract speed decisions from `Gpf.java` into `LtfSpeedRules.java`.** Evaluate GPS step eligibility, speed strictly above the threshold, direction from consecutive bearings and the selected pair’s any-direction setting. Use the pre-takeoff side for opening and the ride side for renewal when directional checks apply.
-  - Return `IGNORE`, `OPEN_RIDE` or `RENEW_RIDE`. On `IGNORE`, an armed tap can still qualify on the same fix. On `OPEN_RIDE`, speed wins and the fix opens the ride once.
-  - Keep both rule modules independent. `Gpf.java` coordinates the checks, updates the ride window and preserves the separate pan and zoom timers. `LtfStages.java` keeps early ride cancellation. R1 and R2 apply only to tap distance.
-  - **Tests.** Check opening and renewal across all ten modes with each speed setting at `0` and `1`. Include CW, ACW, straight in and out, threshold equality, a previous fix inside minimum range and simultaneous speed and tap-distance triggers.
+| Stage or feature | Behaviour retained from FM 0.1.173 |
+| --- | --- |
+| S00 · Intro and S01 · Normal tracking | Intro uses zero lead. S01 uses the configured pre-takeoff lead. Live lead and pan controls remain available. |
+| S02 · Heltec tap | Request pan Stop and suspend GOTOF while armed. The tap burst and arming timers run independently. Expiry without takeoff returns to S01. |
+| S04–S05 · Picture bursts | Takeoff starts a burst or continues the same shutter press. Ride end releases the shutter once all independent holds have expired. The optional burst-speed and aim-entry triggers keep their own rules. |
+| Video | With `LTF start recording only at takeoff or tap = 1`, a tap or takeoff requests a clip. Takeoff continues an armed clip. Ride end or arming expiry without takeoff requests Stop. Continuous recording keeps its existing behaviour. |
+| Ride lead and Hold pan | The post-takeoff lead switch applies independently in the ride direction. Hold pan keeps a fixed heading and ignores lead. |
+| GOTOF | A tap-distance takeoff with positive pre-lead can hold the heading between the original tap and camera aim lines. Frozen-area resets, lead preservation and release conditions stay the same. A speed takeoff while armed skips this hold. |
+| HS | Tap-distance starts and restarts use range. A speed start, including one while armed, uses the first-speed setting. Zero selects range-based speed. Kickoff and motor stop rules remain in force. |
+| Ride end and S06 | The ride deadline and early slowdown cancellation rules remain in force. S06 uses zero lead until timeout, a new tap or a speed takeoff. S01 restores the pre-takeoff lead. |
+| Tilt and zoom | Tilt control and the separate opposite-direction zoom timer retain their own rules. |
 
-- [ ] **S03 · Extend any-direction speed settings to GRP2 and GRP3 in FM.** The proposed simulator now includes these controls. Default each to `1` for speed takeoff and ride renewal above `LTF wave ride speed threshold (km/h)`. At `0`, both checks require the selected pre-takeoff direction in these groups. Keep the tap-distance fallback and ride pan unchanged.
-  - [GRP2 · Same direction](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#GRP2-NS02-X) uses independent `LTF same GOTOF takeoff any direction` and `LTF same HS takeoff any direction` settings.
-  - [GRP3 · Hold pan](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#GRP3-NS02-X) uses one `LTF Hold pan takeoff any direction` setting for both CW and ACW. Keep the camera heading fixed throughout the ride.
-
-- [ ] **S02 · Make the [E-card tap-distance rules](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#tap-takeoff-diagrams) modular by S05 ride selection.** Extract the decision from `Gpf.evaluateArmedFix()` into `LtfTapRules.java`. Return `WAIT`, `UPDATE_REFERENCE` or `TAKEOFF`.
-  - **Proposed groups.** Use the [NS02 simulator](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02) and [grouped NS05 table](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS05) for the next design. Keep the existing S05 numbers from `AimOptions.branch()` for comparison. These defaults are pending implementation.
-  - **Ride mode changes.** When the user switches ride modes, apply the saved settings for the selected pair. For X, use the saved reference choice for that pair.
-  - **GRP1 · Opposite direction.** GRP1-NS05-03, GRP1-NS05-04, GRP1-NS05-09 and GRP1-NS05-10 offer M1–M5. Default to **GRP1-NS02-M5 · Automatic turning point**. CW → ACW tracks the most CW fix since tap and measures ACW from that bearing. ACW → CW mirrors this. The selected directions determine the turning point automatically.
-  - **GRP2 · Same direction.** GRP2-NS05-01, GRP2-NS05-02, GRP2-NS05-05 and GRP2-NS05-06 offer GRP2-NS02-S, GRP2-NS02-M and **GRP2-NS02-X · Most CW or ACW position** (default). Ride pan uses the selected HS or GOTOF direction.
-  - **GRP3 · Hold pan.** GRP3-NS05-07 and GRP3-NS05-08 share the GRP2 tap-distance tests. Offer GRP3-NS02-S, GRP3-NS02-M and **GRP3-NS02-X · Most CW or ACW position** (default). Hold the heading throughout the ride. S03 handles speed takeoff independently for all groups.
-  - **Shared tests.** S preserves the current maximum-range GPS reference and requires a closer fix. M offers M1–M4 in GRP2 and GRP3. X lets the user choose the most CW or ACW bearing since tap. Initially measure CW from the most ACW fix for CW before takeoff, mirrored for ACW. M and X default to R1 (any range change), with R2 (closer than the previous fix) selectable. Keep `LTF tap takeoff distance (m)` for all ten modes.
-  - **Shared measurements.** Keep the original tap fix separate from the running reference. Compute ranges, bearings and signed sideways distances from the physical pivot. M5 and X use the bearing of the saved fix independently of camera aim and lead.
-  - Keep S03 speed priority, arming, reference resets, logging, ride timing, pan and capture outside the tap rule module. Log the selected pair and effective tap, range, reference and speed settings for replay.
-  - **Tests.** Cover all ten modes, both directions, threshold equality, range changes and simultaneous speed and distance triggers. Compare S against FM 0.1.173. Verify that GRP2 and GRP3 make the same takeoff decision for identical settings and paths. Verify that an M5 reference updates until the turn and stops updating at takeoff.
+**Verification.** All 461 automated tests passed, including ten new takeoff tests. The debug APK uses the same signing certificate as 0.1.173. Hardware checks remain pending.
 
 ## FM 0.1.173 · Built 29 December 2026
 

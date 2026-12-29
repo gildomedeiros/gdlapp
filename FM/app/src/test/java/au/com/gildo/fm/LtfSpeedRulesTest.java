@@ -4,10 +4,20 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LtfSpeedRulesTest {
+    // Reproduce the 0.1.173 directional settings for the existing compatibility tests.
+    private static void configure(Gpf gps,boolean goAny,boolean hsAny) {
+        var values=FmService.DEFAULTS.clone();
+        values[FmService.LTF_OPPOSITE_GOTOF_ANY]=goAny?"1":"0";
+        values[FmService.LTF_OPPOSITE_HS_ANY]=hsAny?"1":"0";
+        for(var pair:new LtfRulePair[]{LtfRulePair.SAME_GOTOF,LtfRulePair.SAME_HS,LtfRulePair.HOLD})
+            values[pair.speed]="0";
+        gps.configureRules(LtfRulePair.read(values));
+    }
+
     private static LtfStagesTest.Run run(int side,Gpf.RidePan pan,boolean opposite,boolean goAny,boolean hsAny) {
         var r=new LtfStagesTest.Run(0,30000);
         r.selected=new Gpf.AimOptions(side,false,3,1,true,pan,opposite);
-        r.gps.configureSpeedRules(new Gpf.SpeedRules(goAny,hsAny));
+        configure(r.gps,goAny,hsAny);
         r.fix(0,100,0);
         return r;
     }
@@ -62,7 +72,7 @@ public class LtfSpeedRulesTest {
             assertEquals(1,r.rows("gpf_rejected_jump").size());
         }
         var r=new LtfStagesTest.Run(0,30000);
-        r.gps.configureSpeedRules(new Gpf.SpeedRules(true,true));
+        configure(r.gps,true,true);
         r.fix(0,1,0); r.fix(0,4,500); r.fix(0,7,500);
         assertFalse(r.stages.inRide());
         r.fix(0,10,500);
@@ -89,7 +99,7 @@ public class LtfSpeedRulesTest {
         for(int side:new int[]{1,-1}) for(boolean armed:new boolean[]{false,true}) {
             var r=new LtfStagesTest.Run(0,30000,new Ltf.Speeds(0,9,1.1));
             r.selected=new Gpf.AimOptions(side,false,0,1,false,pan,false);
-            r.gps.configureSpeedRules(new Gpf.SpeedRules(true,true));
+            configure(r.gps,true,true);
             r.ltf.setKickoffMs(0);
             r.fix(0,177.52,0);
             if(armed) r.tap(1);

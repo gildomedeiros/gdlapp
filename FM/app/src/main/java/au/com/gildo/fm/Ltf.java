@@ -222,7 +222,7 @@ final class Ltf {
                 "selectedLeadM",requested.leadM(),"selectionId",requested.revision(),
                 "enableLeadAfterTakeoff",requested.leadAfterTakeoff(),
                 "ridePan",requested.ridePan().name(),"oppositeGoto",requested.oppositeGoto(),"branch",requested.branch(),
-                "anyDirection",gps.anyDirection(requested),
+                "anyDirection",gps.rulesFor(requested).anyDirection(),"takeoffSettings",gps.ruleSummary(requested),
                 "pending", moveOptions != null && !moveOptions.sameAim(gps.moveAim(requested,moveDuringRide)));
             observedOptions = requested;
         }
@@ -287,6 +287,14 @@ final class Ltf {
         return moving;
     }
 
+    private void captureHeldAim() throws IOException {
+        // Only M1–M3 use the lens heading. Read it once after standstill, outside GPS callbacks.
+        if(gps.needsTapHeading()) {
+            var sample=mount.readPan();
+            gps.holdTapHeading(GoTo.panHeading(sample.count(),reference,setup.panCpr()),mount.time());
+        }
+    }
+
     private void tickPan(Gpf.Fix fix, Gpf.AimOptions options) throws IOException {
         if (fix != null) rangeHold = !fix.inRange();
         if(gotoHold!=null) {
@@ -308,6 +316,7 @@ final class Ltf {
                 stoppingGoto=false;
                 idle();
                 mount.trace.event("ltf_pan_stopped", "confirmed", true);
+                captureHeldAim();
                 boolean resume=wave && resumeAfterHandoverStop;
                 resumeAfterHandoverStop=false;
                 if (!resume) return;
@@ -324,7 +333,10 @@ final class Ltf {
             else idleReason(fix,"Inside minimum range",null,null);
             return;
         }
-        if (armed) return;
+        if (armed) {
+            captureHeldAim();
+            return;
+        }
         boolean hs=wave && options.ridePan().hs();
         if(!wave || options.ridePan()!=Gpf.RidePan.GOTOF) resumeRideGoto=false;
         Gpf.AimOptions moveAim=gotoHold!=null ? gotoHold.resetAim : gps.moveAim(options,wave);

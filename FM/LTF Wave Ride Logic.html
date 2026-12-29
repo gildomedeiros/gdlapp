@@ -131,13 +131,13 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <body>
 <main id="top">
 <header>
-<div class="eyebrow">FM 0.1.173 &nbsp; / &nbsp; Live LTF &nbsp; / &nbsp; S05</div>
+<div class="eyebrow">FM 0.1.174 &nbsp; / &nbsp; Live LTF &nbsp; / &nbsp; S05</div>
 <h1>LTF Wave Ride Logic</h1>
 <p class="intro">The ride window is the time FM spends in <strong>S05</strong> after takeoff. It controls pan, lead and ride capture. The mount can stop moving while the ride stays open.</p>
 <nav aria-label="On this page"><a href="#early">Early end rule</a><a href="#effects">What changes</a><a href="#lifecycle">Start &amp; renewal</a><a href="#pan">Pan modes</a><a href="#capture">Other timers</a><a href="#dbah-172">D-Bah comparison</a><a href="#runs">Earlier simulation</a><a href="#logs">Log guide</a></nav>
 </header>
 <section aria-labelledby="early">
-<div class="eyebrow proposal">FM 0.1.173 · A ride can end before its deadline</div>
+<div class="eyebrow proposal">FM 0.1.174 · A ride can end before its deadline</div>
 <h2 id="early">When does a ride end early?</h2>
 <p>At or after takeoff, the surfer must first exceed <strong>12 km/h</strong> on this ride. Then <strong>2 continuous seconds below 4 km/h</strong> end the ride. Both checks use GPS ground speed in <strong>any direction</strong>, including straight towards or away from the mount.</p>
 <ol class="flow">
@@ -156,6 +156,9 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <tr id="SET-02"><td><a class="row" href="#SET-02">SET-02</a></td><th scope="row">LTF wave window duration (s)</th><td data-name="Value">60 factory<br>20 in these runs</td><td data-name="Purpose">Existing fallback. Count from takeoff or the last qualifying renewal. Lowering this setting would also shorten the separate opposite-direction zoom timer.</td></tr>
 <tr id="SET-03"><td><a class="row" href="#SET-03">SET-03</a></td><th scope="row">LTF opposite GOTOF takeoff any direction</th><td data-name="Value">1 · default</td><td data-name="Purpose">S05-09 and S05-10 only. 1 accepts any direction for speed takeoff and renewal. 0 requires the selected side to open and the ride side to renew.</td></tr>
 <tr id="SET-04"><td><a class="row" href="#SET-04">SET-04</a></td><th scope="row">LTF opposite HS takeoff any direction</th><td data-name="Value">1 · default</td><td data-name="Purpose">S05-03 and S05-04 only. 1 accepts any direction for speed takeoff and renewal. 0 requires the selected side to open and the ride side to renew.</td></tr>
+<tr id="SET-05"><td><a class="row" href="#SET-05">SET-05</a></td><th scope="row">LTF same GOTOF takeoff any direction</th><td data-name="Value">1 · default</td><td data-name="Purpose">S05-05 and S05-06. 1 accepts any direction to open and renew. 0 requires the pre-takeoff side for both.</td></tr>
+<tr id="SET-06"><td><a class="row" href="#SET-06">SET-06</a></td><th scope="row">LTF same HS takeoff any direction</th><td data-name="Value">1 · default</td><td data-name="Purpose">S05-01 and S05-02. 1 accepts any direction to open and renew. 0 requires the pre-takeoff side for both.</td></tr>
+<tr id="SET-07"><td><a class="row" href="#SET-07">SET-07</a></td><th scope="row">LTF Hold pan takeoff any direction</th><td data-name="Value">1 · default</td><td data-name="Purpose">S05-07 and S05-08. 1 accepts any direction to open and renew. 0 requires the pre-takeoff side for both.</td></tr>
 </tbody>
 </table>
 <p class="fine"><strong>GPS handling.</strong> Use the transmitter’s fix times for the slow interval. At 2 fixes per second, five consecutive slow readings span 2 seconds. A missing packet, NOFIX, stale, rejected or out-of-range fix breaks the interval. Restart from the next usable slow reading and retain the earlier speed qualification within this ride. Receiver status messages leave the count alone. Silence cannot confirm a slowdown. FM’s normal deadline still uses receipt time.</p>
@@ -180,15 +183,15 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <p class="note"><strong>Example with your CW → ACW GOTOF setup.</strong> With before-takeoff lead ON and ride lead OFF, S01 frames ahead CW. S05 can hold the existing heading, then aim directly at the surfer. When the ride ends, S06 tracks with 0 m lead. After 30 s without a tap or another takeoff, S01 frames ahead CW again. ACW sets the ride lead side. At the default, both CW and ACW can renew this ride. A GOTOF motor correction can turn either way.</p>
 </section>
 <section aria-labelledby="lifecycle">
-<div class="eyebrow">FM 0.1.173 &nbsp; / &nbsp; Speed rules</div>
+<div class="eyebrow">FM 0.1.174 &nbsp; / &nbsp; Speed rules</div>
 <h2 id="lifecycle">How a ride starts and renews</h2>
-<p>FM checks GPS ground speed between usable, in-range fixes. <strong>Above 12 km/h</strong> at the default, opposite HS and opposite GOTOF accept CW, ACW, straight towards the mount and straight away. There is no extra delay on a change of direction. The two switches are independent. <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#takeoff-directions">Compare the movement diagrams</a>.</p>
+<p>FM checks GPS ground speed between usable, in-range fixes. <strong>Above 12 km/h</strong> at the default, all ten modes accept CW, ACW, straight towards the mount and straight away. There is no extra delay on a change of direction. Configure the <a href="FM-Design.html#ltf-174">five independent speed switches</a> in FM-settings.json. <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#takeoff-directions">Compare the movement diagrams</a>.</p>
 <table class="rules" aria-label="Ride opening and renewal rules">
 <thead><tr><th scope="col">ID</th><th scope="col">Stage</th><th scope="col">What FM checks</th></tr></thead>
 <tbody>
 <tr id="START-01"><td><a class="row" href="#START-01">START-01</a></td><th scope="row">S01 · Normal tracking</th><td data-name="What FM checks">GOTOF follows the surfer. <code>LTF enable lead before takeoff</code> and <code>LTF lead distance (m)</code> control pre-takeoff framing. A Heltec tap or qualifying speed can start the next sequence.</td></tr>
 <tr id="START-02"><td><a class="row" href="#START-02">START-02</a></td><th scope="row">S02 · Tap armed</th><td data-name="What FM checks">Request pan Stop and hold GOTOF. In burst mode request SNAP ON immediately. Save the latest usable fix or wait for one. <code>LTF tap armed duration (s)</code> defaults to 5. A distinct new tap resets the timer and reference. Expiry without takeoff returns to S01.</td></tr>
-<tr id="START-03"><td><a class="row" href="#START-03">START-03</a></td><th scope="row">S02 → S04 · Tap distance</th><td data-name="What FM checks">Track the fix furthest from the <strong>mount pivot</strong>. A new fix must be closer to the pivot than the previous fix, and at least <code>LTF tap takeoff distance (m)</code> (default 1.0 m) sideways in the selected direction from the saved reference line. This can open any ride mode below 12 km/h.</td></tr>
+<tr id="START-03"><td><a class="row" href="#START-03">START-03</a></td><th scope="row">S02 → S04 · Tap distance</th><td data-name="What FM checks">See the <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02">NS02 simulator</a>. Opposite modes default to M5, which measures back from the turning point. Same-direction and Hold default to X, which measures from the opposite bearing extreme. Both use <code>LTF tap takeoff distance (m)</code> (default 1.0 m). R1 allows any change in range. R2 and S require a closer fix than the previous one.</td></tr>
 <tr id="START-04"><td><a class="row" href="#START-04">START-04</a></td><th scope="row">S03 → S04 · Speed</th><td data-name="What FM checks">In S00, S01, S02 or S06, ground speed must exceed the ride threshold. With any direction enabled for the active branch, that is enough. Otherwise the bearing must turn in the before-takeoff direction. FM checks this path first. It can open a ride without a tap.</td></tr>
 <tr id="START-05"><td><a class="row" href="#START-05">START-05</a></td><th scope="row">S04 → S05 · Takeoff</th><td data-name="What FM checks">Open one ride, clear arming, record the source and start the deadline. The chosen pan and capture rules apply even if there is no motor start.</td></tr>
 <tr id="START-06"><td><a class="row" href="#START-06">START-06</a></td><th scope="row">S05 · Renewal</th><td data-name="What FM checks">Above the threshold, renew for any direction if enabled for this branch. Otherwise require a turn in the <a href="#pan">ride direction</a>. At or below the threshold the deadline stays put. A 20 s window renewed at +8 s ends at +28 s unless renewed again or ended early.</td></tr>
@@ -199,15 +202,15 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <section aria-labelledby="pan">
 <div class="eyebrow">S05 &nbsp; / &nbsp; All ten branches</div>
 <h2 id="pan">Which direction keeps the ride open?</h2>
-<p>Read each pair as <strong>before-takeoff side → ride side</strong>. CW means clockwise and ACW means anticlockwise around the mount pivot. Directional checks use the first side to open and the second to renew. The two opposite modes default to any direction for both decisions. The selected ride side still controls framing.</p>
+<p>Read each pair as <strong>before-takeoff side → ride side</strong>. CW means clockwise and ACW means anticlockwise around the mount pivot. Directional checks use the first side to open and the second to renew. All five pairs default to any direction for both decisions. The selected ride side still controls framing.</p>
 <table class="modes" aria-label="Ride pan and renewal directions">
 <thead><tr><th scope="col">ID</th><th scope="col">Ride pan</th><th scope="col">Branch &amp; renewal</th><th scope="col">Pan behaviour</th></tr></thead>
 <tbody>
-<tr id="PAN-01"><td><a class="row" href="#PAN-01">PAN-01</a></td><th scope="row">HS same · <code>HS_SAME</code><br><small>Factory default</small></th><td data-name="Branch &amp; renewal">S05-01 &nbsp; CW → CW<br>S05-02 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">High-speed pan follows the selected side. The first HS start and any restarts belong to the same ride.</td></tr>
+<tr id="PAN-01"><td><a class="row" href="#PAN-01">PAN-01</a></td><th scope="row">HS same · <code>HS_SAME</code><br><small>Factory default</small></th><td data-name="Branch &amp; renewal">S05-01 &nbsp; CW → CW<br>S05-02 &nbsp; ACW → ACW<br><a href="#SET-06">1 · Any direction</a> by default<br>0 · Directional</td><td data-name="Pan behaviour">High-speed pan follows the selected side. The first HS start and any restarts belong to the same ride.</td></tr>
 <tr id="PAN-02"><td><a class="row" href="#PAN-02">PAN-02</a></td><th scope="row">HS opposite · <code>HS_OPPOSITE</code></th><td data-name="Branch &amp; renewal">S05-03 &nbsp; CW → ACW<br>S05-04 &nbsp; ACW → CW<br><a href="#SET-04">1 · Any direction</a> by default<br>0 · Directional</td><td data-name="Pan behaviour">Change to the opposite side after takeoff. Confirm standstill before reversing a moving motor.</td></tr>
-<tr id="PAN-03"><td><a class="row" href="#PAN-03">PAN-03</a></td><th scope="row">GOTOF · same<br><code>GOTOF ride direction = 0</code></th><td data-name="Branch &amp; renewal">S05-05 &nbsp; CW → CW<br>S05-06 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">Use the original side for ride lead, displacement checks and renewal.</td></tr>
+<tr id="PAN-03"><td><a class="row" href="#PAN-03">PAN-03</a></td><th scope="row">GOTOF · same<br><code>GOTOF ride direction = 0</code></th><td data-name="Branch &amp; renewal">S05-05 &nbsp; CW → CW<br>S05-06 &nbsp; ACW → ACW<br><a href="#SET-05">1 · Any direction</a> by default<br>0 · Directional</td><td data-name="Pan behaviour">Use the original side for ride lead, displacement checks and directional renewal.</td></tr>
 <tr id="PAN-04"><td><a class="row" href="#PAN-04">PAN-04</a></td><th scope="row">GOTOF · opposite<br><code>GOTOF ride direction = 1</code></th><td data-name="Branch &amp; renewal">S05-09 &nbsp; CW → ACW<br>S05-10 &nbsp; ACW → CW<br><a href="#SET-03">1 · Any direction</a> by default<br>0 · Directional</td><td data-name="Pan behaviour">Use the opposite side for ride lead and displacement checks. GOTOF can correct either way, including with ride lead OFF.</td></tr>
-<tr id="PAN-05"><td><a class="row" href="#PAN-05">PAN-05</a></td><th scope="row">Hold pan · <code>HOLD</code></th><td data-name="Branch &amp; renewal">S05-07 &nbsp; CW → CW<br>S05-08 &nbsp; ACW → ACW</td><td data-name="Pan behaviour">Stop pan and keep the heading fixed. Renewal uses the pre-takeoff side. Ride capture remains active.</td></tr>
+<tr id="PAN-05"><td><a class="row" href="#PAN-05">PAN-05</a></td><th scope="row">Hold pan · <code>HOLD</code></th><td data-name="Branch &amp; renewal">S05-07 &nbsp; CW → CW<br>S05-08 &nbsp; ACW → ACW<br><a href="#SET-07">1 · Any direction</a> by default<br>0 · Directional</td><td data-name="Pan behaviour">Stop pan and keep the heading fixed. With the switch at 0, renewal uses the pre-takeoff side. Ride capture remains active.</td></tr>
 </tbody>
 </table>
 <h3>Pan decisions inside the ride</h3>
@@ -308,7 +311,7 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-stage-flow">LTF stage diagram</a>
 <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#gotof-resets">GOTOF reset rules</a>
 <a href="FM-Design.html">FM design</a>
-<p>Live LTF · FM 0.1.173 · 29 December 2026. The historical chart simulation uses the 0.1.170 stage and GPS logic. The chart uses offline speed samples and fix numbers. Viewing this page cannot change FM settings.</p>
+<p>Live LTF · FM 0.1.174 · 30 December 2026. The historical chart simulation uses the 0.1.170 stage and GPS logic. The chart uses offline speed samples and fix numbers. Viewing this page cannot change FM settings.</p>
 </footer>
 </main>
 <script>

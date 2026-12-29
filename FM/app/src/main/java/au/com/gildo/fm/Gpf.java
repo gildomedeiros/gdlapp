@@ -92,21 +92,62 @@ final class Gpf {
     int speedTakeoffs() { return speedTakeoffs; }
     private java.util.function.Supplier<AimOptions> rideOptions;
     void useRideOptions(java.util.function.Supplier<AimOptions> supplier) { rideOptions=supplier; }
-    record SpeedRules(boolean oppositeGotof, boolean oppositeHs) {}
-    // Live LTF supplies the two settings. Recorded playback retains directional timing.
-    private SpeedRules speedRules=new SpeedRules(false,false);
-    void configureSpeedRules(SpeedRules rules) { speedRules=rules; }
-    boolean anyDirection(AimOptions selected) {
-        if(selected==null) return false;
-        return switch(selected.ridePan()) {
-            case GOTOF -> selected.oppositeGoto() && speedRules.oppositeGotof();
-            case HS_OPPOSITE -> speedRules.oppositeHs();
-            default -> false;
-        };
+    private java.util.EnumMap<LtfRulePair,LtfRulePair.Settings> rules;
+    void configureRules(java.util.EnumMap<LtfRulePair,LtfRulePair.Settings> settings) {
+        rules=new java.util.EnumMap<>(settings);
+    }
+    private AimOptions selection() {
+        return rideOptions!=null?rideOptions.get():new AimOptions(selectedSide.getAsInt(),false,0,0);
+    }
+    LtfRulePair.Settings rulesFor(AimOptions selected) {
+        return rules==null?LtfRulePair.Settings.LEGACY:rules.get(LtfRulePair.of(selected));
+    }
+    String ruleSummary(AimOptions selected) {
+        var pair=LtfRulePair.of(selected);
+        var config=rulesFor(selected);
+        return pair.group+"-"+selected.branch()+" "+pair+" "+config.rule()+
+            (config.closerOnly()?" R2 ":" R1 ")+config.referenceName(selected)+
+            (config.anyDirection()?" / speed any":" / speed directional");
     }
     int receivedTaps() { return receivedTaps; }
     private int armSide;
-    private Fix armReference, tapOrigin;
+    private LtfRulePair armPair;
+    private Fix tapOrigin;
+    private LtfTapRules armedPath;
+    private double heldAim=Double.NaN;
+    private java.util.ArrayDeque<Fix> awaitingAim;
+
+    boolean needsTapHeading() {
+        return armUntil>=0 && !Double.isFinite(heldAim) && rulesFor(selection()).rule().needsAim();
+    }
+    void holdTapHeading(double heading,long now) {
+        if(!tapArmed(now) || !needsTapHeading()) return;
+        heldAim=heading;
+        log.event("ltf_tap_aim","tapReceivedMs",tapReceived,"headingDeg",heading);
+        // A tap and multiple fixes can arrive in one batch before Stop is acknowledged.
+        // Only replay the tap checks. Speed, shutter and telemetry already saw these fixes.
+        var path=awaitingAim;
+        awaitingAim=null;
+        var mode=selection();
+        if(path==null || armPair!=LtfRulePair.of(mode) || armSide!=mode.side()) return;
+        Fix previous=path.removeFirst();
+        for(Fix fix:path) {
+            if(now-fix.received()>maxAge) {
+                seedPath(mode,fix);
+            } else if(armUntil>=0) {
+                var origin=evaluateArmedFix(fix,previous,mode);
+                if(origin!=null && panFix!=null) panFix.accepted(fix,origin);
+            } else if(panFix!=null) panFix.accepted(fix,null);
+            previous=fix;
+        }
+    }
+    private void seedPath(AimOptions mode,Fix start) {
+        awaitingAim=null;
+        armSide=mode.side();
+        armPair=LtfRulePair.of(mode);
+        var config=rulesFor(mode);
+        armedPath=start==null?null:new LtfTapRules(pivot,config,config.testSide(mode),start);
+    }
     // Feed every accepted fix, including multiple fixes read in one UDP batch.
     // Only the fix that opens a tap-distance ride carries the original tap position.
     interface PanFix { void accepted(Fix fix, Fix openingTap); }
@@ -135,7 +176,10 @@ final class Gpf {
 
     private void clearArm() {
         armUntil=-1;
-        armReference=tapOrigin=null;
+        tapOrigin=null;
+        armedPath=null;
+        awaitingAim=null;
+        heldAim=Double.NaN;
     }
     String windowSource() { return windowSource; }
     long windowId() { return windowId; }
@@ -180,43 +224,58 @@ final class Gpf {
         tapReceived=received;
         armUntil=received+armDurationMs;
         tapType=type;
-        armSide=selectedSide.getAsInt();
-        armReference=tapOrigin=fix!=null && fix.inRange()?fix:null;
-        if(stages!=null) stages.arm(received,type,key,armReference==null?null:armReference.packet());
+        var mode=selection();
+        heldAim=Double.NaN;
+        tapOrigin=fix!=null && fix.inRange()?fix:null;
+        seedPath(mode,tapOrigin);
+        if(stages!=null) stages.arm(received,type,key,tapOrigin==null?null:tapOrigin.packet());
         log.event("ltf_tap_armed","source",type,"receivedMs",received,"untilMs",armUntil,
-            "selectedSide",armSide,"thresholdM",tapDistanceM,"packet",armReference==null?null:armReference.packet());
+            "takeoffSettings",ruleSummary(mode),"selectedSide",armSide,"thresholdM",tapDistanceM,
+            "packet",tapOrigin==null?null:tapOrigin.packet());
     }
 
-    private Fix evaluateArmedFix(Fix fix,Fix previous) {
+    private Fix evaluateArmedFix(Fix fix,Fix previous,AimOptions mode) {
         if(!tapArmed(fix.received())) return null;
-        if(!fix.inRange()) { armReference=null; return null; }
+        if(!fix.inRange()) { armedPath=null; awaitingAim=null; return null; }
         if(tapOrigin==null) tapOrigin=fix;
-        int side=selectedSide.getAsInt();
-        if(armReference==null || side!=armSide || previous==null || fix.received()-previous.received()>maxAge) {
-            armReference=fix;
-            armSide=side;
+        int side=mode.side();
+        if(armedPath==null || side!=armSide || armPair!=LtfRulePair.of(mode) || previous==null
+                || !previous.inRange() || fix.received()-previous.received()>maxAge) {
+            seedPath(mode,fix);
+            log.event("ltf_tap_reference","packet",fix.packet(),"takeoffSettings",ruleSummary(mode));
+            return null;
         }
-        var origin=armReference.raw();
-        var p=fix.raw();
-        double turn=Geo.delta(Geo.bearing(pivot.lat(),pivot.lon(),p.lat(),p.lon()),
-            Geo.bearing(pivot.lat(),pivot.lon(),origin.lat(),origin.lon()));
-        double range=Geo.distance(pivot.lat(),pivot.lon(),p.lat(),p.lon());
-        double distance=side*range*Math.sin(Math.toRadians(turn));
-        double previousRange=rangeOf(previous);
-        double referenceRange=rangeOf(armReference);
-        // A sub-micrometre difference can arise when projecting an equal-range GPS fixture.
-        boolean inward=range<previousRange-1e-6;
-        boolean qualifies=inward && distance>=tapDistanceM;
-        boolean updateReference=range>referenceRange+1e-6;
-        String decision=qualifies?"takeoff":"wait";
-        if(updateReference) decision="furthest from pivot";
-        log.event("ltf_tap_distance","packet",fix.packet(),"referencePacket",armReference.packet(),
-            "referenceReceivedMs",armReference.received(),
+        var config=armedPath.settings;
+        if(config.rule().needsAim() && !Double.isFinite(heldAim)) {
+            if(awaitingAim==null) {
+                awaitingAim=new java.util.ArrayDeque<>();
+                awaitingAim.add(previous);
+            }
+            awaitingAim.add(fix);
+            while(awaitingAim.size()>2 && fix.received()-awaitingAim.getFirst().received()>maxAge) {
+                awaitingAim.removeFirst();
+                armedPath=new LtfTapRules(pivot,config,config.testSide(mode),awaitingAim.getFirst());
+            }
+            log.event("ltf_tap_wait_aim","packet",fix.packet(),"tapRule",config.rule().name());
+            return null;
+        }
+        var step=armedPath.evaluate(fix,previous,heldAim,tapDistanceM);
+        Fix ref=step.reference();
+        double distance=step.progress();
+        String decision=switch(step.action()) {
+            case WAIT -> "wait";
+            case UPDATE_REFERENCE -> config.rule()==LtfTapRules.Rule.S?"furthest from pivot":"advance reference";
+            case TAKEOFF -> "takeoff";
+        };
+        log.event("ltf_tap_distance","packet",fix.packet(),"referencePacket",ref.packet(),
+            "referenceReceivedMs",ref.received(),"tapPacket",tapOrigin.packet(),
             "tapReceivedMs",tapReceived,"receivedMs",fix.received(),"selectedSide",side,"sidewaysM",distance,
-            "rangeM",range,"previousRangeM",previous==null?null:previousRange,"referenceRangeM",referenceRange,
-            "inward",inward,"thresholdM",tapDistanceM,"decision",decision);
-        if(updateReference) armReference=fix;
-        if(!qualifies) return null;
+            "takeoffSettings",ruleSummary(mode),"tapRule",config.rule().name(),"testSide",armedPath.side,
+            "referenceType",config.referenceName(mode),"rangeRule",config.closerOnly()?"R2":"R1",
+            "heldAimDeg",config.rule().needsAim()?heldAim:null,"crossedAim",step.crossed(),
+            "rangeM",step.range(),"previousRangeM",step.previousRange(),"referenceRangeM",step.referenceRange(),
+            "inward",step.inward(),"thresholdM",tapDistanceM,"decision",decision);
+        if(step.action()!=LtfTapRules.Action.TAKEOFF) return null;
         windowId++;
         tapTakeoffs++;
         windowSource=tapType;
@@ -225,15 +284,12 @@ final class Gpf {
         if(stages!=null) stages.takeoff(lastRide,windowId,tapType,fix.packet());
         log.event("ltf_takeoff","source",tapType,"opened",true,"waveWindowId",windowId,
             "tapReceivedMs",tapReceived,"receivedMs",lastRide,"untilMs",rideUntil(),"packet",fix.packet(),
-            "referencePacket",armReference.packet(),"referenceReceivedMs",armReference.received(),
+            "referencePacket",ref.packet(),"referenceReceivedMs",ref.received(),
+            "takeoffSettings",ruleSummary(mode),"testSide",armedPath.side,
             "sidewaysM",distance,"thresholdM",tapDistanceM,"tapPacket",tapOrigin.packet());
         Fix originAtTap=tapOrigin;
         clearArm();
         return originAtTap;
-    }
-
-    private double rangeOf(Fix fix) {
-        return fix==null?Double.NaN:Geo.distance(pivot.lat(),pivot.lon(),fix.raw().lat(),fix.raw().lon());
     }
 
     void observe(LoRaTelemetry fix, long received, String rejection) {
@@ -318,32 +374,29 @@ final class Gpf {
             kmh = 0;
         }
         var point = new GoTo.Point(position.lat, position.lon, elevation);
-        boolean riding = kmh > rideKmh;
+        var selected=selection();
+        boolean opening=!inWaveWindow(received,windowDurationMs);
+        boolean any=rulesFor(selected).anyDirection();
+        var check=LtfSpeedRules.evaluate(pivot,previous,fix,minimumRange,inRange,kmh,rideKmh,selected,opening,any);
+        boolean riding=check.aboveThreshold();
         if (riding && inRange && previous != null) {
-            double priorRange = Geo.distance(pivot.lat(), pivot.lon(), previous.lat, previous.lon);
-            double turn = priorRange < minimumRange ? 0 : Geo.delta(
-                Geo.bearing(pivot.lat(), pivot.lon(), fix.lat, fix.lon),
-                Geo.bearing(pivot.lat(), pivot.lon(), previous.lat, previous.lon));
-            int direction = Math.abs(turn) < 1e-7 ? 0 : (int)Math.signum(turn);
-            boolean opening=!inWaveWindow(received,windowDurationMs);
-            AimOptions selected=rideOptions==null?null:rideOptions.get();
-            int side=selected==null?selectedSide.getAsInt():(opening?selected.side():selected.rideSide());
-            boolean any=anyDirection(selected);
-            // A step out of the minimum range has no valid starting bearing. True radial
-            // travel between two usable fixes can qualify without a bearing change.
-            boolean qualifies=priorRange>=minimumRange && (any || direction==side);
+            int direction=check.direction(), side=check.selectedSide();
+            boolean qualifies=check.action()!=LtfSpeedRules.Action.IGNORE;
             boolean zoom=direction==-side;
             if(stages!=null && opening) log.event("ltf_speed_check","stepId","S03","packet",fix.sequence,
                 "direction",direction,"selectedSide",side,"groundKmh",kmh,"thresholdKmh",rideKmh,
                 "anyDirection",any,"qualifies",qualifies,
-                "ruleId",qualifies?"SPEED-GO":priorRange<minimumRange?"SPEED-RANGE":direction==0?"SPEED-RADIAL":"TRACK-04");
+                "takeoffSettings",ruleSummary(selected),
+                "ruleId",qualifies?"SPEED-GO":!check.priorInRange()?"SPEED-RANGE":direction==0?"SPEED-RADIAL":"TRACK-04");
             // The next move and the in-flight move can have different selections.
-            if (moveSide != 0 && direction == moveSide) lastMoveRide = received;
+            boolean extendsMove=moveSide!=0 && (direction==moveSide ||
+                (qualifies && selected.ridePan()==RidePan.HS_SAME && moveSide==side));
+            if (extendsMove) lastMoveRide=received;
             // Keep opposite zoom independent of the start/renewal direction setting.
             if (zoom) lastOppositeRide = received;
             if (qualifies) {
                 Long armedTap=tapArmed(received)?tapReceived:null;
-                if (opening) {
+                if (check.action()==LtfSpeedRules.Action.OPEN_RIDE) {
                     if(armedTap==null) videoWindowId++;
                     windowId++;
                     speedTakeoffs++;
@@ -354,20 +407,21 @@ final class Gpf {
                 if(opening && stages!=null) stages.takeoff(received,windowId,windowSource,fix.sequence);
                 log.event("ltf_takeoff","source","speed","opened",opening,"waveWindowId",windowId,"armedTapReceivedMs",armedTap,
                     "receivedMs",received,"untilMs",rideUntil(),"packet",fix.sequence,"groundKmh",kmh,
-                    "thresholdKmh",rideKmh,"selectedSide",side,"direction",direction,"anyDirection",any);
+                    "thresholdKmh",rideKmh,"selectedSide",side,"direction",direction,"anyDirection",any,
+                    "takeoffSettings",ruleSummary(selected));
             }
             log.event("gpf_fast_direction", "packet", fix.sequence, "direction",
-                direction > 0 ? "CW" : direction < 0 ? "ACW" : priorRange<minimumRange?"unknown":"radial",
+                direction > 0 ? "CW" : direction < 0 ? "ACW" : !check.priorInRange()?"unknown":"radial",
                 "selectedSide", side > 0 ? "CW" : "ACW", "groundKmh", kmh, "thresholdKmh",rideKmh,
                 "anyDirection",any,"rideDecision",qualifies?(opening?"open":"renew"):"ignore",
                 "timer",qualifies?"pan":zoom?"zoom":"none","zoomRenewed",zoom,
-                "receivedMs", received, "activeMoveSide", moveSide, "extendsActivePan", direction != 0 && direction == moveSide);
+                "receivedMs", received, "activeMoveSide", moveSide, "extendsActivePan", extendsMove);
         }
         if(stages!=null && !stages.inRide() && !riding && inRange)
             log.event("ltf_speed_check","stepId","S03","packet",fix.sequence,"ruleId","SPEED-LOW",
                 "groundKmh",kmh,"thresholdKmh",rideKmh,"qualifies",false);
         Fix next = new Fix(fix.sequence, received, point, inRange, riding);
-        Fix openingTap=evaluateArmedFix(next,latest);
+        Fix openingTap=evaluateArmedFix(next,latest,selected);
         latest=next;
         if(stages!=null) {
             // A qualifying speed fix wins over crossing the S00 distance on this same input.
