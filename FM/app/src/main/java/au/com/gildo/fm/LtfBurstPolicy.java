@@ -22,6 +22,11 @@ final class LtfBurstPolicy {
     Burst latest() { return latest; }
     Burst independentHold() { return independent; }
 
+    // Share the session's ID sequence, never the ride/tap/speed timers.
+    Burst postRideTest(long now,long packet,long until) {
+        return new Burst(++serial,packet,now,until,LtfPostRideAim.TRIGGER);
+    }
+
     void reset() {
         inside=false;
         ride=null;

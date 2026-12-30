@@ -5,6 +5,33 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LtfSettingsTest {
+    @Test public void postAimDefaultsToOneSecondAndOnlyAffectsBurstMode() throws Exception {
+        int key=FmService.LTF_POST_AIM_HOLD;
+        String name="LTF post wave ride aim burst hold (s)";
+        var fields=new JSONObject().put("LTF aim-entry burst hold (s)","2");
+        var cached=FmService.DEFAULTS.clone();
+        cached[key]="3";
+        var values=SettingsFile.decode(fields,cached);
+        assertEquals(name,FmService.KEYS[key]);
+        assertEquals("1",values[key]);
+        assertTrue(SettingsFile.upgradeSettingsFields(fields,values));
+        assertEquals("1",fields.getString(name));
+        assertEquals("2",values[FmService.LTF_ENTRY_HOLD]);
+        for(String value:new String[]{"0","0.5","1","1.25"}) {
+            values[key]=value;
+            FmService.validateEditedField(values,key);
+            assertEquals("",FmService.burstSettingsBlock(values));
+            var doc=SettingsFile.readSnapshot(fields,cached).withValues(values).document();
+            assertEquals(value,SettingsFile.fromDocument(SettingsFile.parseDocument(SettingsFile.encode(doc)),cached).values()[key]);
+        }
+        for(String invalid:new String[]{"-1","0.0001","NaN","Infinity","","3000000"}) {
+            values[key]=invalid;
+            assertEquals("",FmService.ltfSettingsBlock(values));
+            assertTrue(FmService.burstSettingsBlock(values).contains(name));
+            assertThrows(IllegalArgumentException.class,()->FmService.validateEditedField(values,key));
+        }
+    }
+
     @Test public void oppositeSpeedFlagsDefaultOnAndPersistIndependently() throws Exception {
         int go=FmService.LTF_OPPOSITE_GOTOF_ANY, hs=FmService.LTF_OPPOSITE_HS_ANY;
         String[] cached=FmService.DEFAULTS.clone();

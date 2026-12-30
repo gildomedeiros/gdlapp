@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FM 0.1.176 | LTF tracking rules</title>
+<title>FM 0.1.179 | LTF tracking rules</title>
 <style>
 * { box-sizing: border-box }
 html { font-family: "Segoe UI", system-ui, sans-serif; color: #1a302f; background: #f6f8f7 }
@@ -211,6 +211,21 @@ tr { scroll-margin-top: .5rem }
 .stage-map .intro-routes .exit-id { font:650 12px Consolas,monospace; text-decoration:underline }
 .stage-map .intro-routes a:is(:hover,:focus) text { fill:#522700; text-decoration:underline }
 .stage-map .intro-stage:is(:hover,:focus) rect { fill:#ffdf9f; stroke:#82420d }
+.stage-map .post-test-link rect { stroke-dasharray:4 3; fill:#fff; stroke:#49796d }
+.stage-map .post-test-link .stage-name { font-size:14px }
+.post-test { margin:1.2rem 0; border:1px solid #a6c5bf; border-radius:.55rem; background:white; overflow:hidden; overflow-wrap:anywhere }
+.post-test :is(h3,h4,p,details) { margin:.8rem 1rem; line-height:1.5 }
+.post-test h3 { margin:0; padding:.8rem 1rem; background:#cfe9ed; scroll-margin-top:.6rem }
+.post-test .proposal { display:inline-block; margin-right:.6rem; padding:.14rem .48rem; font-size:.85rem; background:#fff3d8; color:#764400; border-radius:.28rem }
+.post-test code { display:inline; font-size:.92em }
+.post-test .priority { border-left:4px solid #a45614; background:#fff4db; padding:.6rem .85rem }
+.post-test summary { cursor:pointer; color:#145c56; font-weight:650 }
+.post-test details p { margin:.5rem 0 }
+.post-test .example-hit { background:#e7f2ef; color:#134d43 }
+.post-test thead th:nth-child(n) { width:auto }
+.post-test thead th:nth-child(2) { width:31% }
+@media (min-width:45.01rem) { .post-test tr > :first-child { width:7rem } }
+@media (max-width:45rem) { .post-test tr { margin:0; border-width:1px 0 0 } }
 @media print { .stage-map { max-width:14.2cm; break-inside:avoid; print-color-adjust:exact } .flow-nav { display:none } }
 .flow-mobile { display:none }
 @media screen and (max-width:42rem) {
@@ -397,13 +412,13 @@ tr { scroll-margin-top: .5rem }
 #speed-simulator .op-steps strong { text-align:right }
 @media(max-width:30rem) { #speed-simulator .op-steps strong { text-align:left } }
 </style></head><body><main>
-<h1>FM 0.1.176 | LTF &gt; SNAP ON GTI | Tracking rules</h1>
-<p class="field-case"><strong>FM 0.1.176</strong> · <a href="#NS02">Try the current simulator</a> · <a href="FM-Design.html#ltf-174">Configure the five pairs in FM-settings.json</a>. For opposite rides, M5 measures the return from the turning point. Same-direction and Hold start with X. Speed has priority. The factory limits are <strong>over 9 km/h while tap-armed</strong> and <strong>over 12 km/h otherwise</strong>.</p>
-<p class="flow-nav"><a href="#tap-takeoff-diagrams">S02 · Tap-distance diagrams</a> <a href="#tap-current">E-CUR · 0.1.173 comparison</a> <a href="#NS02">NS02 · Current tap simulator</a> <a href="#NS03">S03 · Speed simulator</a> <a href="#tap-expiry-speed">T1–T2 · Timing and transitions</a> <a href="FM-Design.html#ltf-intro">S00 intro rules</a> <a href="#post-ride">S06 post-ride rules</a> <a href="#pan-lead-examples">Pan and lead examples</a> <a href="#RIDE-RATE">First HS speed</a> <a href="#ltf-settings-review">LTF settings</a> <a href="FM-Design.html#ltf-stage-log">Stage logs</a> <a href="#gotof-reset-proposal">GOTOF hold · F01–F08</a> <a href="LTF%20Wave%20Ride%20Logic.html">Wave ride logic</a></p>
+<h1>FM 0.1.179 | LTF &gt; SNAP ON GTI | Tracking rules</h1>
+<p class="field-case"><strong>FM 0.1.179</strong> · <a href="#NS02">Try the current simulator</a> · <a href="FM-Design.html#ltf-174">Configure the five pairs in FM-settings.json</a>. For opposite rides, M5 measures the return from the turning point. Same-direction and Hold start with X. Speed has priority. The factory limits are <strong>over 9 km/h while tap-armed</strong> and <strong>over 12 km/h otherwise</strong>.</p>
+<p class="flow-nav"><a href="#tap-takeoff-diagrams">S02 · Tap-distance diagrams</a> <a href="#tap-current">E-CUR · 0.1.173 comparison</a> <a href="#NS02">NS02 · Current tap simulator</a> <a href="#NS03">S03 · Speed simulator</a> <a href="#tap-expiry-speed">T1–T2 · Timing and transitions</a> <a href="FM-Design.html#ltf-intro">S00 intro rules</a> <a href="#post-ride">S06 post-ride rules</a> <a href="#S06-T">S06-T · On-target test burst</a> <a href="#pan-lead-examples">Pan and lead examples</a> <a href="#RIDE-RATE">First HS speed</a> <a href="#ltf-settings-review">LTF settings</a> <a href="FM-Design.html#ltf-stage-log">Stage logs</a> <a href="#gotof-reset-proposal">GOTOF hold · F01–F08</a> <a href="LTF%20Wave%20Ride%20Logic.html">Wave ride logic</a></p>
 <section aria-labelledby="ltf-stage-flow"><h2 id="ltf-stage-flow">LTF stage flow</h2>
 <p class="flow-status"><strong>Zero-lead stages in amber.</strong> S00 starts each run at 0 m lead. S06 restores 0 m lead for up to 30 s after each ride. Set the corresponding distance or duration to zero to skip either stage. Select a stage or rule ID for details.</p>
-<svg class="stage-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 -155 656 1076" role="group" aria-labelledby="ltf-stage-flow flow-desc">
-<desc id="flow-desc">S00 is a once-per-run intro with zero lead. Reaching the distance from the initial surfer fix or pressing Skip intro leads to S01. A Heltec tap goes directly to S02. A speed takeoff uses S03 and opens the ride without a tap. Normal tracking also accepts taps and speed takeoffs. Armed distance or qualifying speed leads to S04 and S05. Armed expiry returns to S01. All ride branches end in S06. GOTOF follows the surfer at zero lead for up to 30 seconds. Timer expiry restores S01, a tap enters S02, and a speed takeoff starts a new ride via S03. A duration of zero skips S06.</desc>
+<svg class="stage-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 -155 656 1135" role="group" aria-labelledby="ltf-stage-flow flow-desc">
+<desc id="flow-desc">S00 is a once-per-run intro with zero lead. Reaching the distance from the initial surfer fix or pressing Skip intro leads to S01. A Heltec tap goes directly to S02. A speed takeoff uses S03 and opens the ride without a tap. Normal tracking also accepts taps and speed takeoffs. Armed distance or qualifying speed leads to S04 and S05. Armed expiry returns to S01. All ride branches end in S06. GOTOF follows the surfer at zero lead for up to 30 seconds. S06-T checks aim and standstill for one optional test burst inside S06-02. Timer expiry restores S01, a tap enters S02, and a speed takeoff starts a new ride via S03. A duration of zero skips S06.</desc>
 <defs>
 <marker id="stage-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#42766d"/></marker>
 <marker id="intro-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#a45614"/></marker>
@@ -482,9 +497,9 @@ tr { scroll-margin-top: .5rem }
 <g stroke="#a45614" stroke-width="2" fill="none" marker-end="url(#intro-arrow)">
 <path d="M330 641 V691"/>
 <path d="M330 650 H568 V691"/>
-<path d="M193 752 H65 V838"/>
-<path d="M330 769 V838"/>
-<path d="M467 752 H595 V838"/>
+<path d="M193 752 H65 V897"/>
+<path d="M330 828 V897"/>
+<path d="M467 752 H595 V897"/>
 </g>
 <g class="intro-routes post-routes">
 <a href="FM-Design.html#S06-01" aria-label="S06-01. All ten ride branches end here.">
@@ -494,37 +509,42 @@ tr { scroll-margin-top: .5rem }
 <text x="555" y="668" class="exit-id" text-anchor="end">S06-06</text>
 <text x="555" y="685" text-anchor="end">If set to 0 s</text></a>
 <a href="FM-Design.html#S06-04" aria-label="S06-04. A new Heltec tap cancels the timer and arms immediately.">
-<text x="79" y="795" class="exit-id">S06-04</text>
-<text x="79" y="814">Heltec tap</text></a>
+<text x="79" y="854" class="exit-id">S06-04</text>
+<text x="79" y="873">Heltec tap</text></a>
 <a href="FM-Design.html#S06-03" aria-label="S06-03. Timer expires. Resume normal tracking.">
-<text x="316" y="795" text-anchor="end" class="exit-id">S06-03</text>
-<text x="316" y="814" text-anchor="end">Timer expires</text></a>
+<text x="316" y="854" text-anchor="end" class="exit-id">S06-03</text>
+<text x="316" y="873" text-anchor="end">Timer expires</text></a>
 <a href="FM-Design.html#S06-05" aria-label="S06-05. A qualifying speed takeoff cancels the timer and opens another ride.">
-<text x="581" y="795" text-anchor="end" class="exit-id">S06-05</text>
-<text x="581" y="814" text-anchor="end">Speed takeoff</text></a>
+<text x="581" y="854" text-anchor="end" class="exit-id">S06-05</text>
+<text x="581" y="873" text-anchor="end">Speed takeoff</text></a>
 </g>
 <a href="#normal-tracking" aria-label="Bypass S06. Return directly to S01.">
 <rect x="495" y="696" width="146" height="43" rx="7"/>
 <text class="stage-name ride-choice" x="568" y="723" text-anchor="middle">Skip to S01</text></a>
 <a id="S06" class="intro-stage" href="#post-ride" aria-label="S06. Post-ride tracking. GOTOF with zero lead for up to 30 seconds.">
-<rect x="193" y="696" width="274" height="73" rx="7"/>
+<rect x="193" y="696" width="274" height="132" rx="7"/>
 <text class="stage-name" x="330" y="720" text-anchor="middle">S06 · Post-ride tracking</text>
 <text class="stage-detail" x="330" y="740" text-anchor="middle">GOTOF · 0 m lead · up to 30 s</text>
 </a>
 <g class="intro-routes post-routes"><a href="FM-Design.html#S06-02" aria-label="S06-02. Tracking while the timer runs.">
 <text x="330" y="759" text-anchor="middle" class="exit-id">S06-02</text></a></g>
+<a class="post-test-link" href="#S06-T" aria-label="S06-T. One on-target test burst during S06-02. Open the four steps.">
+<rect x="204" y="769" width="252" height="49" rx="5"/>
+<text x="330" y="788" text-anchor="middle" class="stage-name">S06-T · Test burst · 1 s default</text>
+<text x="330" y="806" text-anchor="middle" class="stage-detail">Aim → Standstill → Burst → Done</text>
+</a>
 <a href="#tap-ref-movement" aria-label="S02. Use this tap to arm.">
-<rect x="14" y="843" width="194" height="59" rx="7"/>
-<text class="stage-name ride-choice" x="111" y="867" text-anchor="middle">S02 · Tap armed</text>
-<text class="stage-detail" x="111" y="887" text-anchor="middle">Use this tap immediately</text></a>
+<rect x="14" y="902" width="194" height="59" rx="7"/>
+<text class="stage-name ride-choice" x="111" y="926" text-anchor="middle">S02 · Tap armed</text>
+<text class="stage-detail" x="111" y="946" text-anchor="middle">Use this tap immediately</text></a>
 <a href="#normal-tracking" aria-label="S01. Use the configured lead before takeoff.">
-<rect x="218" y="843" width="224" height="59" rx="7"/>
-<text class="stage-name ride-choice" x="330" y="867" text-anchor="middle">S01 · Normal tracking</text>
-<text class="stage-detail" x="330" y="887" text-anchor="middle">Restore pre-takeoff lead</text></a>
+<rect x="218" y="902" width="224" height="59" rx="7"/>
+<text class="stage-name ride-choice" x="330" y="926" text-anchor="middle">S01 · Normal tracking</text>
+<text class="stage-detail" x="330" y="946" text-anchor="middle">Restore pre-takeoff lead</text></a>
 <a href="#speed-to-takeoff" aria-label="S03, S04, S05. Start the new ride immediately.">
-<rect x="452" y="843" width="190" height="59" rx="7"/>
-<text class="stage-name ride-choice" x="547" y="867" text-anchor="middle">S03 → S04 → S05</text>
-<text class="stage-detail" x="547" y="887" text-anchor="middle">Start the new ride</text></a>
+<rect x="452" y="902" width="190" height="59" rx="7"/>
+<text class="stage-name ride-choice" x="547" y="926" text-anchor="middle">S03 → S04 → S05</text>
+<text class="stage-detail" x="547" y="946" text-anchor="middle">Start the new ride</text></a>
 </svg>
 <ol class="flow-mobile">
 <li><a href="#intro-rules">S00 · Intro</a> → centre the surfer with 0 m lead. The first exit ends the intro for this run.
@@ -560,6 +580,7 @@ tr { scroll-margin-top: .5rem }
 </ul></li>
 <li id="post-ride-mobile"><a href="FM-Design.html#S06-01">S06-01 · Ride ends</a> → <a href="#post-ride">S06 · Post-ride tracking</a>. <a href="FM-Design.html#S06-02">S06-02</a> keeps GOTOF at 0 m lead for up to 30 s.
 <ul>
+<li><a href="#S06-T">S06-T · On-target test burst</a> inside S06-02. <a href="#S06-T1">Aim</a> → <a href="#S06-T2">standstill</a> → <a href="#S06-T3">one burst</a> → <a href="#S06-T4">done</a>. GOTOF and the timer continue.</li>
 <li><a href="FM-Design.html#S06-03">S06-03 · Timer expires</a> → <a href="#normal-tracking">S01</a> with the saved pre-takeoff lead.</li>
 <li><a href="FM-Design.html#S06-04">S06-04 · New Heltec tap</a> → cancel the timer and use that tap to arm <a href="#TAP-01">S02</a>.</li>
 <li><a href="FM-Design.html#S06-05">S06-05 · Speed takeoff</a> → cancel the timer and start the next ride via <a href="#SPEED-GO">S03 → S04 → S05</a>.</li>
@@ -2825,6 +2846,7 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <table aria-labelledby="shutter-triggers"><thead><tr><th scope="col">ID</th><th scope="col">Condition and display setting label</th><th scope="col">Tracking effect</th><th scope="col">Triggers burst?</th></tr></thead><tbody>
 <tr id="TRACK-01"><td><a class="row-id" href="#TRACK-01">TRACK-01</a></td><th scope="row" data-label="Condition and display setting label">Start live LTF in SNAP ON GTI.</th><td data-label="Tracking effect">No.</td><td data-label="Triggers burst?">One 0.5 s shutter cable test.</td></tr>
 <tr id="TRACK-03"><td><a class="row-id" href="#TRACK-03">TRACK-03</a></td><th scope="row" data-label="Condition and display setting label">Before takeoff, surfer enters or re-enters the aim band. <code>LTF pan aim tolerance (m) = 1.5</code> <code>LTF aim-entry burst hold (s) = 0</code></th><td data-label="Tracking effect">No HS. GOTOF checks displacement from its saved GPS reference.</td><td data-label="Triggers burst?">Off by default. A positive aim-entry hold enables one burst per entry.</td></tr>
+<tr id="TRACK-S06-T"><td><a class="row-id" href="#S06-T">S06-T</a></td><th scope="row" data-label="Condition and display setting label">S06-02 only. Pan has stopped and the surfer is within aim tolerance. <code>LTF post wave ride aim burst hold (s) = 1</code></th><td data-label="Tracking effect">GOTOF continues with 0 m lead. The S06 deadline stays fixed.</td><td data-label="Triggers burst?">At most one test burst per S06. Already centred qualifies. Set the hold to 0 to disable it.</td></tr>
 <tr id="TRACK-05"><td><a class="row-id" href="#TRACK-05">TRACK-05</a></td><th scope="row" data-label="Condition and display setting label">Optional early burst in either direction. <code>LTF burst start speed (km/h) = -1</code> <code>LTF speed-triggered burst hold (s) = 6</code></th><td data-label="Tracking effect">This independent threshold triggers only the shutter. The ride speed rule still applies separately.</td><td data-label="Triggers burst?">−1 disables it. With a positive setting, each fix above it starts or extends the burst for 6 s.</td></tr>
 <tr id="TRACK-06"><td><a class="row-id" href="#TRACK-06">TRACK-06</a></td><th scope="row" data-label="Condition and display setting label">Press SNAP_ON on the phone. <code>LTF snap on burst hold (s) = 6</code></th><td data-label="Tracking effect">No. The phone button is shutter-only.</td><td data-label="Triggers burst?">Request SNAP ON for 6 s.</td></tr>
 </tbody></table></section>
@@ -2839,7 +2861,33 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <section aria-labelledby="post-ride"><h2 id="post-ride">S06 · Post-ride tracking</h2>
 <p>After any of the ten S05 branches, GOTOF follows the surfer with <strong>0 m lead</strong> for up to <strong>30 s</strong>. The timer starts when the ride ends. Releasing the shutter or stopping pan alone leaves the ride window unchanged. <a href="FM-Design.html#ltf-post-ride">See S06-01 to S06-06 in FM Design</a>.</p>
 <p><strong>Timer expires → S01.</strong> Restore the pre-takeoff direction and lead setting. <strong>Heltec tap → S02.</strong> Cancel the timer and use that tap immediately, without a move to restore lead. If arming expires, go straight to S01. <strong>Speed takeoff → S03 → S04 → S05.</strong> Cancel the timer and start the new ride. Each completed ride starts a fresh S06.</p>
-<p>The phone’s <a href="#TRACK-06">SNAP_ON</a> button only controls the shutter. S06 adds no recording, burst, tilt or zoom commands. <a href="LTF%20Wave%20Ride%20Logic.html#effects">See the ride-end rules</a> and <a href="FM-Design.html#ltf-post-ride-example">the +10 s tap example</a>.</p>
+<p>The phone’s <a href="#TRACK-06">SNAP_ON</a> button only controls the shutter. Starting with FM 0.1.179, <a href="#S06-T">S06-T</a> can request a separate alignment burst. Video, tilt and zoom keep their existing rules. <a href="LTF%20Wave%20Ride%20Logic.html#effects">Ride-end rules</a> · <a href="FM-Design.html#ltf-post-ride-example">Tap after 10 s</a>.</p>
+<section class="post-test" aria-labelledby="S06-T">
+<h3 id="S06-T"><span class="proposal">FM 0.1.179</span><a href="#S06-T">S06-T</a> · On-target test burst inside S06-02</h3>
+<p><strong>Take one short burst to check framing after the ride.</strong> With 0 m lead, a photo lets you compare where the surfer appears in the frame with where GPS and the pan encoder put them. All ten ride modes can use this check in <strong>SNAP ON GTI</strong>. Video skips it.</p>
+<p id="S06-T-setting"><strong>Settings · Below the post-ride timer</strong> &nbsp; <code>"LTF post wave ride aim burst hold (s)": "1"</code><br>The default is 1 second. Use 0 to disable the test. A 0 s <strong>LTF post wave ride no lead duration (s)</strong> skips S06 entirely. The test works even if <a href="#TRACK-03">LTF aim-entry burst hold (s)</a> is 0 or the surfer is already centred.</p>
+<table aria-labelledby="S06-T"><thead><tr><th scope="col">ID</th><th scope="col">Check</th><th scope="col">Action while S06-02 continues</th></tr></thead><tbody>
+<tr id="S06-T1"><td><a class="row-id" href="#S06-T1">S06-T1</a></td><th scope="row" data-label="Check"><strong>Wait for aim.</strong> Use the latest fresh, accepted, in-range surfer fix and a pan encoder reading no more than 1 s old.</th><td data-label="Action">Measure the sideways gap from the actual camera aim line to the surfer. Either side qualifies when the absolute gap is at most <strong>LTF pan aim tolerance (m)</strong>. A GOTOF target or saved GPS reference alone cannot establish this.</td></tr>
+<tr id="S06-T2"><td><a class="row-id" href="#S06-T2">S06-T2</a></td><th scope="row" data-label="Check"><strong>Confirm standstill.</strong> The mount reports pan stopped and the shutter is free.</th><td data-label="Action">Use a fresh fix received after standstill and a settled encoder reading. Recheck the gap before requesting the shutter. If either is missing, pan moves or the gap has grown too large, keep tracking and wait. Never stop GOTOF to take this shot.</td></tr>
+<tr id="S06-T3"><td><a class="row-id" href="#S06-T3">S06-T3</a></td><th scope="row" data-label="Check"><strong>Request the test burst.</strong> All checks still pass and this S06 has no previous test request.</th><td data-label="Action">Request SNAP ON once. Hold for the configured duration or until S06 ends, whichever comes first. A new capture takes priority. Send SNAP OFF only if no other capture needs the shutter. Record the request and GTi response separately.</td></tr>
+<tr id="S06-T4"><td><a class="row-id" href="#S06-T4">S06-T4</a></td><th scope="row" data-label="Check"><strong>Finish the test.</strong> Record the outcome, including a failed or unconfirmed request.</th><td data-label="Action">Keep tracking at 0 m lead for the rest of S06. Leaving and re-entering tolerance cannot fire a second test. Reset eligibility only when a new ride ends and starts another S06.</td></tr>
+<tr id="S06-T5"><td><a class="row-id" href="#S06-T5">S06-T5</a></td><th scope="row" data-label="Check"><strong>Cancel before capture.</strong> S06 ends while waiting for aim, standstill or a free shutter.</th><td data-label="Action">Skip the test. Log the exit reason and follow the normal S06 exit immediately. A timer expiry records <code>S06 expired before aim confirmed</code>.</td></tr>
+</tbody></table>
+<p class="priority"><strong>S06 exits take priority at every step.</strong> A Heltec tap arms S02 immediately. Qualifying speed starts S03 → S04 → S05. Timer expiry restores S01. Cancel any pending test or release only its hold, preserving a new capture. The test never extends S06 or delays pan or takeoff.</p>
+<h4 id="S06-T-example">Ride 3 · What would have happened at #2785?</h4>
+<p>Run <code>478adb90-301</code> used a <strong>1.0 m</strong> aim tolerance and a <strong>30 s</strong> post-ride timer. The gaps below come from GPS and encoder readings. This older log contains no S06-T requests.</p>
+<table aria-labelledby="S06-T-example"><thead><tr><th scope="col">Fix</th><th scope="col">Camera aim relative to surfer</th><th scope="col">Proposed result</th></tr></thead><tbody>
+<tr><th scope="row">#2752</th><td data-label="Camera aim relative to surfer">6.58 m ACW</td><td data-label="Proposed result">Ride ends. Wait while GOTOF brings the camera back to the surfer.</td></tr>
+<tr><th scope="row">#2758</th><td data-label="Camera aim relative to surfer">1.83 m ACW</td><td data-label="Proposed result">Wait. The gap still exceeds 1.0 m.</td></tr>
+<tr class="example-hit"><th scope="row"><strong>#2763</strong></th><td data-label="Camera aim relative to surfer"><strong>0.42 m ACW</strong></td><td data-label="Proposed result"><strong>Request a 1 s test burst.</strong> The mount has stopped and the surfer is within tolerance.</td></tr>
+<tr><th scope="row">#2785</th><td data-label="Camera aim relative to surfer">0.42 m ACW</td><td data-label="Proposed result">No second test. The same S06 is still running. The 0.98 m displacement from GOTOF reference #2766 measures a different distance.</td></tr>
+</tbody></table>
+<details id="S06-T-log"><summary>FM 0.1.179 log fields for LTF Report</summary>
+<p>Keep <code>stageId=S06</code> and <code>ruleId=S06-02</code> during the test. Use <code>subStageId</code> for S06-T1 through S06-T4 or S06-T5 for cancellation. The start event logs <code>postRideAimBurstHoldMs</code>. Emit <code>ltf_post_ride_aim</code> on each change with <code>run</code>, <code>rideId</code>, <code>elapsedMs</code> and the associated <code>packet</code> and <code>burstId</code> when available. Record the outcome or cancellation in <code>reason</code> on exit.</p>
+<p>Mark the <code>ltf_burst_trigger</code> at S06-T3 with <code>trigger=post_ride_aim</code>. Include <code>burstId</code>, <code>packet</code>, <code>realGapM</code>, <code>toleranceM</code>, <code>headingDeg</code>, <code>encoderReadMs</code>, <code>settledSinceMs</code> and <code>untilMs</code>. A positive <code>realGapM</code> puts the surfer CW of aim, so the camera is ACW of the surfer. Reverse both directions for a negative gap.</p>
+<p>Match <code>ltf_snap_on_*</code> and <code>ltf_snap_off_*</code> by run and burst ID. Pair each request with its own reply using <code>snapRequestId</code>. Distinguish request, acknowledgement, failure and handover. A GTi acknowledgement confirms a shutter command. Only a matched photo confirms an image. Keep historical examples separate from recorded test bursts.</p>
+</details>
+</section>
 </section>
 <section aria-labelledby="ltf-settings-review"><h2 id="ltf-settings-review">LTF settings by stage and pan mode</h2>
 <p><strong>FM 0.1.176.</strong> <a href="FM-Design.html#ltf-174">Per-pair tap rules, range rules, references and speed direction switches</a> are JSON only. Missing direction switches default to 1. Set them independently before starting LTF. Changing the live pan branch selects its rule on the next fix. Lead before and after takeoff are independent.</p>
@@ -2847,7 +2895,8 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <tr><td data-label="Scope">S00</td><th scope="row" data-label="Current settings-file key">LTF intro distance (m)</th><td data-label="Factory default">50</td><td data-label="Display label">LTF intro distance (m)</td><td data-label="What it controls">Straight-line distance from the first fresh accepted surfer position. Zero skips S00.</td></tr>
 <tr><td data-label="Scope">S05</td><th scope="row" data-label="Current settings-file key">LTF end of wave ride speed threshold (km/h)</th><td data-label="Factory default">4</td><td data-label="Display label">LTF end of wave ride speed threshold (km/h)</td><td data-label="What it controls">After this ride exceeds the wave ride threshold, speeds strictly below this limit count toward an early end.</td></tr>
 <tr><td data-label="Scope">S05</td><th scope="row" data-label="Current settings-file key">LTF end of wave ride hold (s)</th><td data-label="Factory default">2</td><td data-label="Display label">LTF end of wave ride hold (s)</td><td data-label="What it controls">Continuous slow interval measured on the GPS clock. A confirming fix is required.</td></tr>
-<tr><td data-label="Scope">S06</td><th scope="row" data-label="Current settings-file key">LTF post wave ride no lead duration (s)</th><td data-label="Factory default">30</td><td data-label="Display label">LTF post wave ride no lead duration (s)</td><td data-label="What it controls">GOTOF with zero lead. A Heltec tap or new speed takeoff ends the timer. Zero bypasses S06.</td></tr>
+<tr><td data-label="Scope">S06</td><th scope="row" data-label="Current settings-file key">LTF post wave ride no lead duration (s)</th><td data-label="Factory default">30</td><td data-label="Display label">LTF post wave ride no lead duration (s)</td><td data-label="What it controls">GOTOF with zero lead. A Heltec tap or new speed takeoff ends the timer. Zero bypasses S06, including the <a href="#S06-T-setting">S06-T test burst</a>.</td></tr>
+<tr><td data-label="Scope"><a href="#S06-T">S06-T</a></td><th scope="row" data-label="Current settings-file key">LTF post wave ride aim burst hold (s)</th><td data-label="Factory default">1</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">One automatic alignment burst per S06 in SNAP ON GTI after pan stops and aim is within tolerance. Zero disables the test.</td></tr>
 <tr><td data-label="Scope">Tap and takeoff</td><th scope="row" data-label="Current settings-file key">LTF tap takeoff distance (m)</th><td data-label="Factory default">1.0</td><td data-label="Display label">LTF tap takeoff distance (m)</td><td data-label="What it controls">S02. Minimum sideways distance using the configured tap test. R1 accepts all ranges. R2 and S require a closer fix.</td></tr>
 <tr><td data-label="Scope">Tap and takeoff</td><th scope="row" data-label="Current settings-file key">LTF tap armed duration (s)</th><td data-label="Factory default">5</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">S02. Time allowed for a qualifying fix after a tap. Expiry returns to normal tracking if takeoff has not occurred.</td></tr>
 <tr><td data-label="Scope">Takeoff and ride</td><th scope="row" data-label="Current settings-file key">LTF wave ride speed threshold (km/h)</th><td data-label="Factory default">12</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Without an armed tap, S03 opens above this speed. S05 uses this limit for renewal and early end eligibility.</td></tr>

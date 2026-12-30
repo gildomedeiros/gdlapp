@@ -7,8 +7,8 @@ android {
         applicationId 'au.com.gildo.fm'
         minSdk 26
         targetSdk 35
-        versionCode 179
-        versionName '0.1.178'
+        versionCode 180
+        versionName '0.1.179'
         buildConfigField 'boolean', 'TARGET_ELEVATION_SIGHT_CHECK', 'true'
     }
     buildFeatures {

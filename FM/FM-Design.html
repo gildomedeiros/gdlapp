@@ -41,6 +41,12 @@
 </style>
 <style>body{font:16px/1.55 system-ui;color:#172827;background:#f5f8f7;margin:24px}main{max-width:1100px;margin:auto}h1{margin-bottom:0}h2{margin-top:32px}table{width:100%;border-collapse:collapse;background:white}th,td{padding:10px 13px;border:1px solid #d9e3e0;text-align:left;vertical-align:top}th{background:#e6efed}tr:nth-child(even) td{background:#f7faf9}.flow{overflow:auto}.flow table{min-width:690px}.flow td:nth-child(4){width:45%;background:#edf5f2}.axis-flow table{min-width:1070px}.axis-flow td:nth-child(4),.axis-flow td:nth-child(5){width:26%;background:#edf5f2}li+li{margin-top:6px}.gti-commands{margin:8px 0;padding-left:24px}.gti-commands code{white-space:nowrap}.ref{font:600 .78rem system-ui;color:#245b52;white-space:nowrap;margin-right:.4em}.component-figure{margin:1rem 0;background:#fff;border:1px solid #d9e3e0;border-radius:8px;overflow:hidden}.component-figure figcaption{padding:.65rem .9rem;border-bottom:1px solid #e6efed;color:#304d46}.component-scroll{overflow:auto}.component-scroll svg{display:block;width:100%;min-width:56rem;height:auto}.component-scroll svg a:hover text,.component-scroll svg a:focus text{text-decoration:underline}.gp-rules table{min-width:1080px;table-layout:fixed}.gp-rules th:nth-child(1){width:4%}.gp-rules th:nth-child(2){width:20%}.gp-rules th:nth-child(3){width:31%}.gp-rules th:nth-child(4){width:21%}.gp-rules td:nth-child(4){width:auto;background:inherit}.gp-rules code{overflow-wrap:anywhere}</style></head>
 <body><main><h1>FM Design</h1>
+<section class="ltf-intro" aria-labelledby="ltf-179">
+<h2 id="ltf-179">FM 0.1.179 · S06-T on-target test burst</h2>
+<p>In SNAP ON GTI, FM can take one short alignment burst during <a href="#S06-02">S06-02</a>. After pan stops, a fresh in-range fix must put the surfer within <strong>LTF pan aim tolerance (m)</strong> of the measured camera heading. The shutter must be free. The check uses 0 m lead and works even if the surfer is already centred.</p>
+<p><strong>LTF post wave ride aim burst hold (s)</strong> appears below the post-ride timer in Settings. The default is <strong>1 second</strong>. Set it to 0 to disable the test. A new tap, a speed takeoff or S06 expiry takes priority. Video and the existing aim-entry setting are independent.</p>
+<p><a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#S06-T">S06-T1–T5 rules and ride 3 example</a> · <a href="FM-0.1.179-debug.apk">FM 0.1.179 APK</a> · <a href="FM%20Pending%20Changes.md">Release notes</a></p>
+</section>
 <section class="ltf-intro" aria-labelledby="ltf-177">
 <h2 id="ltf-177">FM 0.1.177 · LTF settings</h2>
 <p>Settings keeps the LTF controls, including both speed thresholds, and shared camera, elevation, tilt and minimum range controls. Use <strong>Report → Choose replay CSV</strong> for viewpoint replays.</p>
@@ -188,7 +194,7 @@
 </tbody></table>
 <h3 id="ltf-post-ride-example">Example · A tap 10 seconds after the ride ends</h3>
 <p>You select 9 m CW lead before takeoff and ACW GOTOF with ride lead OFF. When the ride ends, GOTOF keeps you centred. At +10 s you tap. FM cancels the remaining 20 s and arms directly from zero lead, without commanding a 9 m move first. If the 5 s armed timer expires without takeoff, normal 9 m CW framing resumes at +15 s. If you catch another wave, a fresh 30 s starts when that ride ends.</p>
-<p><strong>Capture and motor timing.</strong> S06 changes framing only. Normal burst and video end rules still apply at the end of S05. An independent shutter hold may continue. The phone’s SNAP_ON button remains shutter-only. Tilt and zoom keep their existing rules. Finish any in-flight GTi command sequence and confirm standstill before reversing.</p>
+<p><strong>Capture and motor timing.</strong> Normal burst and video end rules still apply at the end of S05. An independent shutter hold may continue. <a href="#ltf-179">S06-T</a> waits for a free shutter before requesting its own test burst. The phone’s SNAP_ON button remains shutter-only. Tilt and zoom keep their existing rules. Finish any in-flight GTi command sequence and confirm standstill before reversing.</p>
 </section>
 <section aria-labelledby="ltf-169">
 <h2 id="ltf-169">FM 0.1.169 · Preserve the camera heading at GOTOF takeoff</h2>

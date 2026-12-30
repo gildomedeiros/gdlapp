@@ -2,6 +2,10 @@
 
 ## Pending
 
+### S06-T · Post-ride alignment
+
+- [ ] Field-check a 1 s burst on the GTi after standstill. Match the photos with the logged test fix. Check S06 expiry without alignment and a new tap during capture.
+
 ### S02 · Held camera aim
 
 - [ ] **FM · Field check.** Verify the new `ltf_tap_aim` event on a live GTi for an idle tap and a tap during GOTOF.
@@ -13,6 +17,16 @@ In run `478adb90-301`, 693 of 726 accepted S02 fixes lacked a fresh aim reading.
 
 - [x] Log `478adb90-301` confirmed both speed thresholds, 11 km/h while armed and 12 km/h otherwise.
 - [ ] Field-check the 0.1.177 Settings screen on the phone.
+
+## FM 0.1.179 · Built 31 December 2026
+
+[Signed debug APK](FM-0.1.179-debug.apk) · [S06-T rules](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#S06-T)
+
+- **SNAP ON GTI** can request one alignment burst per S06 after pan has stopped and a fresh GPS fix falls within the measured aim tolerance. All ten ride modes share this check. The shutter must be free. Video is unchanged.
+- **Settings** adds `LTF post wave ride aim burst hold (s)` below the post-ride timer. The default is 1 second. Zero disables the test. Older files gain the new default on load. The separate aim-entry hold is unchanged.
+- **Priority** stays with a new tap, speed takeoff or the original S06 deadline. A new capture can keep the shutter down. Ending S06 cancels any pending test and never extends the timer.
+- **Logs** keep S06 as the parent. See `ltf_post_ride_aim`, `subStageId` and `ltf_burst_trigger` with `trigger=post_ride_aim`. S06-T5 means the stage ended before a test request. Check SNAP acknowledgements separately.
+- **Verification** passed all 484 automated tests. The signing certificate matches 0.1.178.
 
 ## FM 0.1.178 · Built 31 December 2026
 

@@ -31,7 +31,8 @@ public final class FmService extends Service {
         LTF_OPPOSITE_HS_TAP=93, LTF_SAME_GOTOF_TAP=94, LTF_SAME_HS_TAP=95,
         LTF_HOLD_TAP=96, LTF_OPPOSITE_GOTOF_RANGE=97, LTF_OPPOSITE_HS_RANGE=98,
         LTF_SAME_GOTOF_RANGE=99, LTF_SAME_HS_RANGE=100, LTF_HOLD_RANGE=101,
-        LTF_SAME_GOTOF_REF=102, LTF_SAME_HS_REF=103, LTF_HOLD_REF=104, LTF_TAP_WAVE_KMH=105;
+        LTF_SAME_GOTOF_REF=102, LTF_SAME_HS_REF=103, LTF_HOLD_REF=104, LTF_TAP_WAVE_KMH=105,
+        LTF_POST_AIM_HOLD=106;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
@@ -59,7 +60,7 @@ public final class FmService extends Service {
         "LTF same GOTOF tap range rule", "LTF same HS tap range rule",
         "LTF Hold pan tap range rule", "LTF same GOTOF tap X reference",
         "LTF same HS tap X reference", "LTF Hold pan tap X reference",
-        "LTF wave ride speed threshold after tap (km/h)"};
+        "LTF wave ride speed threshold after tap (km/h)", "LTF post wave ride aim burst hold (s)"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
@@ -71,7 +72,7 @@ public final class FmService extends Service {
         "1", "1", "1", "1", "1",
         "M5", "M5", "X", "X", "X",
         "R1", "R1", "R1", "R1", "R1",
-        "AUTO", "AUTO", "AUTO", "9"};
+        "AUTO", "AUTO", "AUTO", "9", "1"};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -2029,7 +2030,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Disable tilt motor must be true or false");
     }
 
-    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_TAP_WAVE_KMH; }
+    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_POST_AIM_HOLD; }
 
     static String ltfSettingsBlock(String[] values) {
         try {
@@ -2054,6 +2055,7 @@ public final class FmService extends Service {
             validateLtfField(values,LTF_BURST_HOLD);
             validateLtfField(values,LTF_SNAP_HOLD);
             validateLtfField(values,LTF_ENTRY_HOLD);
+            validateLtfField(values,LTF_POST_AIM_HOLD);
             return "";
         } catch(IllegalArgumentException invalid) { return invalid.getMessage(); }
     }
@@ -2084,8 +2086,8 @@ public final class FmService extends Service {
             }
             case LTF_BURST_SPEED -> { if(n!=-1 && n<=0) throw new IllegalArgumentException(KEYS[index]+" must be -1 (off) or positive"); }
             case LTF_TAP_DISTANCE -> { if(n<=0) throw new IllegalArgumentException(KEYS[index]+" must be positive"); }
-            case LTF_END_HOLD,LTF_TAP_ARM,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD -> {
-                if(index==LTF_ENTRY_HOLD && n==0) return;
+            case LTF_END_HOLD,LTF_TAP_ARM,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD,LTF_POST_AIM_HOLD -> {
+                if((index==LTF_ENTRY_HOLD || index==LTF_POST_AIM_HOLD) && n==0) return;
                 if(n*1000<1 || n*1000>Integer.MAX_VALUE) throw new IllegalArgumentException(KEYS[index]+" must fit in positive milliseconds");
             }
             case LTF_INTRO,LTF_END_SPEED,LTF_LEAD -> { if(n<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative"); }
@@ -2491,6 +2493,8 @@ public final class FmService extends Service {
                 CameraZoomReader reader=camera;
                 if(reader!=null) reader.resumePhotoZoom(owner);
             }):null;
+        long postAimHoldMs=photos && stages!=null?Math.round(1000*number(values,LTF_POST_AIM_HOLD)):0;
+        if(postAimHoldMs>0 && stageConfig.postMs()>0) burst.enablePostAim(stages,postAimHoldMs,tolerance);
         boolean takeoffOnly=run==null && !photos && "1".equals(values[LTF_VIDEO_TAKEOFF])
             && VideoInput.parse(values[VIDEO_INPUT])==VideoInput.CANON && !manualCamera();
         GoTo.Point landmark=run!=null && run.geometry()!=null?run.geometry().landmark():reportPosition(values,18,19,20);
@@ -2504,6 +2508,7 @@ public final class FmService extends Service {
             "burstHoldMs",photos?Math.round(number(values,LTF_BURST_HOLD)*1000):null,
             "snapOnBurstHoldMs",photos?Math.round(number(values,LTF_SNAP_HOLD)*1000):null,
             "aimEntryBurstHoldMs",photos?Math.round(number(values,LTF_ENTRY_HOLD)*1000):null,
+            "postRideAimBurstHoldMs",photos?postAimHoldMs:null,
             "ridePan",ridePan.name(),"gotoOpposite",oppositeGoto,"rideBranch",controls.get().branch(),"preserveLeadAcrossGotoResets",preserveGotoLead,
             "oppositeGotofTakeoffAnyDirection","1".equals(values[LTF_OPPOSITE_GOTOF_ANY]),"oppositeHsTakeoffAnyDirection","1".equals(values[LTF_OPPOSITE_HS_ANY]),
             "sameGotofTakeoffAnyDirection","1".equals(values[LTF_SAME_GOTOF_ANY]),"sameHsTakeoffAnyDirection","1".equals(values[LTF_SAME_HS_ANY]),
@@ -4078,7 +4083,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Enter a valid "+KEYS[index]);
     }
     static void validateEditedField(String[] values,int index) {
-        if(index>=LTF_OPPOSITE_GOTOF_ANY && index<=LTF_TAP_WAVE_KMH) { validateLtfField(values,index); return; }
+        if(index>=LTF_OPPOSITE_GOTOF_ANY && index<=LTF_POST_AIM_HOLD) { validateLtfField(values,index); return; }
         if(index>=GPG2_FIRST && index<=GPG2_LAST) gpg2Config(values);
         switch(index) {
             case 0,4 -> {

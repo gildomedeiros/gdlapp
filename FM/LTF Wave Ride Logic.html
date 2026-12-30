@@ -168,6 +168,7 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <div class="eyebrow">S05 → S06 &nbsp; / &nbsp; Shared behaviour</div>
 <h2 id="effects">What changes when the ride ends?</h2>
 <p><strong>LTF keeps running.</strong> Both normal expiry and a confirmed early end start <a href="FM-Design.html#ltf-post-ride">S06 · Post-ride tracking</a>. All ten pan modes share this transition.</p>
+<p>In SNAP ON GTI, <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#S06-T">S06-T</a> can request one separate alignment burst after the shutter is free and pan has stopped on target. <code>LTF post wave ride aim burst hold (s)</code> defaults to 1. Set it to 0 to disable the test. This burst does not start or renew a ride.</p>
 <p><code>LTF post wave ride no lead duration (s)</code> defaults to <strong>30</strong>. Set it to <strong>0</strong> to go directly to S01. A new Heltec tap or qualifying speed takeoff cancels the timer immediately. See the <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#post-ride">post-ride exits</a>.</p>
 <table class="deps" aria-label="Effects during and after the ride">
 <thead><tr><th scope="col">ID</th><th scope="col">Feature</th><th scope="col">While S05 is open</th><th scope="col">When S05 ends</th></tr></thead>

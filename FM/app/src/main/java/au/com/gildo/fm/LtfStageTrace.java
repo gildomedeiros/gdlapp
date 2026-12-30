@@ -25,6 +25,7 @@ final class LtfStageTrace {
         row.put("sessionElapsedMs",elapsed);
         if(!row.has("wallTimeMs")) row.put("wallTimeMs",wallStart+elapsed);
         row.put("stageId",stage);
+        if(stages.subStage()!=null) row.put("subStageId",stages.subStage());
         row.put("logOrder",++order);
         if(!row.has("rideId") && stages.rideId()>0 && (stages.inRide() || stage.equals("S06")))
             row.put("rideId",stages.rideId());

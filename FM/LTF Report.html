@@ -45,7 +45,19 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 @media(max-width:900px){#sessionResults .wrap tr[data-key]{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:600px){#sessionResults .wrap tr[data-key]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:380px){#sessionResults .wrap tr[data-key]{grid-template-columns:repeat(2,minmax(0,1fr))}#sessionResults[data-view="events"] td:nth-child(5),#sessionResults[data-view="fixes"] td:nth-child(13){grid-column:span 2}}
-#tapPanel[hidden],#tapMountRow[hidden],#tapZoomControls[hidden]{display:none}
+#tapPanel[hidden],#tapMountRow[hidden],#tapZoomControls[hidden],#waveControls[hidden]{display:none}
+#waveControls{gap:5px 10px;font-size:.88rem}
+#waveControls select,#waveControls input[type=number]{padding:4px 7px}
+#waveControls input[type=number]{width:5.5em}
+#waveControls label:first-child{font-weight:600}
+#waveControls label:first-child::after,#mapWaveLabel::after{content:"";display:inline-block;width:30px;border-top:2px dashed var(--muted);vertical-align:middle;margin-left:7px;opacity:.7}
+#waveControls a{color:var(--camera)}
+#map.pick-shore{cursor:crosshair;outline:2px solid var(--camera);outline-offset:1px}
+#adjustShore{min-width:9em}
+#shoreHint{flex:1 1 256px;font-size:.88rem;color:var(--muted)}
+#mapWaveInfo{flex-basis:100%}
+#adjustShore[aria-pressed=true]~#shoreHint{color:var(--camera);font-weight:600}
+#waveBearing{font-variant-numeric:tabular-nums}
 #tapZoomControls{gap:6px}
 #tapZoomControls output{min-width:3em;text-align:center;font-variant-numeric:tabular-nums}
 #tapZoomControls label{margin-left:6px}
@@ -104,9 +116,17 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 .to-bar,.to-head,.to-foot,.to-nav{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;padding:10px 14px;flex-wrap:wrap}
 .to-bar{background:#daefe9;justify-content:flex-start;font-weight:700}
 .to-bar b{background:#145a4d;color:white;border-radius:4px;padding:3px 7px;font-size:.79rem}
+#toStage{padding:3px 8px;border:1px solid #98c7be;border-radius:5px;background:#f7fffd;color:#105749;font-size:.83rem}
+#toStage[data-stage="S00"],#toStage[data-stage="S06"]{background:#fff4dc;border-color:#e0b576;color:#864208}
+#toStage[data-stage="S05"]{background:#edf6ff;border-color:#9dbbd8;color:#114d86}
+#toStage[data-stage=""]{color:var(--muted);font-weight:500}
+#postAimInfo{background:#fff8e9;color:#603d12;border-bottom:1px solid #e7d7b9;padding:7px 14px;font-size:.83rem;line-height:1.55}
+#toStage[data-step]{background:#fff0ce;border-color:#cb8a31}
 .to-bar a{color:#155c58;margin-left:auto;font-size:.82rem}
-#fixJumps{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-weight:500}
-#fixJumps button{font-size:.81rem;padding:5px 9px}
+#fixJumps,#stageJumps{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-weight:500}
+#fixJumps[hidden],#stageJumps[hidden]{display:none}
+#fixJumps button,#stageJumps :is(select,button){font-size:.81rem;padding:5px 9px}
+#stageJumps small{font-size:.78rem}
 #fixJumps button:disabled{opacity:.58}
 .to-settings,.to-panes,.to-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .to-settings{background:#f0f7f4;grid-template-columns:1.3fr 1.2fr 1fr 1.1fr}
@@ -176,9 +196,16 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
 <div id="videoRecentPanel" class="row" aria-label="Recent camera folders" hidden></div></div>
 <div class="metrics" aria-label="Current fix measurements"><span>Surfer-to-mount distance · <b id="nowRange">—</b></span><span title="Surfer offset from confirmed S02 held aim or a pan reading up to 1 second before the GPS fix.">Real surfer aim gap · <b id="nowGap">—</b></span><span title="HS command rate for an acknowledged HS Start. GoTo has its own motor mode.">Mount HS speed · <b id="nowHs">—</b></span><span>Lead selection · <b id="nowSelection">—</b></span><span>Pan command · <b id="nowLead">—</b></span></div><p id="panWhy" class="note subtle"></p>
 <div class="row"><label><input id="showRef" type="checkbox" checked> Show GOTOF reference radius</label><span id="refInfo" class="note subtle"></span></div>
-<div class="row"><label><input id="includeLandmark" type="checkbox"> Include saved landmark in map bounds</label></div><svg id="map" viewBox="0 0 900 300" role="img" aria-label="Surfer GPS, camera heading, recorded lead and pan targets"></svg><div class="legend"><span><i></i> Recorded track · dark green through the current fix</span><span id="leadLegend" hidden><i class="leadKey"></i> Lead · surfer fix to intended aim</span><span id="actualLegend" hidden><i class="actualKey"></i> <span id="offsetLabel">Surfer to actual camera aim</span> · <b id="cameraOffset">—</b></span><span><i class="aim"></i> Target sent at pan Start</span><span id="cameraLegend" class="subtle"><i class="cameraKey"></i> <span id="cameraSource"></span> · North up</span></div></section>
+<div class="row"><label><input id="includeLandmark" type="checkbox"> Include saved landmark in map bounds</label>
+ <label id="mapWaveLabel"><input id="mapShowWaves" type="checkbox" checked> Wave guides</label>
+ <button type="button" id="adjustShore" aria-pressed="false" aria-controls="map" aria-describedby="shoreHint">Adjust shoreline</button>
+ <button type="button" id="resetShore" disabled>Reset shoreline</button>
+ <span id="shoreHint" role="status"></span>
+ <span id="mapWaveInfo" class="note subtle"></span>
+</div>
+<svg id="map" viewBox="0 0 900 300" role="img" aria-label="Surfer GPS, camera heading, recorded lead, pan targets and estimated wave guides"></svg><div class="legend"><span><i></i> Recorded track · dark green through the current fix</span><span id="leadLegend" hidden><i class="leadKey"></i> Lead · surfer fix to intended aim</span><span id="actualLegend" hidden><i class="actualKey"></i> <span id="offsetLabel">Surfer to actual camera aim</span> · <b id="cameraOffset">—</b></span><span><i class="aim"></i> Target sent at pan Start</span><span id="cameraLegend" class="subtle"><i class="cameraKey"></i> <span id="cameraSource"></span> · North up</span></div></section>
 <section id="tapPanel" class="panel stack" hidden aria-labelledby="tapHeading"><div class="row"><h2 id="tapHeading">Surfer fixes and mount aim</h2><span id="tapCounts" class="note subtle"></span><button type="button" id="tapNewestPhone">Load newest LTF log from phone</button><span id="tapPhoneNotice" role="status" class="file"></span></div>
-<div class="tabs" role="group" aria-label="Detailed map and fix table"><button id="showTaps" aria-pressed="true">Taps</button><button id="showRides" aria-pressed="false">Wave rides</button><button id="showPairs" aria-pressed="false" title="A single or double tap linked to a ride opening, including a speed start while armed.">Tap followed by wave ride</button><button id="showFast" aria-pressed="false">High-speed wave rides</button></div>
+<div class="tabs" role="group" aria-label="Detailed map and fix table"><button id="showTaps" aria-pressed="true">Taps</button><button id="showRides" aria-pressed="false">Wave rides</button><button id="showPairs" aria-pressed="false" title="A single or double tap linked to a ride opening, including a speed start while armed.">Tap followed by wave ride</button><button id="showFast" aria-pressed="false">High-speed wave rides</button><button id="showCurrent" aria-pressed="false">Current GPS</button></div>
 <div class="row" id="tapList" aria-label="Jump to a recorded Heltec tap"></div>
 <div class="row" id="speedControls" hidden>
  <label>Minimum speed (km/h) <input type="number" id="peakSpeed" min="0" step="any" value="18" required></label>
@@ -190,7 +217,7 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
  <select id="rideSelect" aria-label="Choose a wave ride"></select>
  <button id="nextRideDetail">Next ride</button>
 </div>
-<div class="row"><label><span id="beforeLabel">Seconds before first armed fix</span> <input type="number" id="tapBefore" min="0" step="any" value="2" style="width:6em"></label><label><span id="afterLabel">Seconds after last armed fix</span> <input type="number" id="tapAfter" min="0" step="any" value="5" style="width:6em"></label></div>
+<div class="row"><label><span id="beforeLabel">Seconds before first armed fix</span> <input type="number" id="tapBefore" min="0" step="any" value="2" style="width:6em"></label><label><span id="afterLabel">Seconds after last armed fix</span> <input type="number" id="tapAfter" min="0" step="any" value="5" style="width:6em"></label><small id="windowHint" hidden>Step to either end to load 10 more fixes.</small></div>
 <div class="row" id="tapMountRow" hidden><strong>Mount reference</strong><span id="tapMountInfo" class="mono"></span></div>
 <p id="tapSubtitle" class="subtle"></p>
 <div class="row" id="tapZoomControls" role="group" aria-label="Detailed map controls" hidden>
@@ -205,19 +232,37 @@ main>header,main>section:not(#view),#view>:not(#sessionResults){width:100%;max-w
  <button type="button" id="exportFixes" disabled title="Download one point per fix, including repeats. The recorded mount and calibration landmark are included even when off the map.">Download KML</button>
  <label id="visibleFixesLabel" hidden><input type="checkbox" id="visibleFixesOnly"> Only visible fixes</label>
 </div>
+<div class="row" id="waveControls" role="group" aria-label="Estimated wave lines" hidden>
+ <label><input id="showWaves" type="checkbox" checked> Wave guides</label>
+ <select id="waveMode" aria-label="Wave guide bearing source">
+  <option value="auto">Auto · location</option>
+  <option value="manual">Manual bearing</option>
+ </select>
+ <label id="waveManual" hidden><input id="waveAngle" type="number" min="0" max="359" step="1" aria-label="Wave line bearing in degrees clockwise from true north">° true</label>
+ <strong id="waveBearing"></strong>
+ <span id="waveSource" class="subtle"></span>
+ <span id="waveCaution" class="subtle">Approximate direction · illustrative spacing</span>
+ <small id="waveCredit" hidden>Adapted from <a href="https://doi.org/10.26186/116268" target="_blank" rel="noopener noreferrer">DEA Coastlines</a> by Bishop-Taylor et al., Geoscience Australia (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).</small>
+</div>
 <section id="takeoffView" hidden aria-label="Recorded takeoff map">
- <div class="to-bar"><b id="toBuild"></b><span id="toTitle"></span>
+ <div class="to-bar"><b id="toBuild"></b><span id="toTitle"></span><span id="toStage" hidden></span>
+  <div id="stageJumps" role="group" aria-label="Find a recorded state" hidden>
+   <select id="stageSelect" aria-label="State to skip to"><option value="">Any state change</option></select>
+   <button type="button" id="nextStage">Skip to next state</button>
+   <small id="stageNotice" role="status"></small>
+  </div>
   <div id="fixJumps" role="group" aria-label="Jump to a recorded fix">
    <button type="button" id="goRideTap">Go to tap</button>
    <button type="button" id="toTrigger">Go to wave ride</button>
    <button type="button" id="goPeak">Go to peak speed</button>
   </div>
   <a id="toDesign" href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02" target="_blank" rel="noopener">Open simulator ↗</a></div>
+  <div id="postAimInfo" hidden></div>
  <div class="to-settings" id="toSettings"></div>
  <div class="to-panes">
   <div>
    <div class="to-head"><div><b>Mount and camera aim</b><small id="toHeadingSource"></small></div></div>
-   <svg id="toWide" viewBox="0 0 480 330" role="img" aria-label="Recorded mount position and camera aim"></svg>
+   <svg id="toWide" viewBox="0 0 480 330" role="img" aria-label="Recorded mount position and camera aim with static grey wave guides"></svg>
    <div class="to-foot"><span id="toAim" class="to-aim"></span><span id="toRange"></span></div>
   </div>
   <div>
@@ -639,8 +684,118 @@ function zoomInfo(f){
 }
 
 
+function fixStagePath(f){
+ const path=[...(f.stageSteps??[])];
+ if(f.stageId&&path.at(-1)!==f.stageId)path.push(f.stageId);
+ return path;
+}
+// Index state entries once per session. A speed takeoff may enter three
+// states at the same fix, which should be a single stop for "Any state change".
+function indexStageStarts(fixes){
+ const starts=new Map([['',[]]]);
+ let current=null;
+ for(const f of fixes){
+  let changed=false;
+  for(const id of fixStagePath(f)){
+   if(id===current)continue;
+   current=id;
+   if(!starts.has(id))starts.set(id,[]);
+   starts.get(id).push(f);
+   changed=true;
+  }
+  if(changed)starts.get('').push(f);
+ }
+ return starts;
+}
+const postStepNames={
+ 'S06-T1':'Wait for aim','S06-T2':'Confirm standstill','S06-T3':'Request test burst',
+ 'S06-T4':'Test finished','S06-T5':'Test cancelled'
+};
+const validPostStep=id=>typeof id==='string'&&Object.hasOwn(postStepNames,id);
+// Test transitions can occur between fixes, sometimes several in the same
+// millisecond. Keep their times and log order separate from the GPS timeline.
+function indexPostAim(fixes,events,starts){
+ const timeline=[],samples=[],bursts=new Map();
+ for(const e of events){
+  const change=e.k==='ltf_post_ride_aim',boundary=e.k==='ltf_stage'&&e.toStage!=='S06'||e.k==='ltf_stop';
+  const trigger=e.k==='ltf_burst_trigger'&&e.trigger==='post_ride_aim';
+  if(trigger&&e.burstId!=null)bursts.set(e.burstId,{trigger:e,commands:[]});
+  if(change||boundary||trigger){
+   const id=boundary?null:validPostStep(e.subStageId)?e.subStageId:trigger?'S06-T3':null;
+   samples.push({t:num(e.atMs)??e.t,l:e.l,id,e});
+  }
+ }
+ if(!samples.some(x=>x.id)&&!fixes.some(f=>f.subStageId))return timeline;
+ // Burst IDs belong to this run. Pair each GTi reply only with its own
+ // request, even on an OFF retry or when another capture takes over.
+ for(const e of events){
+  const burst=bursts.get(e.burstId);
+  if(!burst)continue;
+  const match=/^ltf_snap_(on|off)_(request|ack|failed|skipped)$/.exec(e.k);
+  if(!match)continue;
+  const action=match[1].toUpperCase(),status=match[2];
+  if(status==='request')burst.commands.push({action,request:e});
+  else{
+   const cmd=e.snapRequestId!=null&&burst.commands.findLast(c=>!c.reply&&c.action===action&&c.request?.snapRequestId===e.snapRequestId);
+   if(cmd)Object.assign(cmd,{reply:e,status});
+   else burst.commands.push({action,reply:e,status});
+  }
+ }
+ // A GPS packet can arrive before its stage is stamped. Never backdate
+ // an explicit transition to the earlier receipt time of that packet.
+ let lastChange=null;
+ const byLine=samples.filter(x=>x.e.k==='ltf_post_ride_aim'||!x.id).sort((x,y)=>x.l-y.l);
+ let i=0;
+ for(const f of fixes){
+  while(i<byLine.length&&byLine[i].l<f.line)lastChange=byLine[i++];
+  if(f.subStageId&&lastChange?.id===f.subStageId)continue;
+  if(f.subStageId||f.stageId&&f.stageId!=='S06')
+   samples.push({t:f.t,l:f.line,id:f.subStageId??null,f});
+ }
+ samples.sort((x,y)=>x.t-y.t||x.l-y.l);
+ const changes=[];
+ let last=null;
+ for(const sample of samples){
+  const {id,t,l,e}=sample;
+  if(!id){
+   if(last)timeline.push({t,l,id:null,toStage:e?.toStage});
+   last=null;
+   continue;
+  }
+  const burst=bursts.get(e?.burstId);
+  if(last?.id===id){
+   if(burst)last.burst=burst;
+   if(e?.k==='ltf_post_ride_aim'&&t===last.t)last.e=e;
+   continue;
+  }
+  last={t,l,id,e,burst,f:sample.f??latest(fixes,t)};
+  timeline.push(last);
+  if(!last.f)continue;
+  if(!starts.has(id))starts.set(id,[]);
+  starts.get(id).push(last);
+  changes.push(last);
+ }
+ if(changes.length){
+  // Once T1 has been shown, the next GPS fix in that same S06 is not
+  // another state change. Keep the independent S06 filter intact.
+  const entries=starts.get('').filter(f=>f.stageId!=='S06'||!latest(timeline,f.t)?.id);
+  starts.set('',entries.concat(changes).sort((x,y)=>x.t-y.t||(x.l??x.line)-(y.l??y.line)));
+ }
+ return timeline;
+}
+// A single GPS packet can go through S03 and S04 before GPF records its decision.
+function readFixStage(f,row,fallback){
+ const id=row.stageId??(validPostStep(row.subStageId)?'S06':fallback);
+ if(typeof id!=='string'||!/^S\d{2}$/.test(id))return;
+ if(f.stageId!==id)f.stageRule=null;
+ f.stageId=id;
+ if(id!=='S06')delete f.subStageId;
+ else if(validPostStep(row.subStageId))f.subStageId=row.subStageId;
+ const code=row.branchId??row.ruleId;
+ if(typeof code==='string'&&code.startsWith(id+'-'))f.stageRule=code;
+}
 function parseLog(text,name){
- let current=null,source=null,bad=0,prior=new Map(),rates=new Map(),pendingEncoder=new Map();const sessions=[];
+ let current=null,lastStage=null,source=null,bad=0,prior=new Map(),rates=new Map(),pendingEncoder=new Map();const sessions=[];
  for(const [i,line] of text.replace(/^\uFEFF/,'').split(/\r?\n/).entries()){
   if(!line.trim())continue;
   let x;try{x=JSON.parse(line)}catch{bad++;continue}if(!x||typeof x!=='object'){bad++;continue}
@@ -651,7 +806,8 @@ function parseLog(text,name){
   }
   if(k==='ltf_replay_source'){source=typeof x.sourceRun==='string'?x.sourceRun:null;continue}
   if(k==='ltf_start'||k==='ltf_replay_start'){
-   const header=pick(x,['run','build','wallTimeMs','initialSide','useLead','leadDistanceM','enableLeadAfterTakeoff','toleranceM','awayToleranceFactor','windowMs','waveThresholdKmh','tapWaveThresholdKmh','oppositeZoomFactor','hsRate','panCpr','firstHsSidereal','speedTakeoffHsMode','restartGroundKmh','restartMultiplier','gpsMaxAgeMs','gotoTrigger','gotoCooldownMs','tiltToleranceDeg','rideBranch','tapTakeoffDistanceM','takeoffSettings','anyDirection']);
+   lastStage=null;
+   const header=pick(x,['run','build','wallTimeMs','initialSide','useLead','leadDistanceM','enableLeadAfterTakeoff','toleranceM','awayToleranceFactor','windowMs','waveThresholdKmh','tapWaveThresholdKmh','oppositeZoomFactor','hsRate','panCpr','firstHsSidereal','speedTakeoffHsMode','restartGroundKmh','restartMultiplier','gpsMaxAgeMs','gotoTrigger','gotoCooldownMs','tiltToleranceDeg','rideBranch','ridePan','gotoOpposite','oppositeGoto','tapTakeoffDistanceM','takeoffSettings','anyDirection']);
    current={file:name,source:k==='ltf_replay_start'?source:null,replay:k==='ltf_replay_start',...header,origin:num(x.elapsedMs),headerLine:l,mount:point(x.mountLatitude,x.mountLongitude)??geometry(x.settings,8),landmark:point(x.landmarkLatitude,x.landmarkLongitude)??geometry(x.settings,18),fixes:[],events:[],raw:0,rejected:0,noPosition:0,malformed:0};
    const stored=i=>{const v=x.settings?.[i];return v==null||String(v).trim()===''?null:num(Number(v))};
    current.gpsMaxAgeMs??=stored(3);
@@ -674,6 +830,7 @@ function parseLog(text,name){
     // A NOFIX record can carry a receiver sequence without a position.
     if(!xy){current.noPosition++;continue}
      const f={t:num(x.receivedMs)??t,line:l,id:num(x.packet),xy,rejection:typeof x.rejection==='string'?x.rejection:null,...pick(x,receptionKeys)};
+    readFixStage(f,x,lastStage);
     if(num(x.senderMs)!=null)f.sender=x.senderMs;
     if(num(x.wallTimeMs)!=null)f.utc=x.wallTimeMs;
     const direct=videoReference(x.fileIdPlayback,x.videoFilename??x.videoFile??x.videoName,x.videoPlaybackSeconds);
@@ -683,18 +840,31 @@ function parseLog(text,name){
   if(k==='gpf_accepted'||k==='gpf_rejected_jump'){
     const f=prior.get(x.packet);
     if(f){f.decision=k==='gpf_accepted'?'Accepted':'Jump rejected';f.decisionLine=l;f.decisionAt=t;f.speed=num(x.groundKmh);f.inside=x.insideMinimum;f.fast=x.waveRide;}
+    if(f)readFixStage(f,x,f.stageSteps?.at(-1)??f.stageId??lastStage);
     if(k==='gpf_accepted')continue;
   }
   if(typeof k==='string' && (/^(ltf_|gotof_|gpf_)/.test(k)||/^live_(final_stop|full_stop)/.test(k)||k==='gti_exchange_failed'||(k==='start_acknowledged'&&x.axis===2))){
     const tapEvent=k==='ltf_lora_event'||k==='ltf_takeoff'||k.startsWith('ltf_tap_');
     const fields=tapEvent?pick(x,tapFields):k==='ltf_window'?pick(x,['source']):{};
     if(k==='ltf_lora_event')fields.wallTimeMs=num(x.wallTimeMs);
-    if(k==='ltf_stage')Object.assign(fields,pick(x,['atMs','fromStage','toStage']));
-    if(k==='ltf_burst_trigger')Object.assign(fields,pick(x,['burstId','receivedMs','trigger']));
-    if(k==='ltf_snap_on_request')fields.burstId=num(x.burstId);
+    if(k==='ltf_stage'){
+      Object.assign(fields,pick(x,['atMs','fromStage','toStage']));
+      lastStage=x.toStage;
+      // A later Heltec tap may name a previously accepted fix. Never
+      // retroactively change that fix's state.
+      const f=x.packet!=null?prior.get(x.packet):null;
+      if(f&&!f.decisionLine&&typeof x.toStage==='string'&&/^S\d{2}$/.test(x.toStage)){
+        (f.stageSteps??=[]).push(x.toStage);
+        readFixStage(f,x,x.toStage);
+      }
+    }
+    if(k==='ltf_post_ride_aim')Object.assign(fields,pick(x,['atMs','postUntilMs','rideId','burstId','subStageId']));
+    if(k==='ltf_burst_trigger')Object.assign(fields,pick(x,['burstId','receivedMs','trigger','realGapM','toleranceM','settledSinceMs','subStageId','rideId']));
+    if(k.startsWith('ltf_snap_on_')||k.startsWith('ltf_snap_off_'))
+     Object.assign(fields,pick(x,['burstId','snapRequestId','actionMs','timerOwner']));
     if(tapEvent||k==='ltf_speed_check'||k==='ltf_window'||k==='ltf_options_observed')Object.assign(fields,pick(x,['branchId','stageSide','stagePan','stageSignedLeadM','anyDirection']));
     const tapRead=k==='ltf_tap_aim'?num(x.encoderReadMs):null;
-    current.events.push({k,...fields,...(k==='ltf_pan_sample'?{loggedAt:t}:{}),t:tapRead??(tapEvent?num(x.receivedMs):null)??(k==='ltf_pan_sample'?num(x.encoderReadMs):null)??num(x.tapMs)??num(x.sentMs)??num(x.replyMs)??num(x.receivedAtMs)??t,l,...pick(x,safeFields)});
+    current.events.push({k,...fields,...(k==='ltf_pan_sample'?{loggedAt:t}:{}),t:(k==='ltf_post_ride_aim'?num(x.atMs):null)??tapRead??(tapEvent?num(x.receivedMs):null)??(k==='ltf_pan_sample'?num(x.encoderReadMs):null)??num(x.tapMs)??num(x.sentMs)??num(x.replyMs)??num(x.receivedAtMs)??t,l,...pick(x,safeFields)});
   }
  }
  for(const s of sessions)s.malformed=bad;
@@ -712,6 +882,15 @@ function recordedTaps(events,fixes){
  function position(id,e,time){
   return byPacket.get(id)?.findLast(f=>f.line<e.l&&f.t<=time)??null;
  }
+ // Follow FM's recorded M5 line, including re-seeds after gaps. The reference
+ // saved on a fix can differ from the line FM tested on that same fix.
+ function saveM5(tap,e,ref,t){
+  const settings=e.takeoffSettings??tap.armed?.takeoffSettings??'';
+  const m5=e.tapRule!=null?e.tapRule==='M5':/\bM5\b/.test(settings);
+  if(!m5&&!tap.m5Lines)return;
+  const extreme=e.referenceType??settings.match(/most (?:A?CW) bearing/i)?.[0];
+  (tap.m5Lines??=[]).push({t,ref:m5?ref:null,extreme});
+ }
  for(const e of events){
   const received=num(e.receivedMs)??e.t;
   if(e.k==='ltf_lora_event'){
@@ -727,12 +906,21 @@ function recordedTaps(events,fixes){
   }else if(e.k==='ltf_tap_armed'){
    const tap=byReceipt.get(received);
    currentArm=tap;
-   if(tap){tap.reference=position(e.packet,e,received);tap.until=e.untilMs;tap.state='Armed';tap.side=e.selectedSide;tap.armed=e}
-  }else if(e.k==='ltf_tap_reference'&&currentArm&&!currentArm.reference&&received<=currentArm.until){
-   currentArm.reference=position(e.packet,e,received);
+   if(tap){
+    tap.reference=position(e.packet,e,received);tap.until=e.untilMs;tap.state='Armed';tap.side=e.selectedSide;tap.armed=e;
+    saveM5(tap,e,tap.reference,tap.reference?.t??received);
+   }
+  }else if(e.k==='ltf_tap_reference'&&currentArm&&received<=currentArm.until){
+   const ref=position(e.packet,e,received);
+   currentArm.reference??=ref;
+   saveM5(currentArm,e,ref,ref?.t??received);
   }else if(e.k==='ltf_tap_distance'){
    const tap=byReceipt.get(e.tapReceivedMs);
-   if(tap)tap.checks.push({e,fix:position(e.packet,e,received),ref:position(e.referencePacket,e,num(e.referenceReceivedMs)??received)});
+   if(tap){
+    const fix=position(e.packet,e,received),ref=position(e.referencePacket,e,num(e.referenceReceivedMs)??received);
+    tap.checks.push({e,fix,ref});
+    saveM5(tap,e,e.decision==='advance reference'||e.decision==='refresh reference'?fix:ref,received);
+   }
   }else if(e.k==='ltf_tap_expired'){
    const tap=byReceipt.get(e.tapReceivedMs);
    if(tap===currentArm)currentArm=null;
@@ -761,7 +949,10 @@ function recordedTaps(events,fixes){
   if(!m5||refId==null)continue;
   const received=num(opening.referenceReceivedMs)??num(check?.e.referenceReceivedMs);
   const ref=position(refId,opening,received??opening.t);
-  if(ref&&ref.t>=(tap.reference?.t??-Infinity)&&(received==null||ref.t===received))tap.turningPoint=ref;
+  if(ref&&ref.t>=(tap.reference?.t??-Infinity)&&(received==null||ref.t===received)){
+   tap.turningPoint=ref;
+   saveM5(tap,check?.e??opening,ref,opening.t);
+  }
  }
  return taps.sort((x,y)=>x.t-y.t||x.line-y.line);
 }
@@ -887,6 +1078,15 @@ function analyse(s){
  const byTime=(a,b)=>(a.t-b.t)||(a.l??a.line)-(b.l??b.line);
  const fixes=s.fixes.filter(f=>f.t!=null).slice().sort(byTime), events=s.events.filter(e=>e.t!=null).slice().sort(byTime);
  const pos=fixes.filter(f=>f.xy);const ends=events.filter(e=>e.k==='ltf_stop'&&e.confirmed===true);
+ // Sum only consecutive accepted positions within this run, skipping rejected jumps.
+ let firstPosition=null,lastPosition=null,travelM=0;
+ for(const f of pos){
+  if(f.decision!=='Accepted')continue;
+  if(lastPosition)travelM+=fixDistanceM(lastPosition,f);
+  firstPosition??=f;
+  lastPosition=f;
+ }
+ const displacementM=firstPosition&&firstPosition!==lastPosition?fixDistanceM(firstPosition,lastPosition):null;
  const start=s.origin??Math.min(fixes[0]?.t??Infinity,events[0]?.t??Infinity);
  const origin=Number.isFinite(start)?start:0;
  const end=Math.max(origin,fixes.at(-1)?.t??origin,events.at(-1)?.t??origin);
@@ -901,7 +1101,8 @@ function analyse(s){
   ride.turningPoint=tap.turningPoint;
   pairs.push({...tap,followRide:ride});
  }
- return {moves,byEvent,events,fixes,pos,origin,end,rides,rideStarts:rides.map(r=>r.window),taps,heldAims,pairs,turningPoints:new Set(taps.map(t=>t.turningPoint).filter(Boolean)),confirmed:ends.length>0,hs:moves.filter(m=>m.ack?.mode==='HS').length,goto:moves.filter(m=>m.ack?.mode==='GOTOF').length};
+ const stageStarts=indexStageStarts(pos),postAim=indexPostAim(pos,events,stageStarts);
+ return {stageStarts,postAim,travelM:displacementM==null?null:travelM,displacementM,moves,byEvent,events,fixes,pos,origin,end,rides,rideStarts:rides.map(r=>r.window),taps,heldAims,pairs,turningPoints:new Set(taps.map(t=>t.turningPoint).filter(Boolean)),confirmed:ends.length>0,hs:moves.filter(m=>m.ack?.mode==='HS').length,goto:moves.filter(m=>m.ack?.mode==='GOTOF').length};
 }
 
 </script>
@@ -941,11 +1142,16 @@ function seekPlayback(ms){
 const first=m=>m.send??m.ack, nAccepted=s=>s.fixes.filter(f=>f.decision==='Accepted').length, pageSize=35;
 function latest(arr,t,field='t'){let i=0,j=arr.length;while(i<j){let mid=(i+j)>>1;if(arr[mid][field]<=t)i=mid+1;else j=mid}return i?arr[i-1]:null}
 const eventNames={ltf_lora_event:'Heltec input',ltf_tap_armed:'Tap armed',ltf_tap_distance:'Armed fix checked',ltf_tap_expired:'Tap expired',ltf_takeoff:'Takeoff decision',gotof_cooldown_start:'GOTOF cooldown started',gotof_cooldown_expired:'GOTOF cooldown expired',ltf_tilt_tap:'Live tilt tap',ltf_tilt_nudge_start:'Live tilt correction started',ltf_tilt_height_saved:'Target elevation saved',ltf_tilt_height_not_saved:'Target elevation not saved',ltf_lead_saved:'Lead setting saved',ltf_lead_not_saved:'Lead setting not saved',ltf_lead_change:'Live lead selection',ltf_pan_idle:'Pan idle',ltf_pan_sample:'Measured pan heading',ltf_pan_start_sent:'Pan Start sent',ltf_pan_start_ack:'Pan Start acknowledged',ltf_pan_stop_decision:'Pan Stop decision',ltf_pan_stop_sent:'Pan Stop sent',ltf_pan_stopped:'Pan confirmed stopped',gotof_finished:'GoTo confirmed stopped',gotof_stalled:'GoTo stalled',ltf_hs_stopped_early:'HS stopped early',ltf_window:'HS ride window',ltf_zoom_window:'Opposite-direction zoom window',gpf_fast_direction:'Fast GPS movement',ltf_tilt_start_sent:'Tilt Start sent',start_acknowledged:'Tilt Start acknowledged',ltf_stop:'Session stop',ltf_options_observed:'Direction and lead options observed',ltf_input_end:'Input ended',live_final_stop_sent:'Final Stop sent',live_full_stop_status:'Final motor status',ltf_pan_failure:'Pan failure',ltf_hs_timing_ready:'HS timing ready',ltf_pan_stop_failed:'Pan Stop failed'};
+eventNames.ltf_post_ride_aim='Post-ride aim test';
 eventNames.ltf_tap_aim='Tap aim reading';
 eventNames.ltf_tap_aim_unavailable='Tap aim unavailable';
 function eventLabel(e){return eventNames[e.k]??e.k.replace(/_/g,' ')}
 function referenceText(e){return 'GPS '+fix(e.packet)+' · '+e.decision+(e.referencePacket==null?'':' · from '+fix(e.referencePacket)+' · '+metre(e.displacementM)+' ('+e.displacementSide+') · threshold '+metre(e.gotoToleranceM))+' · aim from '+fix(e.aimSourcePacket)}
 function eventInfo(e){const v=[];
+ if(validPostStep(e.subStageId))v.push(e.subStageId+' · '+postStepNames[e.subStageId]);
+ if(e.trigger==='post_ride_aim')v.push('Post-ride test burst',postGap(e));
+ if(e.burstId!=null)v.push('Burst #'+e.burstId);
+ if(e.snapRequestId!=null)v.push('SNAP request #'+e.snapRequestId);
  if(e.k==='ltf_tap_aim'||e.k==='ltf_tap_aim_unavailable'){
   const held=a.heldAims.find(r=>r.line===e.l),tap=a.taps.find(t=>t.t===e.tapReceivedMs);
   v.push(tap?tapName(tap):'Tap at '+at({t:e.tapReceivedMs}));
@@ -982,7 +1188,8 @@ function showSessions(list,msg){
  put('canonStatus','Use Open Canon zoom logs folder at the top, or select individual FM-Canon files here.');
  if(!list.length){pause();sessions=[];s=null;a=null;known=null;rows=[];$('runs').replaceChildren();$('session').replaceChildren();$('view').hidden=true;$('overview').open=false;put('notice',msg||'No LTF session headers found.');return}
  pause();sessions=list.sort((x,y)=>(x.wallTimeMs??0)-(y.wallTimeMs??0)||x.file.localeCompare(y.file));put('notice',msg);
- detailView='taps';$('rideFilter').value='noTap';
+ if(detailView!=='gps')detailView='taps';
+ $('rideFilter').value='noTap';
  folderDuration=0;folderFixCount=0;
  segments=sessions.map((z,index)=>{const v=stats(z),fixes=v.fixes.filter(f=>f.id!=null),part={index,start:folderDuration,fixStart:folderFixCount,fixes};folderDuration+=Math.max(1,v.end-v.origin);folderFixCount+=fixes.length;return part});
  const replays=sessions.filter(z=>z.replay).length;
@@ -993,11 +1200,15 @@ function showSessions(list,msg){
 }
 function choose(value){pause();allSessions=value==='all';tab='fixes';$('filter').value='';$('follow').checked=true;activate(allSessions?0:Number(value),0)}
 function activate(i,offset=0){
- runIndex=i;s=sessions[i];a=stats(s);indexMoves();prepareTapView();prepareFixVideo();$('session').value=allSessions?'all':String(i);
+ stageCursor=null;
+ runIndex=i;s=sessions[i];a=stats(s);configurePostStates();indexMoves();prepareTapView();prepareFixVideo();$('session').value=allSessions?'all':String(i);
  put('file',(allSessions?'Session '+(i+1)+' of '+sessions.length+' · ':'')+s.file+' · FM '+(s.build??dash));$('folderPlaybackNote').hidden=!allSessions;
  $('slider').max=playbackEnd();$('slider').setAttribute('aria-label',allSessions?'All sessions timeline':'Session timeline');
  page=0;sel=null;tableKey=null;known=null;selectedTime=null;put('detail','Select a row to see the recorded fields and source lines.');
- const badges=[minimumName+' · '+(num(s.minimumRangeM)==null?dash:s.minimumRangeM+' m'),...(num(s.hsRate)!=null?['Configured HS speed · '+rateText(s.hsRate)]:num(s.firstHsSidereal)!=null?['First HS on speed takeoff · '+(s.firstHsSidereal===0?'range-based':rateText(s.firstHsSidereal))]:[]),nAccepted(s)+' accepted GPS fixes', a.taps.length+' Heltec taps',a.goto+' GoTo Starts acknowledged',a.hs+' HS Starts acknowledged',a.rideStarts.length+' ride windows opened',s.events.filter(e=>e.k==='ltf_zoom_window'&&e.active===true).length+' opposite zoom windows opened',a.confirmed?'Final stop confirmed':'No final stop confirmation'];
+ const totalMetres=m=>m==null?dash:m.toLocaleString('en-AU',{minimumFractionDigits:1,maximumFractionDigits:1})+' m';
+ const badges=[minimumName+' · '+(num(s.minimumRangeM)==null?dash:s.minimumRangeM+' m'),...(num(s.hsRate)!=null?['Configured HS speed · '+rateText(s.hsRate)]:num(s.firstHsSidereal)!=null?['First HS on speed takeoff · '+(s.firstHsSidereal===0?'range-based':rateText(s.firstHsSidereal))]:[]),nAccepted(s)+' accepted GPS fixes',
+  'Total GPS travel · '+totalMetres(a.travelM),'Displacement (first to last) · '+totalMetres(a.displacementM),
+  a.taps.length+' Heltec taps',a.goto+' GoTo Starts acknowledged',a.hs+' HS Starts acknowledged',a.rideStarts.length+' ride windows opened',s.events.filter(e=>e.k==='ltf_zoom_window'&&e.active===true).length+' opposite zoom windows opened',a.confirmed?'Final stop confirmed':'No final stop confirmation'];
  $('metrics').innerHTML=badges.map(v=>'<span>'+esc(v)+'</span>').join('');drawMap();setClock(a.origin+offset);drawTable()
 }
 // A lead-only re-aim can retain the same reference on acceptance.
@@ -1052,14 +1263,19 @@ function renderReference(t){
  group.innerHTML=parts.join('');
  tell(label+' · ride side '+side(dir)+' '+metre(rr)+' (solid) · opposite side '+side(-dir)+' '+metre(ar)+' (dashed)'+(!oriented&&rr!==ar?' · boundary orientation unavailable':''));
 }
-function drawMap(){refRenderKey=null;const pts=a.pos.map(f=>f.xy),aims=a.moves.map(m=>point(m.send?.aimLatitude,m.send?.aimLongitude)).filter(Boolean);for(const p of aims)pts.push(p);for(const p of a.leadPoints)pts.push(p);if(s.mount)pts.push(s.mount);if(s.landmark&&$('includeLandmark').checked)pts.push(s.landmark);if(!pts.length){project=null;put('refInfo','No recorded GPS coordinates.');$('map').innerHTML='<text x="20" y="30">No recorded coordinates</text>';return}
+function drawMap(){refRenderKey=null;const pts=a.pos.map(f=>f.xy),aims=a.moves.map(m=>point(m.send?.aimLatitude,m.send?.aimLongitude)).filter(Boolean);for(const p of aims)pts.push(p);for(const p of a.leadPoints)pts.push(p);if(s.mount)pts.push(s.mount);if(s.landmark&&$('includeLandmark').checked)pts.push(s.landmark);if(!pts.length){project=null;setShorePicking(false);put('refInfo','No recorded GPS coordinates.');$('map').innerHTML='<text x="20" y="30">No recorded coordinates</text>';return}
  const base=s.mount??pts[0],cos=Math.cos(base[0]*Math.PI/180),off=p=>[(p[1]-base[1])*cos*111195,(p[0]-base[0])*111195];
  let lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];for(const p of pts){const q=off(p);for(let j=0;j<2;j++){lo[j]=Math.min(lo[j],q[j]);hi[j]=Math.max(hi[j],q[j])}}
  for(const [f,r] of a.radiusBounds){const q=off(f.xy);for(let j=0;j<2;j++){lo[j]=Math.min(lo[j],q[j]-r);hi[j]=Math.max(hi[j],q[j]+r)}}
  const scale=Math.min(780/Math.max(1,hi[0]-lo[0]),225/Math.max(1,hi[1]-lo[1]));pixelsPerMetre=scale;project=p=>{const [x,y]=off(p);return [450+(x-(lo[0]+hi[0])/2)*scale,150-(y-(lo[1]+hi[1])/2)*scale]};
+ // Invert the same north-up projection used by the track, including any landmark padding.
+ project.inverse=(x,y)=>[base[0]+((150-y)/scale+(lo[1]+hi[1])/2)/111195,
+  base[1]+((x-450)/scale+(lo[0]+hi[0])/2)/(111195*cos)];
  function mark(p,label){if(!p)return '';let [x,y]=project(p);return '<circle cx="'+x+'" cy="'+y+'" r="4" fill="var(--ink)"/><text x="'+(x+7)+'" y="'+(y-6)+'">'+label+'</text>'}
  trailPoints=a.pos.map(f=>project(f.xy).map(v=>v.toFixed(2)).join(','));lastTrail=-2;const path=trailPoints.join(' ');
- $('map').innerHTML='<text x="14" y="21">N ↑</text><polyline fill="none" stroke="var(--gps)" opacity=".19" stroke-width="2" points="'+path+'"/><polyline id="trail" fill="none" stroke="var(--gps)" stroke-width="2.5"/>'+mark(s.mount,'Mount')+($('includeLandmark').checked?mark(s.landmark,'Saved landmark'):'')+'<g id="refLayer" pointer-events="none"></g><g id="liveMarks"></g><g id="mapTapMark"></g>'
+ $('map').innerHTML='<g id="mapWaves" pointer-events="none"></g><text x="14" y="21">N ↑</text><polyline fill="none" stroke="var(--gps)" opacity=".19" stroke-width="2" points="'+path+'"/><polyline id="trail" fill="none" stroke="var(--gps)" stroke-width="2.5"/>'+mark(s.mount,'Mount')+($('includeLandmark').checked?mark(s.landmark,'Saved landmark'):'')+'<g id="refLayer" pointer-events="none"></g><g id="liveMarks"></g><g id="mapTapMark"></g>'
+ setShorePicking(false);
+ drawShorePin();
 }
 const reached=(e,t)=>num(e?.t)!=null&&e.t<=t;
 function panInfo(t){
@@ -1155,6 +1371,133 @@ function selectionLabel(opt){
 const leadColumn='Lead (used / set)';
 const leadHelp='Used is the lead on the logged pan target or held GoTo reference. Set is the operator’s choice. A dash means no logged value. Zero means the target used zero lead.';
 function shortLead(n){return num(n)==null?dash:Math.abs(n)+' m'+(n?' '+side(Math.sign(n)):'')}
+const stageNames={
+ S00:'Intro',S01:'Normal tracking',S02:'Tap armed',S03:'Speed-to-takeoff',
+ S04:'Takeoff detected',S05:'Ride window open',S06:'Post-ride tracking'
+};
+for(const [id,name] of Object.entries(stageNames))$('stageSelect').add(new Option(id+' · '+name,id));
+let stageCursor=null;
+function configurePostStates(){
+ const group=$('postStateOptions');
+ const show=allSessions?sessions.some(z=>stats(z).postAim.length):a.postAim.length>0;
+ if(!show){group?.remove();return}
+ if(group)return;
+ const options=document.createElement('optgroup');
+ options.id='postStateOptions';options.label='S06 · Post-ride aim test';
+ for(const [id,name] of Object.entries(postStepNames))options.append(new Option(id+' · '+name,id));
+ $('stageSelect').append(options);
+}
+function postGap(e){
+ return [num(e.realGapM)!=null?'Surfer '+signed(e.realGapM)+' from aim':'',
+  num(e.toleranceM)!=null?'Tolerance '+metre(e.toleranceM):''].filter(Boolean).join(' · ');
+}
+function postAimText(entry,t){
+ const {e,burst}=entry;
+ const time=at(entry),parts=[time===dash?'':time+' AEST'];
+ if(e?.packet!=null)parts.push('GPS '+fix(e.packet));
+ if(e?.reason)parts.push(e.reason);
+ if(burst&&burst.trigger.t<=t){
+  parts.push('Burst #'+burst.trigger.burstId,postGap(burst.trigger));
+  for(const {action,request,reply,status} of burst.commands){
+   const sent=request&&request.t<=t,answered=reply&&reply.t<=t;
+   if(!sent&&!answered)continue;
+   const result=answered?({ack:'acknowledged',failed:'failed',skipped:'skipped'})[status]:'requested';
+   parts.push('SNAP '+action+' '+result+(answered&&!sent?' (unmatched)':''));
+  }
+ }
+ return parts.filter(Boolean).join(' · ');
+}
+function postAt(t){
+ return (stageCursor?.t===t?stageCursor:null)??latest(a?.postAim??[],t);
+}
+function nextStageStart(){
+ const id=$('stageSelect').value;
+ const starts=a.stageStarts.get(id)??[];
+ let next=lastIndex(starts,clock,x=>x.t)+1;
+ // Two changes can be stamped at the same time. After an explicit jump,
+ // allow the following log entry at that time to be selected as well.
+ if(stageCursor)while(next&&starts[next-1].t===clock&&starts[next-1].l>stageCursor.l)next--;
+ const hit=starts[next];
+ if(hit)return {i:runIndex,hit};
+ if(allSessions)for(let i=runIndex+1;i<sessions.length;i++){
+  const first=stats(sessions[i]).stageStarts.get(id)?.[0];
+  if(first)return {i,hit:first};
+ }
+ return null;
+}
+function updateStageJump(){
+ const hit=nextStageStart(),button=$('nextStage');
+ button.disabled=!hit;
+ button.title=hit?'Jump to '+fix((hit.hit.f??hit.hit).id)+(hit.i!==runIndex?' in session '+(hit.i+1):''):
+  'No later matching state in '+(allSessions?'these sessions.':'this session.');
+ put('stageNotice',hit?'':'No later match');
+}
+$('stageSelect').onchange=updateStageJump;
+$('nextStage').onclick=()=>{
+ const hit=nextStageStart();
+ if(!hit)return;
+ pause();
+ const target=hit.hit;
+ if(hit.i!==runIndex)activate(hit.i,target.t-stats(sessions[hit.i]).origin);
+ stageCursor=target.f?target:null;
+ seekGPS(target.f??target,target.t);
+};
+function showFixStage(f,gps){
+ const badge=$('toStage'),id=f.stageId;
+ const info=$('postAimInfo'),t=gps?clock:f.t,step=postAt(t);
+ info.hidden=!step?.id;
+ if(step?.id){
+  const name='S06 → '+step.id+' · '+postStepNames[step.id];
+  badge.hidden=false;badge.dataset.stage='S06';badge.dataset.step=step.id;
+  badge.textContent=(gps?'':fix(f.id)+' · ')+name;
+  badge.title='S06 · Post-ride tracking'+(f.stageId==='S06'&&f.stageRule?' ('+f.stageRule+')':'')+' · log line '+step.l;
+  info.textContent=(splitMap?'':name+' · ')+postAimText(step,t);
+  return;
+ }
+ delete badge.dataset.step;
+ info.textContent='';
+ if(gps&&step?.toStage&&step.t>f.t&&stageNames[step.toStage]){
+  badge.hidden=false;badge.dataset.stage=step.toStage;
+  badge.textContent=step.toStage+' · '+stageNames[step.toStage];
+  badge.title='Log line '+step.l;
+  return;
+ }
+ badge.hidden=!gps&&!id;
+ badge.dataset.stage=id??'';
+ if(!id){badge.textContent='State not logged';badge.title='';return}
+ const path=fixStagePath(f);
+ const rule=f.stageRule?' ('+f.stageRule+')':'';
+ badge.textContent=(gps?'':fix(f.id)+' · ')+path.join(' → ')+(stageNames[id]?' · '+stageNames[id]:'')+rule;
+ badge.title=fix(f.id)+' · '+path.map(code=>[code,stageNames[code]].filter(Boolean).join(' · ')).join(' → ')+rule;
+}
+// The selected magnitude and both enable switches are independent. S00 and S06
+// may apply zero lead even with the before-takeoff switch on. The actual target
+// lead is shown separately, from the logged move or held reference.
+function gpsOptionRows(f){
+ const choice=latest(a.leadChoices,f.t);
+ const metres=num(choice?.selectedLeadM)??num(s.leadDistanceM);
+ const before=choice?.side??s.initialSide;
+ const pan=choice?.ridePan??s.ridePan;
+ // The start and change events spell this flag differently from options_observed.
+ const reverse=choice?.oppositeGoto??choice?.gotoOpposite??s.gotoOpposite??s.oppositeGoto;
+ const hs=pan==='HS_SAME'||pan==='HS_OPPOSITE';
+ const after=pan==='HS_OPPOSITE'||(pan==='GOTOF'&&reverse===true)?-before:
+  pan==='HS_SAME'||(pan==='GOTOF'&&reverse===false)?before:null;
+ const during=pan==='HOLD'?'Hold':hs||pan==='GOTOF'?side(after)+' ('+(hs?'HS':'GOTOF')+')':dash;
+ const option=side(before)+' GOTOF → '+during;
+ function phase(enabled,dir){
+  if(enabled===false)return 'Off · 0 m';
+  if(enabled!==true)return dash;
+  if(metres==null)return 'On';
+  return 'On · '+metres+' m'+(metres&&Math.abs(dir)===1?' '+side(dir):'');
+ }
+ return [
+  ['Selected option',before==null&&pan==null?dash:option],
+  ['Selected lead',metres==null?dash:metres+' m'],
+  ['Lead before takeoff',phase(choice?.useLead??s.useLead,before)],
+  ['Lead after takeoff',pan==='HOLD'?'Hold · 0 m':phase(choice?.enableLeadAfterTakeoff??s.enableLeadAfterTakeoff,after)]
+ ];
+}
 function recordedPanAim(t,move){
  if(!move){
   const ref=latest(a.fixLeadReferences,t);
@@ -1232,43 +1575,61 @@ function setMapStyle(split){
  splitMap=split;
  $('takeoffStyle').setAttribute('aria-pressed',String(split));$('detailStyle').setAttribute('aria-pressed',String(!split));
  $('tapIncludeMount').checked=false;tapZoom=1;
+ if(detailWindow)detailWindow.zoomView=null;
  if(displayedTap)showTap(displayedTap,{redraw:true});
 }
 $('takeoffStyle').onclick=()=>setMapStyle(true);
 $('detailStyle').onclick=()=>setMapStyle(false);
 let tapButtons=[],displayedTap=null,lastMapTap=null,highlightedTapFix=null;
+const fixBatch=10;
+let detailWindow=null;
+// Follow log order. Packet IDs can repeat, skip values or wrap.
+function adjacentFix(f,dir,raw,count=1){
+ let result=null;
+ for(let i=a.fixIndex.get(f)+dir;i>=0&&i<a.fixes.length;i+=dir){
+  const next=a.fixes[i];
+  if(!next.xy||(!raw&&next.decision!=='Accepted'))continue;
+  result=next;
+  if(!--count)break;
+ }
+ return result;
+}
 let detailView='taps',rideEntries=[],pairEntries=[],visibleRides=[],sessionRides=[];
 let minimumPeak=$('peakSpeed').valueAsNumber;
 function setDetailView(view){
- const changed=view!==detailView,rides=view!=='taps',pairs=view==='pairs',fast=view==='fast';
+ const changed=view!==detailView,gps=view==='gps',rides=view!=='taps'&&!gps,pairs=view==='pairs',fast=view==='fast';
  detailView=view;
- $('showTaps').setAttribute('aria-pressed',String(!rides));
+ $('showTaps').setAttribute('aria-pressed',String(view==='taps'));
+ $('showCurrent').setAttribute('aria-pressed',String(gps));
+ $('fixJumps').hidden=gps;
+ $('stageJumps').hidden=!gps;
  $('showRides').setAttribute('aria-pressed',String(view==='rides'));
  $('showPairs').setAttribute('aria-pressed',String(pairs));
  $('showFast').setAttribute('aria-pressed',String(fast));
  $('speedControls').hidden=!fast;
- $('tapList').hidden=rides;$('rideControls').hidden=!rides;
+ $('tapList').hidden=view!=='taps';$('rideControls').hidden=!rides;
  $('rideFilter').hidden=pairs||fast;
  $('rideSelect').setAttribute('aria-label',pairs?'Choose a tap followed by a wave ride':fast?'Choose a high-speed wave ride':'Choose a wave ride');
  if(changed)listRides();
- put('beforeLabel',pairs?'Seconds before tap':rides?'Seconds before ride':'Seconds before first armed fix');
- put('afterLabel',rides?'Seconds after ride':'Seconds after last armed fix');
- $('tapSteps').dataset.ride=String(rides);
- const heads=rides?['GPS fix','From start (s)','Phase / tap','Speed (km/h)','From prev (m)','From ref (m)','To mount (m)','Real gap (m)','Pan','Target fix','Applied lead','Zoom',mediaColumn()]:
+ put('beforeLabel',gps?'Seconds before current GPS':pairs?'Seconds before tap':rides?'Seconds before ride':'Seconds before first armed fix');
+ put('afterLabel',gps?'Seconds after current GPS':rides?'Seconds after ride':'Seconds after last armed fix');
+ $('tapSteps').dataset.ride=String(rides||gps);
+ const heads=rides||gps?['GPS fix','From start (s)','Phase / tap','Speed (km/h)','From prev (m)','From ref (m)','To mount (m)','Real gap (m)','Pan','Target fix','Applied lead','Zoom',mediaColumn()]:
   ['GPS fix','Previous fix','From last armed fix (s)','From previous fix (m)','Ref fix','Ref time (AEST)','Since Ref (s)','From Ref (m)','Speed (km/h)','Real gap (m)','Tap phase','Pan','Target fix','Applied lead'];
  if(pairs){heads[1]='From tap (s)';heads.splice(5,0,'Ref fix')}
- if(!rides&&pictureMode)heads.push(mediaColumn());
+ if(gps){heads[1]='From current (s)';heads[5]='From current (m)'}
+ if(!rides&&!gps&&pictureMode)heads.push(mediaColumn());
  $('stepHeaders').innerHTML=[...heads,...receptionHeaders].map(h=>'<th scope="col">'+h+'</th>').join('');
  $('stepHeaders').cells[heads.indexOf('Real gap (m)')].title=aimHelp;
- if(rides)$('stepHeaders').cells[heads.indexOf('Zoom')].title='Latest Canon zoom reading at or before the GPS fix, up to 5 seconds old.';
+ if(rides||gps)$('stepHeaders').cells[heads.indexOf('Zoom')].title='Latest Canon zoom reading at or before the GPS fix, up to 5 seconds old.';
  $('tapSteps').querySelector('summary').textContent=rides?'Wave ride · GPS fixes':'Fix-by-fix displacement';
- if(rides)$('tapSteps').open=true;
+ if(rides||gps)$('tapSteps').open=true;
 }
 function listRides(){
  const fast=rideEntries.filter(({tap:r})=>r.peakFix&&r.peakFix.speed>=minimumPeak);
  put('showFast','High-speed wave rides ('+fast.length+')');
  visibleRides=detailView==='fast'?fast:detailView==='pairs'?pairEntries:rideEntries.filter(({tap:r})=>$('rideFilter').value==='all'||r.withoutTap);
- $('rideControls').hidden=detailView==='taps'||!visibleRides.length;
+ $('rideControls').hidden=detailView==='taps'||detailView==='gps'||!visibleRides.length;
  sessionRides=visibleRides.filter(x=>x.index===runIndex).map(x=>x.tap);
  const list=$('rideSelect');list.replaceChildren();
  for(const {index,tap:r} of visibleRides){
@@ -1291,6 +1652,10 @@ function selectRideOption(ride){
 function nearestDetail(entries){
  return entries.findLast(x=>x.index===runIndex&&x.tap.t<=clock)??entries.find(x=>x.index>=runIndex)??entries.at(-1);
 }
+$('showCurrent').onclick=()=>{
+ if(detailView!=='gps')setDetailView('gps');
+ showCurrentGPS(latest(a.fixes,clock));
+};
 $('showTaps').onclick=()=>chooseTap(nearestDetail(tapButtons));
 $('showRides').onclick=()=>{
  const ride=displayedTap?.followRide??(detailView==='fast'?displayedTap:null);
@@ -1323,6 +1688,7 @@ const maxTapZoom=64;
 let tapZoom=1;
 function setTapZoom(zoom){
  if(!displayedTap?.reference?.xy)return;
+ if(detailWindow)detailWindow.zoomView=null;
  $('tapIncludeMount').checked=zoom<1&&!!s.mount;
  tapZoom=Math.max(1,Math.min(maxTapZoom,zoom));
  showTap(displayedTap,{redraw:true});
@@ -1334,6 +1700,7 @@ $('tapFit').onclick=()=>setTapZoom(1);
 $('tapIncludeMount').onchange=()=>setTapZoom($('tapIncludeMount').checked?0:1);
 for(const input of [$('tapBefore'),$('tapAfter')]){
  input.oninput=()=>{
+  detailWindow=null;
   delete input.dataset.beforeTurn;
   delete input.dataset.afterPeak;
   if(displayedTap&&Number.isFinite(input.valueAsNumber)&&input.validity.valid)showTap(displayedTap,{redraw:true});
@@ -1344,19 +1711,488 @@ function tapSidewaysText(m){
  const magnitude=Number(Math.abs(m).toFixed(2));
  return magnitude===0?'0':magnitude+' '+side(Math.sign(m));
 }
-function tapDisplacement(from,to,loggedSideways=null){
- if(!from)return loggedSideways==null?dash:'['+dash+', '+tapSidewaysText(loggedSideways)+']';
+function fixDistanceM(from,to){
  const [lat1,lon1]=from.xy,[lat2,lon2]=to.xy;
  const h=Math.sin((lat2-lat1)*rad/2)**2+Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin((lon2-lon1)*rad/2)**2;
- const moved=2*6371000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
+ return 2*6371000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
+}
+function fixMovement(from,to){
+ if(!from)return null;
+ const moved=fixDistanceM(from,to);
+ if(moved===0)return {moved,direction:'Still',bearing:null};
+ // Initial GPS bearing from true north, independent of map rotation and camera aim.
+ const lat1=from.xy[0]*rad,lat2=to.xy[0]*rad,dl=(to.xy[1]-from.xy[1])*rad;
+ const east=Math.sin(dl)*Math.cos(lat2);
+ const north=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dl);
+ const bearing=(Math.atan2(east,north)/rad+360)%360;
+ const direction=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing/45)%8];
+ return {moved,direction,bearing};
+}
+// The wave guides are a visual estimate only. All line vertices use GeoJSON order [lon, lat].
+// Approximate whitewater trace from the supplied D-Bah aerial, registered against the
+// mount, calibration landmark and GPS #5597. Use only close to the photographed break.
+const dbahSurfBand=[
+ [153.55226,-28.16524],[153.55242,-28.16566],[153.55275,-28.16622],[153.55302,-28.16658],
+ [153.55327,-28.16684],[153.55382,-28.16748],[153.55427,-28.16801],[153.55480,-28.16848]
+];
+// Gold Coast and Tweed ocean-facing sections simplified to ~7 m. No runtime map requests.
+// DEA Coastlines, Geoscience Australia, Bishop-Taylor et al. (2021), doi:10.26186/116268,
+// CC BY 4.0. Annual shorelines 2025, NSW01 and QLD18, clipped and simplified.
+const localShorelines=[
+ [
+  [153.5738,-28.35833],[153.5741,-28.3581],[153.57533,-28.35836],[153.57602,-28.35894],[153.57592,-28.35975],
+  [153.57681,-28.35975],[153.57656,-28.35879],[153.57578,-28.35759],[153.57555,-28.35705],[153.57479,-28.35434],
+  [153.57434,-28.34974],[153.57449,-28.34839],[153.57445,-28.34649],[153.57483,-28.3427],[153.57497,-28.34243],
+  [153.57541,-28.33918],[153.57583,-28.33728],[153.57613,-28.33695],[153.57674,-28.33684],[153.57796,-28.33624],
+  [153.57807,-28.33592],[153.57765,-28.33546],[153.57643,-28.33599],[153.57613,-28.33602],[153.57521,-28.33539],
+  [153.5749,-28.33505],[153.57439,-28.33485],[153.57397,-28.33411],[153.57305,-28.33402],[153.57251,-28.3335],
+  [153.57217,-28.33296],[153.57191,-28.33215],[153.57182,-28.33119],[153.57165,-28.3308],[153.57143,-28.32809],
+  [153.5715,-28.32674],[153.5713,-28.32592],[153.57121,-28.32484],[153.57126,-28.32213],[153.57146,-28.32078],
+  [153.57155,-28.31888],[153.57234,-28.31461],[153.57235,-28.31373],[153.57261,-28.31265],[153.57304,-28.3094],
+  [153.57324,-28.30886],[153.57327,-28.30804],[153.57385,-28.30479],[153.57412,-28.30379],[153.57455,-28.301],
+  [153.57471,-28.3007],[153.57567,-28.29585],[153.5762,-28.29374],[153.57689,-28.28988],[153.5771,-28.28948],
+  [153.57717,-28.2888],[153.57767,-28.28717],[153.57814,-28.28446],[153.5788,-28.28202],[153.57915,-28.28013],
+  [153.57979,-28.27815],[153.58015,-28.27606],[153.58107,-28.27308],[153.58129,-28.2727],[153.58137,-28.27199],
+  [153.58159,-28.27156],[153.58257,-28.26793],[153.58339,-28.2657],[153.58416,-28.26277],[153.5849,-28.26089],
+  [153.58513,-28.25952],[153.58511,-28.25898],[153.58532,-28.25844],[153.58488,-28.25722],[153.58457,-28.25739],
+  [153.58379,-28.25871],[153.58305,-28.25945],[153.58254,-28.2598],[153.58237,-28.26007],[153.58168,-28.25981],
+  [153.58219,-28.25926],[153.58235,-28.25845],[153.58359,-28.25763],[153.58395,-28.25709],[153.58304,-28.25673],
+  [153.5818,-28.25601],[153.58028,-28.25548],[153.57865,-28.25521],[153.57852,-28.25494],[153.57814,-28.25488],
+  [153.57792,-28.25468],[153.57752,-28.25458],[153.5766,-28.25405],[153.57537,-28.25305],[153.57416,-28.25171],
+  [153.57307,-28.25009],[153.5726,-28.24918],[153.57186,-28.2482],[153.57147,-28.24739],[153.57137,-28.24692],
+  [153.57024,-28.24469],[153.5692,-28.24159],[153.56895,-28.24117],[153.56837,-28.23901],[153.56827,-28.2382],
+  [153.56773,-28.2363],[153.56716,-28.23279],[153.56677,-28.22927],[153.56659,-28.22683],[153.56664,-28.22629],
+  [153.56651,-28.22575],[153.56657,-28.22466],[153.56644,-28.22033],[153.56676,-28.21519],[153.56695,-28.21437],
+  [153.56695,-28.21356],[153.56728,-28.21058],[153.56755,-28.2095],[153.56761,-28.20868],[153.5678,-28.2084],
+  [153.56786,-28.2076],[153.5681,-28.20716],[153.56813,-28.20651],[153.56836,-28.20597],[153.5686,-28.20435],
+  [153.56951,-28.20136],[153.5699,-28.20091],[153.5702,-28.20077],[153.57051,-28.20114],[153.57082,-28.20106],
+  [153.57112,-28.2008],[153.57125,-28.20054],[153.57124,-28.19946],[153.57111,-28.19915],[153.56958,-28.19905],
+  [153.56831,-28.19785],[153.56681,-28.19587],[153.5658,-28.19488],[153.56294,-28.19137],[153.56071,-28.18786],
+  [153.55858,-28.18326],[153.55821,-28.18191],[153.55737,-28.17975],[153.55646,-28.1765],[153.556,-28.17442],
+  [153.55515,-28.17245],[153.55482,-28.17082],[153.55486,-28.17028],[153.55384,-28.17032],[153.55323,-28.17063],
+  [153.55263,-28.17129],[153.55232,-28.17133],[153.55206,-28.1711],[153.55198,-28.17083],[153.55227,-28.17056],
+  [153.55164,-28.17056],[153.5511,-28.17073]
+ ],
+ [
+  [153.55292,-28.16892],[153.55192,-28.16731],[153.5513,-28.16596],[153.55151,-28.16515],[153.55184,-28.16461],
+  [153.55172,-28.16434],[153.55106,-28.16371],[153.55026,-28.16326],[153.5502,-28.16272],[153.54983,-28.16242],
+  [153.54922,-28.16286],[153.54831,-28.16298],[153.54818,-28.16354],[153.54739,-28.16395],[153.54648,-28.1642],
+  [153.54495,-28.16441],[153.54343,-28.16565],[153.54221,-28.1659],[153.53946,-28.16585],[153.53732,-28.1654],
+  [153.5367,-28.16495],[153.53549,-28.16564],[153.53365,-28.16603],[153.53304,-28.16629],[153.53213,-28.16628],
+  [153.53121,-28.16621],[153.52876,-28.16563],[153.52356,-28.1638],[153.52172,-28.16298],[153.51651,-28.16034],
+  [153.51161,-28.15728],[153.50977,-28.15591],[153.50674,-28.15341],[153.50491,-28.15179],[153.50425,-28.15105],
+  [153.50225,-28.14936],[153.49885,-28.14558],[153.49552,-28.14099],[153.49359,-28.13802],[153.49337,-28.13748],
+  [153.49349,-28.13719],[153.4927,-28.13694],[153.4923,-28.1364],[153.4905,-28.13316],[153.4904,-28.13288],
+  [153.4905,-28.13234],[153.49041,-28.1322],[153.4898,-28.13225],[153.48935,-28.13181],[153.48878,-28.13099],
+  [153.48653,-28.12667],[153.48632,-28.12613],[153.48645,-28.12532],[153.48637,-28.12559],[153.48611,-28.12573],
+  [153.48597,-28.12613],[153.4855,-28.12679],[153.48415,-28.12749],[153.48306,-28.12824],[153.48302,-28.12885],
+  [153.48316,-28.12912]
+ ],
+ [
+  [153.48042,-28.12859],[153.48032,-28.1284],[153.48001,-28.12822],[153.47909,-28.1284],[153.47879,-28.12823],
+  [153.47833,-28.12751],[153.47834,-28.12724],[153.47848,-28.12713],[153.4795,-28.12751],[153.48062,-28.12747],
+  [153.48153,-28.12778],[153.48214,-28.12744],[153.48306,-28.1275],[153.48337,-28.12695],[153.48295,-28.12668],
+  [153.47938,-28.1252],[153.47819,-28.12426],[153.47643,-28.12237],[153.4754,-28.1217],[153.47432,-28.12048],
+  [153.47273,-28.11832],[153.47115,-28.11535],[153.47036,-28.11427],[153.46986,-28.11304],[153.46909,-28.11157],
+  [153.46832,-28.1096],[153.46536,-28.10454],[153.4635,-28.10048],[153.46279,-28.09859],[153.46216,-28.09722],
+  [153.46195,-28.09697],[153.46158,-28.09588],[153.46133,-28.09561],[153.46123,-28.0953],[153.46032,-28.09665],
+  [153.45972,-28.0972]
+ ],
+ [
+  [153.45901,-28.09589],[153.46005,-28.09453],[153.46013,-28.09399],[153.46046,-28.09318],[153.46051,-28.09237],
+  [153.46041,-28.09183],[153.46005,-28.09101],[153.45941,-28.09047],[153.45846,-28.09032],[153.45755,-28.0896],
+  [153.45632,-28.08955],[153.45541,-28.08931],[153.4548,-28.08937],[153.45392,-28.0886],[153.45331,-28.08779],
+  [153.45234,-28.08595],[153.4516,-28.08481],[153.45142,-28.08427],[153.45055,-28.08319],[153.44988,-28.08147],
+  [153.44913,-28.07995],[153.44774,-28.07481],[153.44695,-28.07264],[153.4471,-28.07237],[153.44686,-28.07183],
+  [153.44635,-28.07129],[153.44604,-28.07048],[153.44319,-28.06128],[153.44307,-28.0605],[153.44291,-28.0602],
+  [153.44186,-28.05587],[153.44171,-28.0556],[153.44155,-28.05452],[153.44133,-28.05397],[153.4409,-28.05188],
+  [153.44041,-28.05019],[153.44028,-28.04926],[153.4398,-28.04775],[153.43934,-28.04532],[153.43888,-28.04369],
+  [153.43873,-28.04246],[153.43823,-28.04099],[153.4381,-28.03963],[153.43761,-28.03801],[153.43749,-28.03693],
+  [153.43727,-28.03638],[153.43717,-28.0353],[153.43703,-28.03503],[153.4367,-28.03341],[153.43653,-28.03205],
+  [153.43605,-28.03016],[153.43561,-28.02695],[153.43535,-28.02556],[153.43507,-28.02475],[153.43499,-28.02337],
+  [153.43474,-28.02258],[153.43437,-28.01987],[153.43393,-28.01771],[153.43376,-28.01581],[153.43352,-28.015],
+  [153.43348,-28.01419],[153.43325,-28.01365],[153.43282,-28.00932],[153.43259,-28.00824],[153.43243,-28.00607],
+  [153.43191,-28.00336],[153.43188,-28.00147],[153.43166,-28.00066],[153.43155,-27.99849],[153.43135,-27.99768],
+  [153.43128,-27.99659],[153.43095,-27.9947],[153.4309,-27.99248],[153.43046,-27.98658],[153.43057,-27.986],
+  [153.43038,-27.98522],[153.43018,-27.98306],[153.42992,-27.97764],[153.42973,-27.97683],[153.42958,-27.97466],
+  [153.42961,-27.97304],[153.42942,-27.97114],[153.42947,-27.96681],[153.42935,-27.96573],[153.42926,-27.95787],
+  [153.42937,-27.95598],[153.42927,-27.95327],[153.42926,-27.94596],[153.42949,-27.94352],[153.42942,-27.94325],
+  [153.42955,-27.94108],[153.42952,-27.93946],[153.42933,-27.93865],[153.43007,-27.93676],[153.43002,-27.93621],
+  [153.43037,-27.93599],[153.43072,-27.93593],[153.43006,-27.9359],[153.42521,-27.93703],[153.4235,-27.93785],
+  [153.42282,-27.93839],[153.42181,-27.93948],[153.42117,-27.94084],[153.42099,-27.94219],[153.42109,-27.94273],
+  [153.42094,-27.9433],[153.42091,-27.94409],[153.42112,-27.94652],[153.42111,-27.94842],[153.42127,-27.94907],
+  [153.42184,-27.9495],[153.42249,-27.94945],[153.4228,-27.94926],[153.423,-27.94896],[153.42293,-27.94869],
+  [153.42251,-27.94842],[153.42231,-27.94815],[153.42228,-27.94788],[153.4223,-27.94598],[153.42205,-27.94517],
+  [153.42213,-27.94327],[153.42197,-27.94219],[153.42217,-27.94111],[153.42246,-27.94092],[153.42337,-27.94076],
+  [153.42429,-27.94093],[153.42451,-27.9411]
+ ]
+];
+function nearestSegment([lat,lon],lines,limit){
+ const north=6371000*rad,east=north*Math.cos(lat*rad);
+ let best=null,nearest=limit;
+ for(const line of lines){
+  const path=line.map(([x,y])=>[(x-lon)*east,(y-lat)*north]);
+  let length=0;
+  path[0].push(0);
+  for(let i=1;i<path.length;i++){
+   const [x,y]=path[i-1],dx=path[i][0]-x,dy=path[i][1]-y,len=Math.hypot(dx,dy);
+   if(len){
+    const u=Math.max(0,Math.min(1,-(x*dx+y*dy)/(len*len)));
+    const distance=Math.hypot(x+u*dx,y+u*dy);
+    if(distance<nearest){
+     nearest=distance;
+     best={path,distance,along:length+u*len,inland:(dy*x-dx*y)/len,
+      xy:[lat+(y+u*dy)/north,lon+(x+u*dx)/east]};
+    }
+   }
+   length+=len;
+   path[i].push(length);
+  }
+ }
+ return best;
+}
+function nearbyLineBearing(xy,lines,limit,reach){
+ // Smooth the tangent over equal distances either side of the nearest point.
+ const best=nearestSegment(xy,lines,limit);
+ if(!best)return null;
+ // The bundled coast runs south to north with the sea on its right.
+ // Allow for small shifts of the waterline but skip clearly inland fixes.
+ if(lines===localShorelines&&best.inland>25)return null;
+ const {path,along}=best;
+ function point(d){
+  if(d<=0)return path[0];
+  for(let i=1;i<path.length;i++){
+   const [x,y,t]=path[i-1],[xx,yy,tt]=path[i];
+   if(tt>=d&&tt>t)return [x+(xx-x)*(d-t)/(tt-t),y+(yy-y)*(d-t)/(tt-t)];
+  }
+  return path.at(-1);
+ }
+ const p=point(along-reach),q=point(along+reach);
+ const eastM=q[0]-p[0],northM=q[1]-p[1];
+ const span=Math.min(reach,along)+Math.min(reach,path.at(-1)[2]-along);
+ // No useful tangent around a very tight headland or on a short fragment.
+ if(span<reach*.9||Math.hypot(eastM,northM)<span*.72)return null;
+ return Math.atan2(eastM,northM)/rad;
+}
+function rideStartBearing(origin,rides){
+ // Away from mapped breaks, estimate the alignment of a local set of takeoffs.
+ // Require distinct starts, a narrow band and consistent travel across that band.
+ const points=[];
+ for(const ride of rides){
+  const {reference:f,last}=ride;
+  if(!ride.matched||!f?.xy||!last?.xy||last.t-f.t<2000)continue;
+  const pos=fixMovement(origin,f),travel=fixMovement(f,last);
+  if(pos.moved>200||travel.moved<12)continue;
+  const x=pos.moved*Math.sin((pos.bearing??0)*rad),y=pos.moved*Math.cos((pos.bearing??0)*rad);
+  if(!points.some(p=>Math.hypot(p.x-x,p.y-y)<6))points.push({x,y,dir:travel.bearing*rad});
+ }
+ const n=points.length;
+ if(n<5||!points.some(p=>Math.hypot(p.x,p.y)<=75))return null;
+ const x=points.reduce((s,p)=>s+p.x,0)/n,y=points.reduce((s,p)=>s+p.y,0)/n;
+ let xx=0,yy=0,xy=0;
+ for(const p of points){xx+=(p.x-x)**2;yy+=(p.y-y)**2;xy+=(p.x-x)*(p.y-y)}
+ const axis=.5*Math.atan2(2*xy,yy-xx),spread=Math.hypot(yy-xx,2*xy);
+ if(spread<.75*(xx+yy)||xx+yy+spread<2*n*15**2)return null;
+ const cross=points.map(p=>Math.sin(p.dir-axis));
+ if(Math.max(cross.filter(v=>v>.5).length,cross.filter(v=>v<-.5).length)<.6*n)return null;
+ return {deg:axis/rad,source:n+' nearby ride starts · GPS estimate'};
+}
+// Keep the direction of the mapped trace. A wave axis alone has two possible sea sides.
+function coastalOrientation(origin){
+ if(!origin?.xy)return null;
+ const [lat,lon]=origin.xy;
+ if(lat>=-28.169&&lat<=-28.1646&&lon>153.5518&&lon<153.5565){
+  const band=nearbyLineBearing(origin.xy,[dbahSurfBand],130,70);
+  // The D-Bah trace runs towards the south-east, with open water on its left.
+  if(band!=null)return {deg:band,seaDeg:(band+270)%360,source:'D-Bah · aerial surf band'};
+ }
+ if(lat>=-28.364&&lat<=-27.936&&lon>=153.418&&lon<=153.592){
+  const shore=nearbyLineBearing(origin.xy,localShorelines,450,155);
+  // The bundled shorelines run the other way, with open water on their right.
+  if(shore!=null)return {deg:shore,seaDeg:(shore+450)%360,source:'Local shoreline · 2025',coast:true};
+ }
+ return null;
+}
+function automaticWaves(origin,rides,coast=coastalOrientation(origin)){
+ return coast??rideStartBearing(origin,rides);
+}
+// Each loaded run keeps its own shoreline point while the report is open.
+const shorePins=new WeakMap();
+let pickingShore=false;
+function setShorePicking(on){
+ pickingShore=on;
+ const button=$('adjustShore'),pin=shorePins.get(s);
+ button.disabled=!project;
+ button.setAttribute('aria-pressed',String(on));
+ button.textContent=on?'Cancel':'Adjust shoreline';
+ $('map').classList.toggle('pick-shore',on);
+ $('resetShore').disabled=on||!pin;
+ put('shoreHint',on?'Click the map to set 0 m · Esc cancels':pin?'0 m at '+xy(pin):'Automatic shoreline');
+ $('shoreHint').title=pin?'Session only. The zero line passes through your point, parallel to the wave guides.':'';
+}
+function drawShorePin(){
+ $('shorePin')?.remove();
+ const pin=shorePins.get(s);
+ if(!pin||!project||!$('showWaves').checked)return;
+ const [x,y]=project(pin),left=x>125;
+ const g=svgMark('g',{id:'shorePin',transform:'translate('+x+' '+y+')','pointer-events':'none'},$('map'));
+ svgMark('circle',{r:6,fill:'white',stroke:'#824617','stroke-width':2},g);
+ svgMark('circle',{r:2.5,fill:'#824617'},g);
+ svgMark('text',{x:left?-10:10,y:y<30?18:-9,'text-anchor':left?'end':'start',style:'fill:#824617;font-weight:700'},g,'Shore · 0 m');
+}
+$('adjustShore').onclick=()=>{
+ if(!project)return;
+ pause();
+ setShorePicking(!pickingShore);
+};
+document.addEventListener('keydown',e=>{
+ if(pickingShore&&e.key==='Escape'){e.preventDefault();setShorePicking(false);$('adjustShore').focus()}
+});
+$('map').addEventListener('click',e=>{
+ if(!pickingShore||!project||!s)return;
+ const matrix=$('map').getScreenCTM();
+ if(!matrix)return;
+ const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
+ shorePins.set(s,project.inverse(x,y));
+ setShorePicking(false);
+ $('mapShowWaves').checked=$('showWaves').checked=true;
+ refreshWaveMaps();
+});
+$('resetShore').onclick=()=>{
+ shorePins.delete(s);
+ setShorePicking(false);
+ refreshWaveMaps();
+};
+let manualWaveOrigin=null;
+function waveEstimate(origin,manual,coast){
+ if(!origin?.xy||!$('showWaves').checked)return null;
+ const field=$('waveAngle');
+ const result=manual
+  ?(field.validity.valid&&Number.isFinite(field.valueAsNumber)?{deg:field.valueAsNumber,source:'Manual'}:null)
+  :automaticWaves(origin,a.rides,coast);
+ if(!result)return null;
+ const deg=((manual?result.deg:Math.round(result.deg/5)*5)+180)%180;
+ return {...result,deg,origin,coastline:coast,shorePin:shorePins.get(s),bearing:(manual?'':'≈ ')+deg+'° / '+(deg+180)+'°'};
+}
+function waveGuides(origin,coast=coastalOrientation(origin)){
+ const enabled=$('showWaves').checked;
+ if(manualWaveOrigin&&fixDistanceM(manualWaveOrigin,origin)>500){
+  $('waveMode').value='auto';manualWaveOrigin=null;
+ }
+ const manual=$('waveMode').value==='manual',field=$('waveAngle');
+ $('waveMode').disabled=!enabled;
+ $('waveManual').hidden=!enabled||!manual;
+ const result=waveEstimate(origin,manual,coast);
+ if(enabled&&manual)manualWaveOrigin??=origin;
+ else if(enabled){
+  manualWaveOrigin=null;
+  field.value=result?.deg??'';
+ }
+ put('waveBearing',result?.bearing??'');
+ put('waveSource',!enabled?'':result?.source??(manual?'Enter a bearing from 0° to 359°.':'No clear local estimate. Choose Manual bearing to set the angle.'));
+ $('waveCaution').hidden=!result;
+ put('waveCaution',result?.shorePin?'Metres from your shoreline · parallel to the guides':coast?'Labels show estimated distance to shore · spacing varies with zoom':'Shore distance unavailable · illustrative spacing');
+ $('waveCredit').hidden=!(coast?.coast||result?.coastline);
+ return result;
+}
+function svgMark(tag,attrs,parent,text){
+ const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [key,val] of Object.entries(attrs))node.setAttribute(key,val);
+ if(text!=null)node.textContent=text;
+ parent.append(node);return node;
+}
+// Rotate the arrows with the map and keep both labels upright.
+function drawCoastArrows(layer,coast,upDeg,left,right,y){
+ if(!coast)return;
+ const seaAngle=coast.seaDeg-upDeg,seaLeft=Math.sin(seaAngle*rad)<0;
+ const group=svgMark('g',{class:'coast-arrows','pointer-events':'none',role:'img',
+  'aria-label':'Estimated out to sea '+Math.round(coast.seaDeg)%360+'° true, shore '+Math.round(coast.seaDeg+180)%360+'° true'},layer);
+ for(const sea of [true,false]){
+  const onLeft=sea===seaLeft,dir=onLeft?1:-1;
+  const angle=sea?seaAngle:seaAngle+180;
+  const title=sea?'Out to sea':'Shore',ink=sea?'#075f7b':'#804417',bg=sea?'#d7f2f6':'#ffebc6';
+  const g=svgMark('g',{transform:'translate('+(onLeft?left:right)+' '+y+')'},group);
+  const width=sea?95:73;
+  svgMark('rect',{x:onLeft?-14:14-width,y:-12,width,height:24,rx:6,fill:bg},g);
+  svgMark('path',{class:sea?'sea-arrow':'shore-arrow',transform:'rotate('+angle+')',
+   d:'M0 -10 L7 0 H2 V9 H-2 V0 H-7 Z',fill:ink},g);
+  svgMark('text',{x:dir*14,y:4,'text-anchor':onLeft?'start':'end',
+   style:'stroke:none;fill:'+ink+';font:650 12px system-ui,sans-serif'},g,title);
+ }
+}
+// One selected point gives the zero line a position. Take its direction from
+// the local wave guides and measure perpendicular to them in geographic metres.
+function shoreOffset(guides){
+ const [lat,lon]=guides.origin.xy,[pinLat,pinLon]=guides.shorePin;
+ const east=(pinLon-lon)*Math.cos(lat*rad),north=pinLat-lat;
+ return 6371000*rad*(east*Math.cos(guides.deg*rad)-north*Math.sin(guides.deg*rad));
+}
+// Sample the point on each guide closest to its GPS origin. Use the actual
+// metres per pixel and a true bearing, never the mount or the camera aim.
+function guideShoreDistance(guides,offsetM){
+ if(guides.shorePin)return Math.abs(offsetM-shoreOffset(guides));
+ if(!guides.coastline)return null;
+ const [lat,lon]=guides.origin.xy,angle=guides.deg*rad;
+ const metres=6371000*rad;
+ const location=[lat-Math.sin(angle)*offsetM/metres,lon+Math.cos(angle)*offsetM/(metres*Math.cos(lat*rad))];
+ const shore=nearestSegment(location,localShorelines,650);
+ return shore?shore.distance:null;
+}
+// The overview uses a fixed shoreline reference, independent of the moving
+// fix and of the three distance labels on the zoomed surfer map.
+function drawOverviewWaves(layer,guides,screen,world,ratio,upDeg){
+ const base=s.mount??a.pos[0]?.xy??guides.origin.xy;
+ if(guides.coastline&&a.overviewShore===undefined)
+  a.overviewShore=nearestSegment(base,localShorelines,650)?.xy??null;
+ const shore=guides.shorePin??(guides.coastline?a.overviewShore:null);
+ const [x,y]=screen(world({xy:shore??base}));
+ const angle=guides.deg-upDeg,cos=Math.cos(angle*rad),sin=Math.sin(angle*rad);
+ const g=svgMark('g',{class:'overview-waves',transform:'translate('+x+' '+y+') rotate('+angle+')',
+  'pointer-events':'none','aria-hidden':'true',stroke:'#78868a','stroke-width':1.6,
+  'stroke-linecap':'round','stroke-dasharray':'8 8',opacity:.65},layer);
+ // Cover the projected sea area with unobtrusive, illustrative spacing.
+ const mid=(240-x)*cos+(147-y)*sin,span=240*Math.abs(cos)+147*Math.abs(sin);
+ const reach=Math.hypot(240-x,147-y)+300,spacing=Math.max(24,Math.min(48,25*ratio));
+ const sea=shore&&guides.coastline?Math.sign(Math.sin((guides.coastline.seaDeg-guides.deg)*rad)):0;
+ for(let i=Math.ceil((mid-span)/spacing);i*spacing<=mid+span;i++){
+  if(sea&&i*sea<=0)continue;
+  svgMark('line',{x1:i*spacing,x2:i*spacing,y1:-reach,y2:reach},g);
+ }
+}
+function drawWaves(draw,layer,guides,[x,y],ratio,upDeg,width,height,zoomed=false,plot=null,avoid=[]){
+ // Rotate the true bearing into each map's coordinate system.
+ const rotation=guides.deg-upDeg;
+ const g=draw('g',{class:'wave-guides',transform:'translate('+x+' '+y+') rotate('+rotation+')',
+  'pointer-events':'none','aria-hidden':'true',stroke:'var(--target)','stroke-width':2.2,
+  'stroke-linecap':'round','stroke-dasharray':'9 9',opacity:.76},layer);
+ const spacing=Math.max(28,Math.min(75,ratio*4));
+ const reach=Math.hypot(x,y)+width+height;
+ if(guides.shorePin){
+  const zero=shoreOffset(guides)*ratio;
+  draw('line',{class:'shore-zero',x1:zero,x2:zero,y1:-reach,y2:reach,stroke:'#824617',
+   'stroke-width':1.6,'stroke-dasharray':'none',opacity:.78,transform:g.getAttribute('transform'),'pointer-events':'none'},layer);
+ }
+ // When zoomed away from the origin, continue the same pattern into the viewport.
+ const across=(width/2-x)*Math.cos(rotation*rad)+(height/2-y)*Math.sin(rotation*rad);
+ const shift=zoomed&&Math.abs(across)>Math.min(width,height)/2-spacing?Math.round(across/spacing):0;
+ const {left,right,top,bottom}=plot??{left:0,right:width,top:0,bottom:height-(zoomed?0:37)};
+ const nx=Math.cos(rotation*rad),ny=Math.sin(rotation*rad);
+ const labels=[],boxes=[];
+ // Amber is the shore side, teal the middle and indigo the seaward side.
+ const order=guides.coastline&&Math.sin((guides.coastline.seaDeg-guides.deg)*rad)<0?-1:1;
+ for(const i of [-1,0,1]){
+  const offset=(i*order+shift)*spacing;
+  const ink=['#b36508','#008584','#5053b8'][i+1];
+  const metres=guideShoreDistance(guides,offset/ratio);
+  const path=draw('line',{x1:offset,x2:offset,y1:-reach,y2:reach,stroke:ink},g);
+  if(metres==null)continue;
+  path.dataset.shoreM=metres.toFixed(2);
+  // Find the part of the line with enough room for a horizontal distance label.
+  const px=x+nx*offset,py=y+ny*offset;
+  let lo=-reach,hi=reach;
+  for(const [p,v,min,max] of [[px,-ny,left+32,right-32],[py,nx,top+15,bottom-16]]){
+   if(Math.abs(v)<1e-8){if(p<min||p>max)lo=Infinity;continue}
+   const a=(min-p)/v,b=(max-p)/v;
+   lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+  }
+  if(lo>hi)continue;
+  // Start at the upper (or left) edge, then stagger close guides. Keep
+  // the selected GPS marker and its caption readable on the playback map.
+  const reverse=Math.abs(nx)>=Math.abs(ny)?nx<0:ny>0;
+  const first=reverse?hi:lo,last=reverse?lo:hi,step=reverse?-26:26;
+  let spot=null,best=Infinity;
+  for(const t of [first,last,first+step,last-step,first+2*step,last-2*step,(lo+hi)/2]){
+   if(t<lo||t>hi)continue;
+   const cx=px-ny*t,cy=py+nx*t;
+   if(boxes.some(b=>Math.abs(cx-b.cx)<63&&Math.abs(cy-b.cy)<23))continue;
+   const covers=avoid.some(([a,b])=>Math.abs(cx-a)<(zoomed?44:95)&&Math.abs(cy-b)<(zoomed?26:38));
+   const score=(covers?4:0)+(cy>bottom-46?1:0);
+   if(score<best){spot={cx,cy,w:58,h:20};best=score;if(!score)break}
+  }
+  if(spot){boxes.push(spot);labels.push({spot,ink,metres})}
+ }
+ for(const {spot:{cx,cy},ink,metres} of labels){
+  const tag=svgMark('g',{class:'wave-distance',transform:'translate('+cx+' '+cy+')','pointer-events':'none'},layer);
+  svgMark('rect',{x:-29,y:-10,width:58,height:20,rx:5,stroke:ink,fill:'white',opacity:.96},tag);
+  svgMark('text',{x:0,y:4,'text-anchor':'middle',style:'stroke:none;fill:'+ink+';font:700 12px system-ui,sans-serif'},tag,'≈'+Math.round(metres)+' m');
+ }
+ return boxes;
+}
+function renderMapWaves(pos){
+ const layer=$('mapWaves');
+ layer?.replaceChildren();
+ const manual=$('waveMode').value==='manual'&&pos&&manualWaveOrigin&&fixDistanceM(manualWaveOrigin,pos)<=500;
+ const coast=coastalOrientation(pos);
+ const guides=layer&&project&&waveEstimate(pos,manual,coast);
+ put('mapWaveInfo',guides?guides.bearing+' · '+guides.source+(guides.shorePin?' · metres from your shoreline · illustrative spacing':coast?' · estimated metres to shore · illustrative spacing':' · shore distance unavailable'):
+  pos&&$('showWaves').checked?'No local wave estimate':'');
+ if(!layer||!project)return;
+ if(coast?.coast||guides?.coastline){
+  const credit=$('waveCredit').cloneNode(true);
+  credit.removeAttribute('id');credit.hidden=false;
+  $('mapWaveInfo').append(' ',credit);
+ }
+ const {width,height}=$('map').viewBox.baseVal;
+ if(guides){
+  const here=project(pos.xy),avoid=[here];
+  if(s.mount)avoid.push(project(s.mount));
+  if(guides.shorePin)avoid.push(project(guides.shorePin));
+  drawWaves(svgMark,layer,guides,here,pixelsPerMetre,0,width,height,false,null,avoid);
+ }
+ drawCoastArrows(layer,coast,0,27,width-27,height-19);
+}
+for(const id of ['showWaves','mapShowWaves','waveMode','waveAngle'])$(id).onchange=()=>{
+ if(id==='mapShowWaves')$('showWaves').checked=$('mapShowWaves').checked;
+ $('mapShowWaves').checked=$('showWaves').checked;
+ refreshWaveMaps();
+};
+function refreshWaveMaps(){
+ if(displayedTap)showTap(displayedTap,{redraw:true});
+ if(a)renderMapWaves(latest(a.pos,clock));
+ drawShorePin();
+}
+function previousFixText(from,to){
+ if(!from)return 'No previous fix';
+ const {moved,direction}=fixMovement(from,to);
+ return (from.id==null?'From previous fix':'From '+fix(from.id))+' · '+metre(moved)+' '+direction+' · '+((to.t-from.t)/1000).toFixed(3)+' s';
+}
+function drawFixDirection(draw,parent,[x,y],movement,upDeg){
+ if(!movement)return;
+ const {direction,bearing}=movement;
+ const title=bearing==null?'Still since previous fix':direction+' · '+Number(bearing.toFixed(1))%360+'° from true north since previous fix';
+ const icon=draw('path',{class:'fix-direction',role:'img','aria-label':title,'pointer-events':'none',
+  transform:'translate('+x+' '+y+') rotate('+(bearing==null?0:bearing-upDeg)+')',
+  d:bearing==null?'M-4.5 -5h3.5v10h-3.5Z M1 -5h3.5v10H1Z':'M0 -7.5 L6.3 .2 H2.2 V6.6 H-2.2 V.2 H-6.3Z',
+  fill:'white',stroke:'#103549','stroke-width':1.3,'stroke-linejoin':'round'},parent);
+ draw('title',{},icon).textContent=title;
+}
+function lineOffsetM(from,to){
  const before=a.measured.get(from),after=a.measured.get(to);
+ if(num(before?.bearing)==null||num(after?.range)==null)return null;
+ if(after.range===0)return 0;
+ return num(after.bearing)==null?null:after.range*Math.sin((after.bearing-before.bearing)*rad);
+}
+function highlightDistances(step,movement){
+ const ref=step.m5?.ref;
+ const value=m=>num(m)==null?dash:Math.abs(m)<.005?'0.00':Math.abs(m).toFixed(2)+' '+side(Math.sign(m));
+ const prev=movement?movement.moved.toFixed(2):dash;
+ const m5=value(lineOffsetM(ref,step.f)),aim=value(a.measured.get(step.f)?.offset);
+ const source=ref?'M5 '+fix(ref.id):'M5';
+ const text='['+prev+', '+m5+', '+aim+'] m';
+ const key='[Previous, '+source+', camera aim]';
+ return {text,key,source,title:key+' · '+text+(ref&&step.m5.extreme?' · '+step.m5.extreme:'')};
+}
+const distancesHelp='Highlighted fix · [distance from previous GPS fix, perpendicular offset from the saved M5 line, perpendicular offset from camera aim] in metres. A dash means unavailable.';
+function tapDisplacement(from,to,loggedSideways=null){
+ if(!from)return loggedSideways==null?dash:'['+dash+', '+tapSidewaysText(loggedSideways)+']';
+ const moved=fixDistanceM(from,to);
  // Project the new fix onto the sideways axis of the supplied reference bearing.
  let lateral=dash;
  if(loggedSideways!=null)lateral=tapSidewaysText(loggedSideways);
  else if(moved===0)lateral='0';
- else if(num(before?.bearing)!=null&&num(after?.range)!=null&&(num(after.bearing)!=null||after.range===0)){
-  const m=after.range===0?0:after.range*Math.sin((after.bearing-before.bearing)*rad);
-  lateral=tapSidewaysText(m);
+ else{
+  const m=lineOffsetM(from,to);
+  if(m!=null)lateral=tapSidewaysText(m);
  }
  return '['+Number(moved.toFixed(2))+', '+lateral+']';
 }
@@ -1485,7 +2321,10 @@ function chooseTap(entry,focus=true){
 }
 function clearDetail(){
  displayedTap=null;highlightedTapFix=null;
+ detailWindow=null;$('windowHint').hidden=true;
+ $('postAimInfo').hidden=true;
  $('takeoffView').hidden=true;$('tapMountRow').hidden=true;$('tapZoomControls').hidden=true;
+ $('waveControls').hidden=true;
  $('tapPlot').replaceChildren();$('tapPlot').setAttribute('hidden','');
  $('tapSteps').hidden=true;$('tapStepsBody').replaceChildren();
  setFixExport(null);put('tapMountInfo','');put('tapNotes','');
@@ -1497,7 +2336,9 @@ function prepareTapView(){
  const collect=key=>allSessions?sessions.flatMap((session,index)=>stats(session)[key].map(tap=>({index,tap}))):a[key].map(tap=>({index:runIndex,tap}));
  const entries=collect('taps');rideEntries=collect('rides');pairEntries=collect('pairs');
  const bar=$('tapList');bar.replaceChildren();
- $('tapPanel').hidden=!entries.length&&!rideEntries.length;
+ const hasGPS=allSessions?sessions.some(z=>stats(z).fixes.length):a.fixes.length>0;
+ $('tapPanel').hidden=!entries.length&&!rideEntries.length&&!hasGPS;
+ $('showCurrent').disabled=!hasGPS;
  $('showTaps').disabled=!entries.length;$('showRides').disabled=!rideEntries.length;
  put('showTaps','Taps ('+entries.length+')');put('showRides','Wave rides ('+rideEntries.length+')');
  $('showPairs').disabled=!pairEntries.length;
@@ -1508,8 +2349,9 @@ function prepareTapView(){
  filter.options[0].textContent='Without a tap ('+noTap+')';filter.options[0].disabled=!noTap;
  filter.options[1].textContent='All rides ('+rideEntries.length+')';
  if(!noTap)filter.value='all';
- if(!rideEntries.length)setDetailView('taps');
- else if((detailView==='taps'&&!entries.length)||(detailView==='pairs'&&!pairEntries.length))setDetailView('rides');
+ if(hasGPS&&(detailView==='gps'||(!rideEntries.length&&!entries.length)))setDetailView('gps');
+ else if(!rideEntries.length)setDetailView('taps');
+ else if(detailView==='gps'||(detailView==='taps'&&!entries.length)||(detailView==='pairs'&&!pairEntries.length))setDetailView('rides');
  else setDetailView(detailView);
  listRides();
  const singles=entries.filter(entry=>entry.tap.kind==='Single-tap').length;
@@ -1524,9 +2366,9 @@ function prepareTapView(){
  }
 }
 // Read-only version of the NS02 two-scale view. Verdicts come from FM's events.
-function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
- const ride=!!tap.window,anchor=ride?'Ride start':tap.lateReference?'First reference':'Tap',opening=tap.opening;
- const paired=ride?tap.armingTap:tap;
+function drawTakeoff(tap,steps,selected,anchorHeading,nearView,guides,coast,navigate){
+ const gps=!!tap.currentGPS,ride=!!tap.window,anchor=gps?'Current GPS':ride?'Ride start':tap.lateReference?'First reference':'Tap',opening=tap.opening;
+ const paired=gps?null:ride?tap.armingTap:tap;
  const atStep=f=>steps.find(x=>x.f===f);
  const start=atStep(tap.reference),trigger=ride?(tap.matched?start:null):atStep(tap.trigger);
  const turn=atStep(tap.turningPoint);
@@ -1558,6 +2400,8 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
  // The map keeps its opening orientation. Only the selected fix's measured
  // heading can draw the red ray, using the same freshness check as Real gap.
  const reading=a.measured.get(selected.f);
+ const movement=fixMovement(selected.prev,selected.f);
+ const distances=highlightDistances(selected,movement);
  const bearing=num(reading?.heading);
  const currentId=fix(selected.f.id);
  const held=reading?.sample?.held;
@@ -1572,7 +2416,7 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
  const dot=(p,q)=>p[0]*q[0]+p[1]*q[1];
  const normal=u=>[-u[1],u[0]];
  const pivot=s.mount?[0,0]:null;
- const origin=tap.reference.xy;
+ const origin=detailWindow.origin.xy;
  function eastSouth(f){
   const m=a.measured.get(f);
   if(pivot&&num(m?.bearing)!=null)return scale(dir(m.bearing),m.range);
@@ -1580,7 +2424,7 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
   return [6371000*rad*((f.xy[1]-base[1]+540)%360-180)*Math.cos(base[0]*rad),6371000*rad*(base[0]-f.xy[0])];
  }
  // Both panels use the same rotation. Keep the recorded aim and the test lines in that frame.
- const anchorPos=eastSouth(tap.reference);
+ const anchorPos=eastSouth(detailWindow.origin);
  const aimUp=pivot&&anchorHeading!=null&&dot(anchorPos,dir(anchorHeading))>=0;
  const surferUp=pivot&&!aimUp&&Math.hypot(...anchorPos)>.01;
  const upDeg=aimUp?anchorHeading:surferUp?Math.atan2(anchorPos[0],-anchorPos[1])/rad:0;
@@ -1593,7 +2437,7 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
  const offset=x=>aim?dot(x.pos,normal(aim)):null;
  for(const step of steps)step.pos=world(step.f);
  const ref=atStep(selected.check?.ref);
- const focused=highlightedTapFix?.singleCard&&highlightedTapFix.f===selected.f;
+ const focused=gps||highlightedTapFix?.singleCard&&highlightedTapFix.f===selected.f;
  // When the opening took priority there was no distance check. Never borrow one from another fix.
  const measured=selected.check?selected:!focused&&selected===start&&!ride?(steps.findLast(x=>x.check?.e.decision==='takeoff')??updates.at(-1)):null;
  const check=measured?.check,e=check?.e;
@@ -1610,25 +2454,32 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
    if(base)guide={u,d,base,foot:add(measured.pos,normal(u),-d)};
   }
  }
- const selectedIndex=steps.indexOf(selected);
+ const prev=adjacentFix(selected.f,-1,gps),next=adjacentFix(selected.f,1,gps);
  const goto=x=>x?.select();
  const near=$('toNear');
  $('takeoffView').hidden=false;
- $('toPrev').disabled=selectedIndex===0;$('toNext').disabled=selectedIndex===steps.length-1;
- $('toPrev').onclick=()=>goto(steps[selectedIndex-1]);$('toNext').onclick=()=>goto(steps[selectedIndex+1]);
+ $('toPrev').disabled=!prev;$('toNext').disabled=!next;
+ $('toPrev').onclick=()=>navigate(prev);$('toNext').onclick=()=>navigate(next);
  const restoreOverview=()=>{showTap(tap,{fromReference:true});focusPlot()};
- near.onclick=event=>{if(focused&&event.target.localName==='svg')restoreOverview()};
+ near.onclick=event=>{if(!gps&&focused&&event.target.localName==='svg')restoreOverview()};
  near.onkeydown=event=>{
   if(event.ctrlKey||event.metaKey||event.altKey)return;
-  if(focused&&event.key==='Escape'){event.preventDefault();restoreOverview();return}
+  if(!gps&&focused&&event.key==='Escape'){event.preventDefault();restoreOverview();return}
   const actions={ArrowLeft:'toPrev',ArrowRight:'toNext','+':'tapZoomIn','=':'tapZoomIn','-':'tapZoomOut','0':'tapFit'};
   if(actions[event.key]){event.preventDefault();$(actions[event.key]).click()}
  };
  put('toBuild','FM '+(s.build??dash)+' · Recorded');
  put('toTitle',tapName(tap)+' · '+(trigger?verdict(trigger)+' '+fix(trigger.f.id):tap.state));
+ showFixStage(selected.f,gps);
  const rideText=[branch,before,panName&&'→',panName&&panName!=='Hold'&&side(rideSide),panName].filter(Boolean).join(' ');
  const rule=[method,rangeRule,settings?.referenceType].filter(Boolean).join(' · ');
- const settingRows=[
+ const settingRows=gps?[
+  ['GPS fix',fix(selected.f.id)+' · '+at(selected.f)+' AEST'],
+  ['Ground speed',speed(selected.f.speed)],
+  ['Pan',selected.group.pan.action],
+  ['Camera target fix',selected.group.pan.target],
+  ...gpsOptionRows(selected.f)
+ ]:[
   ['Before takeoff → ride pan',rideText||dash],
   ['Tap distance',distance(limit)+(rule?' · '+rule:'')],
   ['Armed / normal speed',precision(armedKmh)+' / '+precision(s.waveThresholdKmh)+' km/h'],
@@ -1637,20 +2488,21 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
  $('toSettings').innerHTML=settingRows.map(([title,value])=>'<div><b>'+esc(title)+'</b>'+esc(value)+'</div>').join('');
  put('toHeadingSource',aimSource);
  $('toHeadingSource').classList.toggle('held-aim',!!held);
- put('toOffsets',(aim?'Offsets from aim at '+currentId:'GPS positions')+' · '+(aimUp?'Initial aim up':surferUp?'Surfer above mount':'North up'));
+ put('toOffsets',distances.key+' · '+(aimUp?'Initial aim up':surferUp?'Surfer above mount':'North up'));
+ $('toOffsets').title=distances.title;
  const angle=bearing==null?null:(bearing%360+360)%360;
  const mins=Math.round(angle*2)%720;
  put('toAim',angle==null?'Aim unavailable':(held?'Held aim':'Aim')+' · '+(Math.floor(mins/60)||12)+':'+String(mins%60).padStart(2,'0')+' · '+angle.toFixed(2)+'°');
  put('toRange',distance(reading?.range)+' to '+currentId);
  const lead=ride?tap.window.signedLeadM:armed?.stageSignedLeadM;
- put('toLead',(ride?'Ride start':'Tap')+' lead · '+signedM(lead));
+ put('toLead',gps?'Applied lead · '+selected.group.pan.lead:(ride?'Ride start':'Tap')+' lead · '+signedM(lead));
  $('toReference').hidden=!(guide&&!byAim&&check.ref);
  if(!$('toReference').hidden)put('toReference','Mount → '+fix(check.ref.id));
  const aimOffset='Offset · '+signedM(held?reading.offset:offset(selected));
  put('toMeasure',guide?'d at '+fix(measured.f.id)+' · '+signedM(guide.d)+(held?' · '+aimOffset:''):aimOffset);
  const relative=(selected.f.t-tap.t)/1000;
  const media=getFixMedia(selected.f);
- put('toSelection',[fix(selected.f.id),verdict(selected),at(selected.f),(relative>0?'+':'')+relative.toFixed(2)+' s',speed(selected.f.speed),
+ put('toSelection',[fix(selected.f.id),verdict(selected),at(selected.f),!gps&&(relative>0?'+':'')+relative.toFixed(2)+' s',speed(selected.f.speed),
   media.short!==dash&&media.tapLabel].filter(Boolean).join(' · '));
  const lastRide=atStep(tap.followRide?.last);
  const peak=atStep((tap.followRide??tap).peakFix);
@@ -1666,11 +2518,15 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
   const label=x===peak?(x===trigger?verdict(x)+' · Peak':'Peak speed'):verdict(x);
   const hs=x.group.hsStarts.length?' · HS start':'';
   btn.innerHTML='<b>'+esc(fix(x.f.id))+' · '+esc(speed(x.f.speed))+'</b><span>'+esc(distance(a.measured.get(x.f)?.range))+' from mount</span><strong style="color:'+color(x)+'">'+esc(label+hs)+'</strong>';
+  const movement=document.createElement('span');
+  movement.className='card-movement';
+  movement.textContent=previousFixText(x.prev,x.f);
+  movement.title='Distance, true compass direction and time since the previous '+(gps?'recorded':'accepted')+' GPS fix';
   const file=getFixMedia(x.f),fileLine=document.createElement('span');
   fileLine.className='card-media'+(file.filename?'':' unmatched');
   fileLine.textContent=file.short===dash?(pictureMode?'Photo ':'MP4 ')+dash:file.tapLabel;
   fileLine.title=file.title;
-  btn.querySelector('strong').before(fileLine);
+  btn.querySelector('strong').before(movement,fileLine);
   const g=a.measured.get(x.f);
   if(g?.sample?.held){
    const note=document.createElement('span');
@@ -1735,25 +2591,27 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
   overviewPoints.push(point);
   if(measurement.sample.held||Math.abs(dot(step.pos,normal(ray)))<=maxFitGap)nearPoints.push(point);
  }
- const mark=(tag,attrs,parent,text)=>{
-  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
-  for(const [key,val] of Object.entries(attrs))node.setAttribute(key,val);
-  if(text!=null)node.textContent=text;
-  parent.append(node);return node;
- };
+ const mark=svgMark;
  function panel(svg,points,wide){
   svg.replaceChildren();
   const {mid,span,lo,hi}=bounds(points);
   // Clicking a visible dot must leave the map under the pointer, even when zoomed in.
-  const view=wide?null:nearView;
+  let view=wide?null:nearView??detailWindow.zoomView;
+  if(view&&tapZoom>1){
+   const dx=(selected.pos[0]-view.center[0])*view.ratio,dy=(selected.pos[1]-view.center[1])*view.ratio;
+   if(Math.abs(dx)>222||Math.abs(dy)>125)view=null;
+  }
   const center=view?.center??(wide||tapZoom===1?mid:selected.pos);
   // Leave space below the tripod for any track points behind the mount.
   const wideScale=pivot?Math.min(320/Math.max(span[0],2),208/Math.max(-lo[1],2),28/Math.max(hi[1],.01)):
    Math.min(320/Math.max(span[0],2),208/Math.max(span[1],2));
   const ratio=view?.ratio??(wide?wideScale:tapZoom*Math.min(296/Math.max(span[0],1.8),206/Math.max(span[1],1.6)));
+  if(!wide&&tapZoom>1)detailWindow.zoomView={center,ratio};
   const screen=p=>wide&&pivot?[240+(p[0]-mid[0])*ratio,251+p[1]*ratio]:add([240,wide?147:151],add(p,center,-1),ratio);
   const inside=([x,y])=>x>=0&&y>=0&&x<=480&&y<=294;
   const layer=mark('svg',{width:480,height:294,overflow:'hidden'},svg);
+  if(wide&&guides)drawOverviewWaves(layer,guides,screen,world,ratio,upDeg);
+  const waveBoxes=!wide&&guides?drawWaves(mark,layer,guides,screen(world(guides.origin)),ratio,upDeg,480,294,true,null,[screen(selected.pos)]):[];
   const line=([x1,y1],[x2,y2],stroke,w=2,dash='')=>mark('line',{x1,y1,x2,y2,stroke,'stroke-width':w,'stroke-dasharray':dash||'none','stroke-linecap':'round'},layer);
   const circle=([cx,cy],r,fill,stroke='white',w=2,parent=layer)=>mark('circle',{cx,cy,r,fill,stroke,'stroke-width':w},parent);
   const label=(x,y,text,fill=ink,align='middle',parent=layer)=>mark('text',{x,y,fill,'text-anchor':align},parent,text);
@@ -1822,7 +2680,7 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
     line(p,q,stroke,x.group.post||x.group.pre?1.6:2.6,'5 5');arrow(p,q,stroke);
    }
    const priority=[...new Set([selected,turn,trigger,start,activeRef,updates.at(-1),...keySteps].filter(Boolean))];
-   const labels=[],markers=[],boxes=[];
+   const labels=[],markers=[],boxes=waveBoxes;
    for(const group of groups.values()){
     const x=priority.find(p=>group.includes(p))??group[0],p=screen(x.pos);
     if(!inside(p))continue;
@@ -1838,28 +2696,37 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
     if(x===turn){
      btn.setAttribute('aria-label','Show turning point '+fix(x.f.id));
      mark('path',{class:'turn-marker',d:'M'+px+' '+(py-9)+'l9 9 -9 9 -9 -9Z',fill:'#ffbe31',stroke:'#653a02','stroke-width':2},btn);
-    }else circle(p,priority.includes(x)?7.8:5.2,color(x),'white',2,btn);
+    }else circle(p,x===selected?9.2:priority.includes(x)?7.8:5.2,color(x),'white',2,btn);
     markers.push(p);
     if(focused?x===selected:priority.includes(x)||groups.size<6)labels.push({x,px,py,btn});
    }
    // Keep fix labels legible even when consecutive receptions share a GPS coordinate.
    labels.sort((a,b)=>(priority.indexOf(a.x)+1||99)-(priority.indexOf(b.x)+1||99));
    for(const {x,px,py,btn} of labels){
-    const title=(x===turn?'Turning point ':x===tapStep?'Tap ref ':x===start&&!ride?(tap.lateReference?'Ref ':'Tap '):x===peak?(x===trigger?'Start & peak ':'Peak '):x===trigger?'Start ':x===lastRide?'Last ':'')+fix(x.f.id)+(aim?' · '+signedM(offset(x)):'');
-    const w=title.length*7.6+10;
+    const direction=x===selected&&movement?' · '+movement.direction:'';
+    const title=(x===turn?'Turning point ':x===tapStep?'Tap ref ':x===start&&!ride&&!gps?(tap.lateReference?'Ref ':'Tap '):x===peak?(x===trigger?'Start & peak ':'Peak '):x===trigger?'Start ':x===lastRide?'Last ':'')+fix(x.f.id)+direction+(x!==selected&&aim?' · '+signedM(offset(x)):'');
+    const extra=x===selected?distances.text:'';
+    const w=Math.max(title.length*7.6,extra.length*7.1)+10,h=extra?38:22;
     let best,score=Infinity;
     for(const dy of [0,-24,24,-48,48,-72,72])for(const dx of [1,-1,0]){
-     const cx=Math.max(8+w/2,Math.min(472-w/2,px+dx*(w/2+13))),cy=Math.max(14,Math.min(279,py+dy));
-     const conflict=boxes.filter(b=>Math.abs(cx-b.cx)<(b.w+w)/2&&Math.abs(cy-b.cy)<22).length;
-     const covers=markers.filter(([x,y])=>Math.abs(cx-x)<w/2+10&&Math.abs(cy-y)<17).length;
+     const cx=Math.max(8+w/2,Math.min(472-w/2,px+dx*(w/2+13))),cy=Math.max(3+h/2,Math.min((aim?291:270)-h/2,py+dy));
+     const conflict=boxes.filter(b=>Math.abs(cx-b.cx)<(b.w+w)/2&&Math.abs(cy-b.cy)<(b.h+h)/2).length;
+     const covers=markers.filter(([x,y])=>Math.abs(cx-x)<w/2+10&&Math.abs(cy-y)<h/2+6).length;
      const crossed=aim&&Math.abs(dot(add([cx,cy],screen(pivot),-1),normal(aim)))<Math.abs(aim[1])*w/2+9;
      const cost=1000*conflict+500*covers+(crossed?46:0)+Math.abs(dy)+Math.abs(px-cx)*.15;
-     if(cost<score){score=cost;best={cx,cy,w}}
+     if(cost<score){score=cost;best={cx,cy,w,h}}
     }
     const {cx,cy}=best;boxes.push(best);
     if(Math.abs(cy-py)>28)mark('line',{x1:px,y1:py,x2:cx,y2:cy,stroke:color(x),'stroke-width':1,opacity:.5},btn);
-    const text=label(cx,cy+4,title,x===turn?'#783d00':color(x),'middle',btn);
-    if(x===selected){text.style.fontWeight='800';layer.append(btn)}
+    const text=label(cx,cy+(extra?-4:4),title,x===turn?'#783d00':color(x),'middle',btn);
+    if(x===selected){
+     const metrics=label(cx,cy+12,extra,ink,'middle',btn);
+     metrics.setAttribute('class','fix-distances');
+     metrics.style.fontSize='12px';
+     btn.setAttribute('aria-label',title+' · '+distances.title);
+     text.style.fontWeight='800';layer.append(btn);
+     drawFixDirection(mark,btn,[px,py],movement,upDeg);
+    }
    }
    if(!aim)label(240,288,'No recorded aim line',gray);
   }
@@ -1873,12 +2740,14 @@ function drawTakeoff(tap,steps,selected,anchorHeading,nearView){
   const north=label(432,317,'N',ink,'end',svg);north.style.stroke='none';
   const compass=mark('g',{class:'north-arrow',transform:'translate(451 312) rotate('+(-upDeg)+')'},svg);
   mark('path',{d:'M0 11 V-11 M-5 -3 L0 -11 L5 -3',stroke:ink,'stroke-width':2.4,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'},compass);
-  const caption=label(240,317,wide?'Mount overview':tapZoom+'×  ·  Surfer area',ink,'middle',svg);caption.style.stroke='none';
+  drawCoastArrows(svg,coast,upDeg,176,332,312);
+  const caption=label(coast?382:240,317,wide?(coast?'Overview':'Mount overview'):tapZoom+(coast?'×':'×  ·  Surfer area'),ink,'middle',svg);caption.style.stroke='none';
  }
  panel($('toWide'),overviewPoints,true);panel(near,nearPoints,false);
  const turnNote=turn?' Gold diamond · M5 turning point used at takeoff.':'';
  const refNote=guide&&!byAim&&check.ref?' Blue dashed line · mount through '+fix(check.ref.id)+', the reference used to test '+fix(measured.f.id)+'.':guide&&e.tapRule==='M1'?' Blue dashed · reference line.':'';
- put('tapNotes','Red line · camera aim at the selected fix. '+aimHelp+' Choose a dot or table row, then use ← or →. Repeated clicks cycle fixes at the same position. Press Esc to restore the overview. '+(ride?'':'Blue dot · tap. Red dots · armed. ')+'Green · ride. Purple dashed · after the window.'+turnNote+refNote+(guide?' Purple d · logged sideways test.':''));
+ if(gps)put('tapNotes',distancesHelp+' Gray shows earlier positions and purple shows later positions. The highlighted fix follows playback. Choose a dot or table row, or use ← or → to move playback. '+aimHelp);
+ else put('tapNotes',distancesHelp+' Red line · camera aim at the selected fix. '+aimHelp+' Choose a dot or table row, then use ← or →. Repeated clicks cycle fixes at the same position. Press Esc to restore the overview. '+(ride?'':'Blue dot · tap. Red dots · armed. ')+'Green · ride. Purple dashed · after the window.'+turnNote+refNote+(guide?' Purple d · logged sideways test.':''));
 }
 function showFixRow(tr){
  $('tapSteps').open=true;
@@ -1886,13 +2755,22 @@ function showFixRow(tr){
  const wrap=tr.closest('.wrap');
  wrap.scrollTop+=tr.getBoundingClientRect().top-wrap.getBoundingClientRect().top-wrap.clientHeight/2;
 }
-function showTap(tap,{redraw=false,fromReference=false}={}){
+function showTap(tap,{redraw=false,fromReference=false,extend=0}={}){
  if(!tap)return;
- const ride=!!tap.window,anchor=ride?(tap.matched?'ride start':'reference fix'):'tap';
+ const gps=!!tap.currentGPS,ride=!!tap.window,anchor=gps?'current GPS':ride?(tap.matched?'ride start':'reference fix'):'tap';
  const follow=tap.followRide,rideSpan=ride?tap:follow;
+ const timed=gps||!!rideSpan;
  const armingTap=rideSpan?.armingTap;
  const opening=displayedTap!==tap||fromReference;
  if(!opening&&!redraw)return;
+ if(opening||!detailWindow)detailWindow={origin:tap.reference};
+ const frame=detailWindow.origin;
+ $('windowHint').hidden=!frame?.xy;
+ if(gps&&extend){
+  const i=a.fixIndex.get(frame);
+  if(extend<0)detailWindow.start=Math.max(0,i-fixBatch);
+  else detailWindow.end=Math.min(a.fixes.length-1,i+fixBatch);
+ }
  const beforeInput=$('tapBefore');
  const afterInput=$('tapAfter');
  if(displayedTap!==tap&&afterInput.dataset.afterPeak!=null){
@@ -1904,7 +2782,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   delete beforeInput.dataset.beforeTurn;
  }
  if(rideSpan)selectRideOption(tap);
- const linkedRide=rideSpan??a.rides.find(r=>r.armingTap===tap);
+ const linkedRide=gps?null:rideSpan??a.rides.find(r=>r.armingTap===tap);
  const peak=linkedRide?.peakFix;
  const referenceSelection=tap.reference?.xy?{f:tap.reference,caption:fix(tap.reference.id)}:null;
  if(opening)highlightedTapFix=referenceSelection;
@@ -1912,9 +2790,11 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  for(const {tap:item,b} of tapButtons)b.setAttribute('aria-pressed',String(item===tap));
  const duration=(num(tap.end)??num(tap.until));
  const armed=tap.until!=null&&duration!=null?((duration-tap.t)/1000)+' s '+(tap.end!=null?'armed':'arm window'):'';
- const {heading,age}=aimAt(tap.t);
+ const {heading,age}=aimAt(gps?frame?.t??tap.t:tap.t);
  const orientation=splitMap?(s.mount?'Mount at bottom':'North up'):heading==null?'North up · mount heading unavailable':'Mount aim up';
- if(follow){
+ if(gps){
+  put('tapSubtitle',[tapName(tap),at(tap)+' AEST',tap.state,orientation].join(' · '));
+ }else if(follow){
   const delay=((tap.opening.t-tap.t)/1000).toFixed(2);
   const start=(tap.opening.source==='speed'?'Speed while armed':'Distance takeoff')+' '+fix(tap.opening.packet)+' at '+at(tap.opening)+' · +'+delay+' s';
   const end=follow.end==null?'No OFF before log end':at({t:follow.end})+(follow.replaced?' next window':' OFF');
@@ -1932,9 +2812,16 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  $('mountFitLabel').hidden=splitMap;
  svg.toggleAttribute('hidden',splitMap);
  $('tapZoomControls').hidden=!tap.reference?.xy;
+ $('waveControls').hidden=!tap.reference?.xy;
  $('showTurn').hidden=true;
- if(splitMap)$('toDesign').before($('fixJumps'));
- else $('tapZoomControls').append($('fixJumps'));
+ if(splitMap)$('toDesign').before($('stageJumps'),$('fixJumps'));
+ else $('tapZoomControls').append($('stageJumps'),$('fixJumps'));
+ if(splitMap)$('toSettings').before($('postAimInfo'));
+ else{
+  $('tapPlot').before($('postAimInfo'));
+  if(gps)showFixStage(tap.reference,true);
+  else $('postAimInfo').hidden=true;
+ }
  if(!s.mount)$('tapIncludeMount').checked=false;
  const overview=$('tapIncludeMount').checked;
  $('tapZoomLevel').value=overview?'Full':tapZoom+'×';
@@ -1948,7 +2835,10 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   put('tapNotes',ride?'No accepted GPS position was recorded for this ride.':'The receiver logged this tap without a GPS reference position.'+
    (tap.heldAim?' '+heldLabel(tap.heldAim):tap.aimUnavailable?' Tap aim unavailable · '+(tap.aimUnavailable.reason??'No reading'):''));return;
  }
- const [lat,lon]=tap.reference.xy, earth=6371000;
+ const [lat,lon]=frame.xy, earth=6371000;
+ const mapOrigin=rideSpan?.reference?.xy?rideSpan.reference:frame;
+ const coast=coastalOrientation(mapOrigin);
+ const guides=waveGuides(mapOrigin,coast);
  const angle=(heading??0)*rad,sin=Math.sin(angle),cos=Math.cos(angle);
  function local(p){
   const east=(((p[1]-lon+540)%360)-180)*rad*earth*Math.cos(lat*rad),north=(p[0]-lat)*rad*earth;
@@ -1956,6 +2846,11 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  }
  const beforeSeconds=Math.max(0,Number($('tapBefore').value)||0),afterSeconds=Math.max(0,Number($('tapAfter').value)||0);
  const checks=new Map(tap.checks.filter(c=>c.fix).map(c=>[c.fix,c]));
+ // A speed opening skips the final distance check. Retain the last line FM
+ // saved for the arming tap, even when that fix precedes the visible window.
+ const m5Tap=ride?tap.armingTap:tap;
+ const m5Lines=m5Tap?.m5Lines??[];
+ const nextArm=m5Lines.length?a.taps.find(t=>t.armed&&t.t>m5Tap.t)?.t??Infinity:Infinity;
  const firstArmed=tap.checks[0]?.fix??tap.trigger;
  // S03 runs first. A speed opening has no S02 distance row, but it still ends the armed interval.
  const finalCheck=tap.checks.at(-1),lastArmed=tap.trigger??finalCheck?.fix??null;
@@ -1964,13 +2859,14 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const finalRefId=advancedAtEnd?finalCheck.fix?.id:finalCheck?.e.referencePacket;
  const finalRefTime=advancedAtEnd?finalCheck.e.receivedMs:(num(finalCheck?.e.referenceReceivedMs)??finalRef?.t);
  const lastKnown=rideSpan?.last??tap.trigger??tap.checks.findLast(c=>c.fix)?.fix??tap.reference;
- const refIndex=a.fixIndex.get(tap.reference),end=a.fixIndex.get(lastKnown);
+ const refIndex=a.fixIndex.get(frame),end=gps?refIndex:a.fixIndex.get(lastKnown);
  const triggerIndex=a.fixIndex.get(tap.trigger);
  let start=refIndex;
- if((rideSpan||firstArmed)&&beforeSeconds>0){
-  const earliest=(rideSpan?tap.t:firstArmed.t)-beforeSeconds*1000;
+ if((timed||firstArmed)&&beforeSeconds>0){
+  const earliest=(gps?frame.t:timed?tap.t:firstArmed.t)-beforeSeconds*1000;
   while(start>0&&a.fixes[start-1].t>=earliest)start--;
  }
+ start=Math.min(start,detailWindow.start??start);
  const turn=tap.turningPoint;
  // Only widen the visible window on request. Restore the original length on the next ride.
  function includeEarlier(f){
@@ -1988,16 +2884,17 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  }
  const groups=[],steps=[];let previous=null,postCount=0;
  for(let i=start-1;i>=0;i--){
-  if(a.fixes[i].xy&&a.fixes[i].decision==='Accepted'){previous=a.fixes[i];break}
+  if(a.fixes[i].xy&&(gps||a.fixes[i].decision==='Accepted')){previous=a.fixes[i];break}
  }
+ const afterFrom=gps?frame.t:rideSpan?.through??lastArmed?.t;
  for(let i=start;i<a.fixes.length;i++){
   const f=a.fixes[i],pre=i<refIndex,post=i>end;
-  if(post&&(afterSeconds===0||(rideSpan?f.t-rideSpan.through>afterSeconds*1000:!lastArmed||f.t-lastArmed.t>afterSeconds*1000)))break;
-  if(!f.xy||f.decision!=='Accepted')continue;
+  if(post&&i>(detailWindow.end??-1)&&(afterSeconds===0||afterFrom==null||f.t-afterFrom>afterSeconds*1000))break;
+  if(!f.xy||(!gps&&f.decision!=='Accepted'))continue;
   const check=checks.get(f),e=check?.e;
   const riding=!!follow&&!post&&(triggerIndex!=null?i>=triggerIndex:f.t>=follow.window.t);
   let ref,refId,loggedSideways=null;
-  if(ride){ref=tap.reference;refId=ref.id}
+  if(ride||gps){ref=frame;refId=ref.id}
   else if(e){
    ref=check.ref;refId=e.referencePacket;
    // M1–M3 use aim offsets. Keep their rule progress separate from GPS-to-GPS displacement.
@@ -2008,6 +2905,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   else if(f===tap.reference){ref=f;refId=f.id}
   const fromPrevious=tapDisplacement(previous,f),fromRef=tapDisplacement(ref,f,loggedSideways);
   let phase=pre?'Before arming':post?'After arming':f===tap.reference?'Tap reference':f===lastArmed?'Last armed fix':e?'Armed check':'GPS fix';
+  if(gps)phase=gpsPhase(f,i-refIndex);
   if(ride)phase=pre?'Before':post?'After':f===tap.reference?(tap.matched?'Start':'Reference'):f===lastKnown&&tap.end!=null?'Last':'Ride';
   if(follow){
    if(pre)phase='Before tap';
@@ -2023,11 +2921,18 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const p=local(f.xy);let g=groups.at(-1);
   if(!g||g.riding!==riding||f===turn||g.fixes[0]===turn||hsStarts.length||g.hsStarts.length||g.pre!==pre||g.post!==post||g.refId!==refId||g.ref!==ref||g.p[0]!==p[0]||g.p[1]!==p[1]||
      g.pan.action!==pan.action||g.pan.target!==pan.target||g.pan.lead!==pan.lead){
-   g={p,pre,post,riding,fixes:[],note:pre?(ride?'Before ride':follow?'Before tap':'Before arming'):'',refId,ref,fromPrevious,fromRef,prev:previous,hsStarts,pan};groups.push(g);
+   g={p,pre,post,riding,fixes:[],note:pre?(gps?'Earlier fix':ride?'Before ride':follow?'Before tap':'Before arming'):'',refId,ref,fromPrevious,fromRef,prev:previous,hsStarts,pan};groups.push(g);
   }
   g.fixes.push(f);if(post)postCount++;
-  steps.push({f,prev:previous,fromPrevious,refId,refTime,fromRef,phase,group:g,check});
-  if(f===tap.reference)g.note=ride?(tap.matched?'Ride start':'GPS reference'):tap.lateReference?'First reference after tap':'Tap reference';
+  let m5=f.t<nextArm?latest(m5Lines,f.t):null;
+  if(gps){
+   const recent=latest(a.taps,f.t),recentRide=latest(a.rides,f.t);
+   const armed=recent&&f.t<=(recent.end??recent.until);
+   const source=armed?recent:recentRide&&f.t<=recentRide.through?recentRide.armingTap:null;
+   m5=latest(source?.m5Lines??[],f.t);
+  }
+  steps.push({f,prev:previous,fromPrevious,refId,refTime,fromRef,phase,group:g,check,m5});
+  if(f===frame)g.note=gps?'Window origin':ride?(tap.matched?'Ride start':'GPS reference'):tap.lateReference?'First reference after tap':'Tap reference';
   else if(['advance reference','furthest from pivot'].includes(e?.decision)&&!g.note)g.note='New reference';
   if(rideSpan&&f===lastKnown&&rideSpan.end!=null){g.lastArmed=true;g.note||='Last ride fix'}
   if(f===lastArmed){g.lastArmed=true;g.note=f===tap.trigger?phase:g.note==='Tap reference'?'Tap reference · last armed':'Last armed fix'}
@@ -2035,7 +2940,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   previous=f;
  }
  // Use the recorded link, since a tap in the visible history can be unrelated.
- const linkedTap=ride?armingTap:tap;
+ const linkedTap=gps?null:ride?armingTap:tap;
  function bindJump(id,label,f,hint,unavailable){
   const button=$(id);
   button.disabled=!f;
@@ -2067,18 +2972,18 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const refStamp=at({t:refTime});
   const sinceRef=num(refTime)==null?dash:((f.t-refTime)/1000).toFixed(3);
   const g=a.measured.get(f);
-  const zoom=rideSpan?zoomReadingAtFix(f):null;
-  const values=rideSpan?[fix(f.id),((f.t-tap.t)/1000).toFixed(3),phase,num(f.speed)?.toFixed(2)??dash,
+  const zoom=timed?zoomReadingAtFix(f):null;
+  const values=timed?[fix(f.id),((f.t-tap.t)/1000).toFixed(3),phase,num(f.speed)?.toFixed(2)??dash,
    fromPrevious,fromRef,num(g?.range)?.toFixed(2)??dash,num(g?.gap)?.toFixed(2)??dash,action,target,lead,zoom.text]:
    [fix(f.id),prev?fix(prev.id):dash,lastArmed?((f.t-lastArmed.t)/1000).toFixed(3):dash,fromPrevious,fix(refId),refStamp,sinceRef,fromRef,num(f.speed)?.toFixed(2)??dash,num(g?.gap)?.toFixed(2)??dash,phase,action,target,lead];
   if(follow)values.splice(5,0,fix(refId));
-  if(rideSpan||pictureMode)values.push(getFixMedia(f).short);
+  if(timed||pictureMode)values.push(getFixMedia(f).short);
   for(const value of [...values,...receptionValues(f)])tr.insertCell().textContent=value;
-  if(g?.sample?.held)tr.cells[rideSpan?(follow?8:7):9].innerHTML=heldGap(g);
+  if(g?.sample?.held)tr.cells[timed?(follow?8:7):9].innerHTML=heldGap(g);
   const fixTime=document.createElement('small');
   fixTime.className='fix-time';fixTime.textContent=at(f);fixTime.title='GPS fix time in Brisbane (AEST)';
   tr.cells[0].append(fixTime);
-  if(rideSpan)for(const event of a.tapsByFix.get(f)??[]){
+  if(timed)for(const event of a.tapsByFix.get(f)??[]){
    const linked=event===armingTap;
    if(linked)tr.classList.add('arming-tap-row');
    const badge=document.createElement('span');
@@ -2091,7 +2996,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
     event.reference?'GPS reference '+fix(f.id)+' at '+at(f):'Time only · no GPS reference logged'].join(' · ');
    tr.cells[2].append(badge);
   }
-  const speedCell=tr.cells[rideSpan?3:8];
+  const speedCell=tr.cells[timed?3:8];
   const opened=a.rideByStart.get(f);
   if(opened){
    speedCell.classList.add('wave-start');
@@ -2101,33 +3006,82 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
    speedCell.classList.add('peak-speed');
    speedCell.insertAdjacentHTML('beforeend','<small>Peak speed</small>');
   }
-  if(f===turn){
+  if(f===turn||(gps&&a.turningPoints.has(f))){
    tr.classList.add('turn-row');
    tr.cells[0].insertAdjacentHTML('beforeend',turnBadge);
   }
-  if(rideSpan)tr.cells[values.length-2].title=zoom.title;
-  if(rideSpan||pictureMode)tr.cells[values.length-1].title=getFixMedia(f).title;
+  if(timed)tr.cells[values.length-2].title=zoom.title;
+  if(timed||pictureMode)tr.cells[values.length-1].title=getFixMedia(f).title;
   tr.dataset.line=f.line;tr.dataset.step=f.id;tr.dataset.phase=phase.toLowerCase();tr.tabIndex=0;
-  step.select=view=>{highlightedTapFix={f,caption:fix(f.id),singleCard:splitMap};if(splitMap)drawPair(view);else drawHighlight();focusPlot()};
+  step.select=view=>navigate(f,view);
   tr.onclick=()=>step.select();
   tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tr.click()}};
   body.append(tr);
  }
  $('tapStepsBody').append(body);$('tapSteps').hidden=!steps.length;
- if(rideSpan)$('tapSteps').querySelector('summary').textContent=tapName(tap)+' · '+steps.length+' accepted GPS '+(steps.length===1?'fix':'fixes');
+ if(timed)$('tapSteps').querySelector('summary').textContent=tapName(tap)+' · '+steps.length+(gps?' GPS ':' accepted GPS ')+(steps.length===1?'fix':'fixes');
+ if(gps){
+  detailWindow.lo=a.fixIndex.get(steps[0].f);
+  detailWindow.hi=a.fixIndex.get(steps.at(-1).f);
+  // Reuse the plotted window and rows until playback reaches an edge.
+  function syncPlayback(f){
+   const index=a.fixIndex.get(f);
+   Object.assign(tap,{reference:f,t:f.t,number:f.id,line:f.line,state:f.decision??f.rejection??'Recorded position'});
+   highlightedTapFix={f,caption:fix(f.id),singleCard:splitMap};
+   put('tapSubtitle',[tapName(tap),at(f)+' AEST',tap.state,orientation].join(' · '));
+   if(s.mount)put('tapMountInfo',xy(s.mount)+' · '+fixDistanceM({xy:s.mount},f).toFixed(1)+' m'+' from current GPS '+fix(f.id));
+   $('tapSteps').querySelector('summary').textContent=tapName(tap)+' · '+steps.length+' GPS '+(steps.length===1?'fix':'fixes');
+   for(const step of steps){
+    const tr=step.row,j=a.fixIndex.get(step.f);
+    const phase=gpsPhase(step.f,j-index);
+    tr.cells[1].textContent=((step.f.t-f.t)/1000).toFixed(3);
+    tr.cells[2].firstChild.nodeValue=phase;
+    tr.dataset.phase=phase.toLowerCase();
+    tr.cells[5].textContent=tapDisplacement(f,step.f);
+   }
+  }
+  detailWindow.select=f=>{
+   syncPlayback(f);
+   if(splitMap)drawPair();else drawHighlight();
+  };
+  if(tap.reference!==frame)syncPlayback(tap.reference);
+ }
  const mount=s.mount?local(s.mount):null;
  // The forward aim ray runs along +y from the mount in these coordinates.
  const foot=mount&&heading!=null?[mount[0],Math.max(0,mount[1])]:null;
  const mountRange=mount?Math.hypot(...mount):null;
+ // Keep an event's reference and timing intact as its surrounding history grows.
+ function navigate(f,view){
+  if(!f)return;
+  if(gps){seekGPS(f);return}
+  const i=a.fixIndex.get(f),lo=a.fixIndex.get(steps[0].f),hi=a.fixIndex.get(steps.at(-1).f);
+  const dir=i<=lo&&i<hi?-1:i>=hi&&i>lo?1:0;
+  highlightedTapFix={f,caption:fix(f.id),singleCard:splitMap};
+  const more=dir&&adjacentFix(f,dir,false,fixBatch);
+  if(more||i<lo||i>hi){
+   detailWindow[dir<0?'start':'end']=a.fixIndex.get(more||f);
+   showTap(tap,{redraw:true});
+  }else if(splitMap)drawPair(view);
+  else drawHighlight();
+  focusPlot();
+ }
+ function markStep(step){
+  $('tapStepsBody').querySelector('[aria-current]')?.removeAttribute('aria-current');
+  const row=step.row;
+  row.setAttribute('aria-current','true');
+  if(!$('tapSteps').open)return;
+  const wrap=row.closest('.wrap'),rect=row.getBoundingClientRect(),box=wrap.getBoundingClientRect();
+  if(rect.top<box.top+$('stepHeaders').offsetHeight||rect.bottom>box.bottom)
+   wrap.scrollTop+=rect.top-box.top-box.height/2;
+ }
  function drawPair(view){
   const selected=steps.find(step=>step.f===highlightedTapFix?.f)??steps.find(step=>step.f===tap.reference)??steps[0];
   if(!selected)return;
-  $('tapStepsBody').querySelector('[aria-current]')?.removeAttribute('aria-current');
-  selected.row.setAttribute('aria-current','true');
-  drawTakeoff(tap,steps,selected,heading,view);
+  drawTakeoff(tap,steps,selected,heading,view,guides,coast,navigate);
+  markStep(selected);
  }
  if(splitMap){
-  if(mount)put('tapMountInfo',xy(s.mount)+' · '+mountRange.toFixed(1)+' m from '+anchor+' '+fix(tap.reference.id));
+  if(mount&&(!gps||tap.reference===frame))put('tapMountInfo',xy(s.mount)+' · '+mountRange.toFixed(1)+' m from '+anchor+' '+fix(tap.reference.id));
   drawPair();return;
  }
  const W=Math.max(470,Math.min(1060,Math.round(svg.clientWidth)||930)),H=groups.length>4?530:390;
@@ -2135,7 +3089,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  const left=58,right=W-28,top=44,bottom=H-53;
  if(highlightedTapFix&&!steps.some(step=>step.f===highlightedTapFix.f))highlightedTapFix=referenceSelection;
  const points=groups.map(g=>g.p);
- const perFixAim=steps.some(step=>a.measured.get(step.f)?.sample?.held);
+ const perFixAim=gps||steps.some(step=>a.measured.get(step.f)?.sample?.held);
  function detailRay(step){
   const g=a.measured.get(step.f);
   if(!mount||num(g?.heading)==null)return null;
@@ -2150,7 +3104,8 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  }
  if(!points.length)points.push([0,0]);
  if(mount){
-  put('tapMountInfo',xy(s.mount)+' · '+mountRange.toFixed(1)+' m from '+anchor+' '+fix(tap.reference.id));
+  if(gps&&tap.reference!==frame)put('tapMountInfo',xy(s.mount)+' · '+fixDistanceM({xy:s.mount},tap.reference).toFixed(1)+' m from current GPS '+fix(tap.reference.id));
+  else put('tapMountInfo',xy(s.mount)+' · '+mountRange.toFixed(1)+' m from '+anchor+' '+fix(tap.reference.id));
   if(overview)points.push(mount);
  }
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
@@ -2168,7 +3123,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  }
  function line(p,q,style,parent=svg){return add('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],...style},parent)}
  function label(x,y,text,style={},parent=svg){const n=add('text',{x,y,'text-anchor':'middle',...style},parent);n.textContent=text;return n}
- const grid={stroke:'var(--grid)'},gps='var(--gps)',blue='var(--camera)';
+ const grid={stroke:'var(--grid)'},gpsColor='var(--gps)',blue='var(--camera)';
  const desired=80/scale,power=10**Math.floor(Math.log10(desired));
  const tick=[1,2,5,10].map(n=>n*power).find(n=>n>=desired);
  for(let k=Math.ceil((left-ox)/scale/tick);ox+k*tick*scale<=right;k++){
@@ -2178,15 +3133,17 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const y=oy-k*tick*scale;line([left,y],[right,y],grid);label(left-8,y+4,Number((k*tick).toPrecision(4)),{'text-anchor':'end'});
  }
  add('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'none',stroke:'var(--border)'});
- label((left+right)/2,H-6,(heading==null?'East of ':'Right of ')+anchor+' (m)');const axisY=(top+bottom)/2;
- label(14,axisY,(heading==null?'North of ':'Forward from ')+anchor+' (m)',{transform:'rotate(-90 14 '+axisY+')'});
+ label((left+right)/2,H-6,(heading==null?'East of ':'Right of ')+(gps?'window origin':anchor)+' (m)');const axisY=(top+bottom)/2;
+ label(14,axisY,(heading==null?'North of ':'Forward from ')+(gps?'window origin':anchor)+' (m)',{transform:'rotate(-90 14 '+axisY+')'});
  const compass=add('g',{transform:'translate('+(right-29)+' 20)',role:'img','aria-label':'True north'});
  const needle=add('g',{transform:'rotate('+(-(heading??0))+')'},compass);
  add('path',{d:'M 0 12 V -12 M -5 -5 L 0 -13 L 5 -5',fill:'none',stroke:'var(--ink)','stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'},needle);
  label(19,5,'N',{fill:'var(--ink)','font-weight':700},compass);
+ drawCoastArrows(svg,coast,heading??0,24,W-24,H-14);
  const defs=add('defs',{}),clip=add('clipPath',{id:'tapGraphClip'},defs);
  add('rect',{x:left,y:top,width:right-left,height:bottom-top},clip);
  const graph=add('g',{'clip-path':'url(#tapGraphClip)'});
+ const waveBoxes=guides?drawWaves(add,graph,guides,screen(local(guides.origin.xy)),scale,heading??0,W,H,true,{left,right,top,bottom}):[];
  const aimLayer=perFixAim?add('g',{'pointer-events':'none'},graph):null;
  const aimCaption=perFixAim?label(left,24,'',{'text-anchor':'start','font-weight':600,'font-size':12}):null;
  function drawStepAim(step){
@@ -2207,7 +3164,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const x=p[0]+dx*f,y=p[1]+dy*f,ux=dx/len,uy=dy/len;
   add('polygon',{points:[[x+5*ux,y+5*uy],[x-5*ux-4*uy,y-5*uy+4*ux],[x-5*ux+4*uy,y-5*uy-4*ux]].map(p=>p.join(',')).join(' '),fill:color},graph);
  }
- const bounds=[],clamp=(a,lo,hi)=>Math.max(lo,Math.min(hi,a));
+ const bounds=waveBoxes.map(({cx,cy,w,h})=>[cx-w/2,cy-h/2,cx+w/2,cy+h/2]),clamp=(a,lo,hi)=>Math.max(lo,Math.min(hi,a));
  // Search farther from the point when the extra timing line crowds its neighbours.
  const labelOffsets=[];
  for(let dx=-W;dx<=W;dx+=40){
@@ -2223,25 +3180,20 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   if(e.shiftKey)return;
   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
   e.preventDefault();
-  const current=linkFixes.get(e.target)??highlightedTapFix?.f;
-  const index=steps.findIndex(step=>step.f===current);
-  const next=index<0?0:clamp(index+(e.key==='ArrowLeft'?-1:1),0,steps.length-1);
-  const f=steps[next].f;
-  highlightedTapFix={f,caption:fix(f.id)};
-  svg.focus({preventScroll:true});
-  drawHighlight();
+  const current=linkFixes.get(e.target)??highlightedTapFix?.f??frame;
+  navigate(adjacentFix(current,e.key==='ArrowLeft'?-1:1,gps));
  };
  function linkFix(f,caption,x,y,width,height,parent){
   if(!f?.xy)return parent;
   const link=add('g',{class:'fix-link',role:'button',tabindex:0,'aria-label':'Highlight '+caption},parent);
   add('rect',{x:x-width/2,y:y-12,width,height,fill:'transparent'},link);
   linkFixes.set(link,f);
-  link.onclick=()=>{const target=linkFixes.get(link);highlightedTapFix={f:target,caption:target===f?caption:fix(target.id)};drawHighlight();link.focus({preventScroll:true})};
+  link.onclick=()=>{navigate(linkFixes.get(link));if(link.isConnected)link.focus({preventScroll:true})};
   link.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();link.onclick()}};
   return link;
  }
  function sinceTap(t){
-  const seconds=(t-tap.t)/1000;
+  const seconds=(t-(gps?frame.t:tap.t))/1000;
   return (seconds<0?'−':'+')+Math.abs(seconds).toFixed(2)+' s';
  }
  function timingText(f,group){
@@ -2252,6 +3204,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  }
  let selectedGroup=null;
  function drawHighlight(){
+  if(gps&&highlightedTapFix?.f&&highlightedTapFix.f!==tap.reference){seekGPS(highlightedTapFix.f);return}
   svg.querySelector('.fix-highlight')?.remove();
   const step=highlightedTapFix&&steps.find(row=>row.f===highlightedTapFix.f);
   if(perFixAim)drawStepAim(step);
@@ -2267,23 +3220,19 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
    selectedGroup=null;
   }
   if(!step)return;
-  $('tapStepsBody').querySelector('[aria-current]')?.removeAttribute('aria-current');
-  step.row.setAttribute('aria-current','true');
-  if($('tapSteps').open){
-   const wrap=step.row.closest('.wrap'),rect=step.row.getBoundingClientRect(),box=wrap.getBoundingClientRect();
-   if(rect.top<box.top+$('stepHeaders').offsetHeight||rect.bottom>box.bottom)
-    wrap.scrollTop+=rect.top-box.top-box.height/2;
-  }
-  const {f,group}=step,caption=highlightedTapFix.caption,[x,y]=screen(group.p);
+  markStep(step);
+  const {f,group}=step,movement=fixMovement(step.prev,f),[x,y]=screen(group.p);
+  const distances=highlightDistances(step,movement);
+  const caption=highlightedTapFix.caption+(movement?' · '+movement.direction:'')+(step.m5?.ref?' · '+distances.source:'');
   if(tapZoom>1&&(x<left+18||x>right-18||y<top+18||y>bottom-18)){
    showTap(tap,{redraw:true});
    svg.focus({preventScroll:true});
    return;
   }
   if(!group.annotation)drawFixLabel(group,groups.indexOf(group));
-  const {wrapper,heading,prevLine,timeLine,videoLine,target}=group.annotation;
+  const {wrapper,heading:fixHeading,prevLine,timeLine,videoLine,target}=group.annotation;
   wrapper.removeAttribute('display');wrapper.classList.add('selected-label');
-  heading.textContent=fix(f.id);prevLine.textContent='Prev '+step.fromPrevious;
+  fixHeading.textContent=fix(f.id);prevLine.textContent='Prev '+step.fromPrevious;
   timeLine.textContent=timingText(f,group);
   videoLine.textContent=getFixMedia(f).tapLabel;
   target.setAttribute('aria-label','Highlight '+fix(f.id));linkFixes.set(target,f);
@@ -2293,9 +3242,22 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   svg.insertBefore(overlay,wrapper);
   for(const [r,stroke,width,cls] of [[11,'var(--surface)',6,''],[11,'var(--camera)',3,''],[16,'var(--camera)',2,'fix-pulse']])
    add('circle',{cx:x,cy:y,r,stroke,'stroke-width':width,fill:'none',class:cls},overlay);
-  const w=caption.length*8+14,h=22,bx=clamp(x+15,left,right-w),by=y-top>32?y-30:y+12;
+  drawFixDirection(add,overlay,[x,y],movement,heading??0);
+  const w=Math.max(caption.length*8,distances.text.length*7)+14,h=40;
+  const card=wrapper.querySelector('.label-back').getBBox();
+  let bx,by,best=Infinity;
+  for(const [dx,dy] of [[16,-h-8],[16,8],[-w-16,-h-8],[-w-16,8],[-w/2,-h-21],[-w/2,21]]){
+   const u=clamp(x+dx,left,right-w),v=clamp(y+dy,top,bottom-h);
+   const overlap=Math.max(0,Math.min(u+w,card.x+card.width)-Math.max(u,card.x))*Math.max(0,Math.min(v+h,card.y+card.height)-Math.max(v,card.y));
+   const covers=markers.filter(([mx,my])=>mx>u-9&&mx<u+w+9&&my>v-9&&my<v+h+9).length;
+   const obscuresGuide=waveBoxes.some(b=>Math.abs(u+w/2-b.cx)<(w+b.w)/2&&Math.abs(v+h/2-b.cy)<(h+b.h)/2);
+   const score=overlap+covers*100+(obscuresGuide?1000:0);
+   if(score<best){best=score;bx=u;by=v;if(!score)break}
+  }
+  overlay.setAttribute('aria-label',caption+' · '+distances.title);
   add('rect',{x:bx,y:by,width:w,height:h,rx:4,fill:'var(--ink)'},overlay);
   label(bx+w/2,by+15,caption,{fill:'var(--surface)','font-size':13,'font-weight':700,style:'stroke:none'},overlay);
+  label(bx+w/2,by+31,distances.text,{class:'fix-distances',fill:'var(--surface)','font-size':12,style:'stroke:none'},overlay);
  }
  function annotate(point,text,detail,color,prefs,leader=false,pairs=[],group=null){
   const timing=group?timingText(group.fixes[0],group):'';
@@ -2324,7 +3286,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const heading=label(x-badgeWidth/2,y,text,{fill:color,'font-weight':700,class:'fix-id'},target);
   if(badgeWidth){
    const badgeX=x+titleWidth/2+3,badge=add('g',{class:'hs-badge'},target);
-   const times=group.hsStarts.map(ack=>'HS Start acknowledged at '+at(ack)+' ('+sinceTap(num(ack.replyMs)??ack.t)+' from '+(ride?'ride start':'tap')+')').join('\n');
+   const times=group.hsStarts.map(ack=>'HS Start acknowledged at '+at(ack)+' ('+sinceTap(num(ack.replyMs)??ack.t)+' from '+anchor+')').join('\n');
    target.setAttribute('aria-description',times);
    add('title',{},badge).textContent=times;
    add('rect',{x:badgeX-32,y:y-12,width:64,height:15,rx:4,fill:'#ffbf35',stroke:'#492d08'},badge);
@@ -2346,7 +3308,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const [mx,my]=screen(mount);
   const visible=mx>=left&&mx<=right&&my>=top&&my<=bottom;
   const title=visible?'Mount reference':'Mount off map';
-  const distance=mountRange.toFixed(1)+' m from '+anchor;
+  const distance=mountRange.toFixed(1)+' m from '+(gps?'window origin':anchor);
   const mark=add('g',{class:'mount-position',role:'img','aria-label':title+' · '+distance});
   add('title',{},mark).textContent=title+' · '+distance;
   let point=[mx,my];
@@ -2376,7 +3338,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   label(left,24,Math.hypot(...foot).toFixed(2)+' m from '+anchor+' to aim',{'text-anchor':'start','font-weight':600});
  }
  for(let i=1;i<markers.length;i++){
-  const pre=groups[i-1].pre,post=groups[i].post,color=pre?'var(--muted)':post?'var(--ref)':gps;
+  const pre=groups[i-1].pre,post=groups[i].post,color=pre?'var(--muted)':post?'var(--ref)':gpsColor;
   line(markers[i-1],markers[i],{stroke:color,'stroke-width':3.5,'stroke-dasharray':pre?'2 5':post?'6 4':'none'},graph);arrow(markers[i-1],markers[i],.55,color);
  }
  const ranges=ids=>{
@@ -2394,9 +3356,9 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  groups.forEach((g,i)=>{
   if(!inPlot(markers[i]))return;
   const [x,y]=markers[i],first=i===0,last=i===groups.length-1;
-  const isTapReference=g.fixes[0]===tap.reference;
-  const marker=isTapReference?add('path',{d:'M '+x+' '+(y-8)+' l 8 8 -8 8 -8 -8 Z',fill:gps,stroke:'var(--surface)','stroke-width':2},graph):
-   add('circle',{cx:x,cy:y,r:g.pre||g.post?4:6,fill:g.pre?'var(--muted)':g.post?'none':g.lastArmed?'var(--lead)':gps,stroke:g.post?'var(--ref)':'var(--surface)','stroke-width':2},graph);
+  const isTapReference=g.fixes[0]===frame;
+  const marker=isTapReference?add('path',{d:'M '+x+' '+(y-8)+' l 8 8 -8 8 -8 -8 Z',fill:gpsColor,stroke:'var(--surface)','stroke-width':2},graph):
+   add('circle',{cx:x,cy:y,r:g.pre||g.post?4:6,fill:g.pre?'var(--muted)':g.post?'none':g.lastArmed?'var(--lead)':gpsColor,stroke:g.post?'var(--ref)':'var(--surface)','stroke-width':2},graph);
   const ids=ranges(g.fixes.map(f=>f.id));
   if(g.fixes[0]===turn){
    add('path',{class:'turn-marker',d:'M'+x+' '+(y-9)+'l9 9 -9 9 -9 -9Z',fill:'#ffbe31',stroke:'#653a02','stroke-width':2,'pointer-events':'none'},graph);
@@ -2405,7 +3367,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const pairs=['Prev '+g.fromPrevious,'Ref '+fix(g.refId)+' '+g.fromRef];
   if(rideSpan){
    marker.style.cursor='pointer';
-   marker.onclick=()=>{highlightedTapFix={f:g.fixes[0],caption:fix(g.fixes[0].id)};drawHighlight();svg.focus({preventScroll:true})};
+   marker.onclick=()=>navigate(g.fixes[0]);
   }
   add('title',{},marker).textContent=[ids,note,'From previous fix '+(g.prev?fix(g.prev.id):dash)+' '+g.fromPrevious,pairs[1]].filter(Boolean).join(' · ');
   g.alwaysLabel=first||isTapReference||g.fixes[0]===turn||last||g.lastArmed||g.hsStarts.length>0||g.note==='New reference'||i%stride===0;
@@ -2423,7 +3385,7 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   const info=starts.map(v=>'HS Start '+fix(v.f.id)+' · acknowledged at '+at(v.ack)).join('\n');
   const flag=add('g',{class:'hs-start',role:'button',tabindex:0,'aria-label':info,transform:'translate('+x+' '+y+')'});
   linkFixes.set(flag,f);
-  flag.onclick=()=>{highlightedTapFix={f,caption:fix(f.id)};drawHighlight();flag.focus({preventScroll:true})};
+  flag.onclick=()=>{navigate(f);if(flag.isConnected)flag.focus({preventScroll:true})};
   flag.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flag.onclick()}};
   add('title',{},flag).textContent=info;
   line([0,0],[-8,-8],{stroke:'var(--ink)','stroke-width':2},flag);
@@ -2431,7 +3393,12 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
   label(-23,-13,'HS',{fill:'#312007','font-size':12,'font-weight':800,style:'stroke:none'},flag);
  }
  drawHighlight();
- const info=['Click a fix label or table row, then use ← or → to step through fixes. Each pair is [ground distance, sideways CW/ACW as seen from the mount], in metres. Prev uses the previous accepted fix. Group labels show the first fix.'];
+ const info=[distancesHelp,'Click a fix label or table row, then use ← or → to step through fixes. Each pair is [ground distance, sideways CW/ACW as seen from the mount], in metres. Prev uses the previous '+(gps?'recorded':'accepted')+' fix. Group labels show the first fix.'];
+ if(gps){
+  info.unshift('The diamond marks the window origin. Gray and purple show earlier and later positions. Map labels use that origin. The table follows the selected fix.');
+  info.push(aimHelp);
+  put('tapNotes',info.join(' '));return;
+ }
  if(follow){
   info.unshift('The diamond marks the tap reference. The track continues through takeoff and the ride. Purple dashed · after the ride. Seconds are measured from the tap. Ref uses the logged tap check, then the takeoff fix during the ride.');
   put('tapNotes',info.join(' '));return;
@@ -2447,8 +3414,8 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
  info.push('Ref shows the fix GPF measured from. A new or refreshed reference applies to the next check. Expand Fix-by-fix displacement to see the reference time and seconds since that fix. After arming, Ref uses the final reference.');
  info.unshift('Pan shows the latest activity before the next GPS fix. Idle · Held means the mount kept the logged target and lead. A dash means no value was recorded. A lead of 0 m means the target used the GPS position directly.');
  if(hsPositions.size)info.unshift('The gold HS START badge and map flag mark the fix used for an acknowledged high-speed pan Start. Hover over either for the acknowledgement time.');
- if(firstArmed&&beforeSeconds>0)info.push('Gray dotted track · earlier fixes within '+beforeSeconds+' s of the first armed check ('+fix(firstArmed.id)+'). The diamond marks the original tap reference.');
- if(lastArmed)info.push('Purple dashed track · '+postCount+' accepted '+(postCount===1?'fix':'fixes')+' in the next '+afterSeconds+' s from '+fix(lastArmed.id)+'.');
+ if(start<refIndex)info.push('Gray dotted track · fixes before the tap. The diamond marks the original tap reference.');
+ if(lastArmed)info.push('Purple dashed track · '+postCount+' accepted '+(postCount===1?'fix':'fixes')+' after '+fix(lastArmed.id)+'.');
  else info.push('No matched last armed fix was recorded for this tap.');
  info.push(perFixAim?'Red line · held aim at the selected fix. '+aimHelp:foot?'Aim uses the encoder reading '+Math.round(age)+' ms before receipt.':'Mount aim unavailable at this tap.');
  if(tap.checks.length&&!tap.checks.every(c=>c.fix))info.push('Some armed fixes have no matching recorded coordinates.');
@@ -2456,7 +3423,36 @@ function showTap(tap,{redraw=false,fromReference=false}={}){
 }
 
 
-function updateTapAt(t){
+function gpsPhase(f,delta){
+ const label=delta<0?'Before':delta>0?'After':'Current GPS';
+ return f.decision==='Accepted'?label:label+' · '+(f.decision??f.rejection??'Raw');
+}
+function showCurrentGPS(f){
+ if(!f){
+  if(displayedTap)clearDetail();
+  const notice=a.fixes.length?'Waiting for the first recorded GPS fix.':'No GPS positions in this session.';
+  if($('tapSubtitle').textContent!==notice)put('tapSubtitle',notice);
+  return;
+ }
+ if(displayedTap?.currentGPS&&displayedTap.reference===f){
+  if(a.postAim.length){showFixStage(f,true);updateStageJump()}
+  return;
+ }
+ updateStageJump();
+ if(!splitMap)showFixStage(f,true);
+ const w=displayedTap?.currentGPS&&detailWindow;
+ const i=a.fixIndex.get(f);
+ if(w?.select&&i>w.lo&&i<w.hi){w.select(f);return}
+ // At a boundary, start the next block with some overlap. A distant seek
+ // uses just the requested time range, without loading the intervening log.
+ const dir=w&&i>=w.hi&&i<=w.hi+1?1:w&&i<=w.lo&&i>=w.lo-1?-1:0;
+ showTap({currentGPS:true,kind:'Current GPS',number:f.id,line:f.line,t:f.t,reference:f,checks:[],state:f.decision??f.rejection??'Recorded position'},{extend:dir});
+}
+function seekGPS(f,time=f?.t){
+ if(!f)return;
+ tab='fixes';selectRow(f,time);focusPlot();
+}
+function updateTapAt(t,f){
  const tap=latest(a.taps,t),layer=$('mapTapMark');
  if(layer&&(layer!==lastMapTap?.layer||tap!==lastMapTap?.tap)){
   lastMapTap={layer,tap};layer.replaceChildren();
@@ -2465,12 +3461,16 @@ function updateTapAt(t){
    layer.innerHTML='<g><title>'+esc(tapName(tap)+' · GPS '+fix(tap.reference.id))+'</title><path d="M '+x+' '+(y-8)+' l 8 8 -8 8 -8 -8 Z" fill="var(--gps)" stroke="var(--surface)" stroke-width="2"/><text x="'+(x+11)+'" y="'+(y+17)+'">'+esc(tapName(tap))+'</text></g>';
   }
  }
+ if(detailView==='gps'){showCurrentGPS(f);return}
  showTap(detailView==='taps'?(tap??a.taps[0]):(latest(sessionRides,t)??sessionRides[0]));
 }
 function setClock(t){
  clock=Math.max(a.origin,Math.min(a.end,t));$('slider').value=Math.round(playbackTime());
- renderReference(clock);updateTapAt(clock);
+ if(stageCursor&&clock!==stageCursor.t)stageCursor=null;
+ renderReference(clock);
  const f=latest(a.fixes,clock),pos=latest(a.pos,clock),event=latest(a.events,clock);
+ updateTapAt(clock,f);
+ if(!known||known.pos!==pos||lastTrail===-2)renderMapWaves(pos);
  const pan=panInfo(clock),{m,end,stop,ack,text}=pan;
  const {sample,heading}=aimAt(clock);
  const encoder=heading==null?null:sample,held=!!encoder?.held;
@@ -2546,6 +3546,8 @@ function detailFor(r,t){
  if(!r)return '';
  if(tab==='events')return (r.k==='ltf_tap_aim'||r.k==='ltf_tap_aim_unavailable'?eventInfo(r)+'\n':'')+describe(r);
  if(tab==='fixes'){const v=['Line '+r.line+' · GPS '+fix(r.id)+' · '+xy(r.xy)];if(r.decisionLine&&r.decisionAt<=t)v.push('Line '+r.decisionLine+' · '+r.decision);if(r.rejection)v.push(r.rejection);
+  const postTime=fixRowTime(r,t),post=postAt(postTime);
+  if(post?.id)v.push('S06 → '+post.id+' · '+postStepNames[post.id]+' · '+postAimText(post,postTime));
  for(const tap of a.tapsByFix.get(r)??[])if(tap.t<=t)v.push(tapName(tap)+' · received at '+at(tap)+' · log line '+tap.line+(tap.reference?'':' · associated by time only'));
  v.push(zoomInfo(r));
  const media=getFixMedia(r);if(media.full)v.push((pictureMode?'Pic ID · ':'Video · ')+media.full);
@@ -2638,13 +3640,13 @@ $('nextRide').onclick=()=>{
  const hit=nextRideStart();if(!hit)return;
  pause();if(tab!=='events')tab='fixes';
  const ride=stats(sessions[hit.i]).rides.find(r=>r.window===hit.e);
- if(!ride.withoutTap&&$('rideFilter').value==='noTap'){$('rideFilter').value='all';listRides()}
- setDetailView('rides');
+ if(detailView!=='gps'&&!ride.withoutTap&&$('rideFilter').value==='noTap'){$('rideFilter').value='all';listRides()}
+ if(detailView!=='gps')setDetailView('rides');
  if(hit.i!==runIndex)activate(hit.i,hit.e.t-stats(sessions[hit.i]).origin);
  const row=tab==='events'?hit.e:latest(a.fixes,hit.e.t);
  // The raw fix may arrive before LTF opens the ride window. Seek to the actual ON event.
  if(row)selectRow(row,hit.e.t);else{setClock(hit.e.t);drawTable()}
- showTap(ride,{fromReference:true});
+ if(detailView!=='gps')showTap(ride,{fromReference:true});
 };
 $('nextMove').onclick=()=>{let m=a.moveTimes.find(x=>x.t>clock)?.m;
  if(!m&&allSessions){const p=segments.find(p=>p.index>runIndex&&stats(sessions[p.index]).moves.length);if(p){pause();activate(p.index);m=a.moveTimes[0]?.m}}
@@ -2832,7 +3834,7 @@ let zoomFolder=null,zoomFolderRead=0;
 function refreshZoomTables(){
  if(!s)return;
  drawTable();
-  if(displayedTap?.window||displayedTap?.followRide)showTap(displayedTap,{redraw:true});
+  if(displayedTap?.currentGPS||displayedTap?.window||displayedTap?.followRide)showTap(displayedTap,{redraw:true});
 }
 function refreshCanonFolder(list){
  if(!zoomFolder)return;

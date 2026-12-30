@@ -349,6 +349,7 @@ public final class MainActivity extends Activity {
         addSetting(settingsPanel,values,FmService.LTF_END_SPEED);
         addSetting(settingsPanel,values,FmService.LTF_END_HOLD);
         addSetting(settingsPanel,values,FmService.LTF_POST_RIDE);
+        addSetting(settingsPanel,values,FmService.LTF_POST_AIM_HOLD);
         addSetting(settingsPanel,values,FmService.LTF_HS_KICKOFF);
         addSetting(settingsPanel,values,FmService.LTF_TAP_ARM);
         addSetting(settingsPanel,values,FmService.LTF_TAP_DISTANCE);

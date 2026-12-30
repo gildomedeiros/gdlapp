@@ -73,6 +73,7 @@
     "LTF end of wave ride speed threshold (km/h)": "4",
     "LTF end of wave ride hold (s)": "2",
     "LTF post wave ride no lead duration (s)": "30",
+    "LTF post wave ride aim burst hold (s)": "1",
     "LTF GPS max age (ms)": "2000",
     "LTF first HS pan speed on speed takeoff (× sidereal)": "800",
     "LTF range-based HS speed (km/h at the surfer)": "9",

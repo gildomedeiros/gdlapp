@@ -16,6 +16,7 @@ final class LtfSnapShutter {
     private volatile boolean closing;
     private volatile ConnectionFlag status=ConnectionFlag.good("SNAP ON GTI · ready");
     private LtfBurstPolicy.Burst current;
+    private LtfPostRideAim postAim;
     static final long STARTUP_HOLD_MS=500;
     private volatile boolean startupPending;
     private volatile long startupUntil=-1;
@@ -39,6 +40,29 @@ final class LtfSnapShutter {
     }
 
     ConnectionFlag status() { return status; }
+    void enablePostAim(LtfStages stages,long holdMs,double tolerance) {
+        if(holdMs<=0 || stages.config.postMs()<=0) return;
+        postAim=new LtfPostRideAim(mount.trace,holdMs,tolerance);
+        stages.postAim(postAim);
+    }
+
+    boolean waitingForPostAim() { return postAim!=null && postAim.pending(); }
+
+    // Called after checking all normal triggers, outside the motor command sequences.
+    void checkPostAim(Gpf.Fix fix,GoTo.PanSample sample,double heading,double gap) {
+        long now=mount.time();
+        if(!waitingForPostAim() || closing || !postAim.ready(now,fix,sample,gap)) return;
+        if(state!=State.OFF || now<retryAt || needsService()) return;
+        current=postAim.start(policy,now,fix,sample,heading,gap);
+        send(true,LtfPostRideAim.TRIGGER);
+        if(state!=State.ON) postAim.finish(mount.time(),"SNAP ON unconfirmed");
+        if(state==State.OFF) current=null;
+    }
+
+    void releaseExpiredTest() {
+        if(postAim!=null && current!=null && LtfPostRideAim.TRIGGER.equals(current.trigger())
+                && mount.time()>=postAim.until()) releaseIfDue();
+    }
     String cleanupWarning() { return warning; }
     boolean released() { return state==State.OFF; }
     private final java.util.ArrayDeque<Long> phoneTaps=new java.util.ArrayDeque<>();
@@ -52,6 +76,8 @@ final class LtfSnapShutter {
 
     synchronized int idleWaitMs(int max) {
         if(!phoneTaps.isEmpty()) return 0;
+        if(postAim!=null && postAim.until()>=0)
+            max=(int)Math.max(0,Math.min(max,postAim.until()-mount.time()));
         return startupUntil<0?max:(int)Math.max(0,Math.min(max,startupUntil-mount.time()));
     }
 
@@ -67,6 +93,8 @@ final class LtfSnapShutter {
                 long remaining=end-System.nanoTime();
                 if(startupUntil>=0) remaining=Math.min(remaining,
                     java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(startupUntil-mount.time()));
+                if(postAim!=null && postAim.until()>=0) remaining=Math.min(remaining,
+                    java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(postAim.until()-mount.time()));
                 if(remaining<=0 || closing) return;
                 if(phoneTaps.isEmpty()) {
                     java.util.concurrent.TimeUnit.NANOSECONDS.timedWait(this,remaining);
@@ -173,7 +201,8 @@ final class LtfSnapShutter {
     private boolean wanted() {
         var burst=policy.latest();
         long now=mount.time();
-        return !closing && (startupPending || now<startupUntil || (burst!=null && now<burst.until()));
+        return !closing && (startupPending || now<startupUntil || (burst!=null && now<burst.until())
+            || (postAim!=null && now<postAim.until()));
     }
 
     void pressIfDue() {
@@ -181,7 +210,10 @@ final class LtfSnapShutter {
         drainZoom();
         if(!wanted() || state==State.UNKNOWN) return;
         var demand=policy.latest();
-        if(demand!=null && mount.time()<demand.until()) current=demand;
+        if(demand!=null && mount.time()<demand.until()) {
+            if(postAim!=null && postAim.until()>=0) postAim.finish(mount.time(),"shutter handed to "+demand.trigger());
+            current=demand;
+        }
         if(state==State.OFF && mount.time()>=retryAt) {
             if(startupPending) {
                 try { send(true,"startup_test"); }
@@ -197,6 +229,7 @@ final class LtfSnapShutter {
         if(state==State.OFF || mount.time()<retryAt) return;
         if(state==State.ON && wanted()) return;
         send(false,closing?"session_end":state==State.UNKNOWN?"confirm_release":startupHeld && current==null?"startup_test_complete":"hold_expired");
+        if(postAim!=null) postAim.finish(mount.time(),state==State.OFF?"shutter released":"SNAP OFF unconfirmed");
     }
 
     private void event(String name,String reason,long at) {

@@ -82,13 +82,29 @@ final class Ltf {
     private int lastPanCount;
     private long lastEncoderReadMs;
     private GoTo.PanSample photoEncoder;
+    private GoTo.PanSample settledEncoder;
     private GoTo.PanSample readObservedPan() throws IOException {
         return photoEncoder=mount.readPan();
     }
     double realPhotoGap(Gpf.Fix fix) {
         if(photoEncoder==null || fix.received()<photoEncoder.timeMs() || fix.received()-photoEncoder.timeMs()>1000) return Double.NaN;
         double heading=GoTo.panHeading(photoEncoder.count(),reference,setup.panCpr());
+        return photoGap(fix,heading);
+    }
+    private double photoGap(Gpf.Fix fix,double heading) {
         return rawRange(fix)*Math.toRadians(Geo.delta(bearing(fix.raw()),heading));
+    }
+
+    private void checkPostAim() {
+        if(!shutter.waitingForPostAim() || !active.getAsBoolean()) return;
+        // The last shutter checkpoint drained new fixes. Never reuse a sample from an
+        // earlier tick or from a pan that started after the encoder was read.
+        GoTo.PanSample sample=pan==Pan.IDLE && panIssue==null && gpsGeneration==gps.generation()
+            ?settledEncoder:null;
+        var fix=gps.fresh(mount.time());
+        double heading=sample==null?Double.NaN:GoTo.panHeading(sample.count(),reference,setup.panCpr());
+        double gap=sample!=null && fix!=null && fix.inRange()?photoGap(fix,heading):Double.NaN;
+        shutter.checkPostAim(fix,sample,heading,gap);
     }
     private long moveDecisionReceived;
     private Long failedPanFix, failedTiltFix;
@@ -234,6 +250,7 @@ final class Ltf {
             observedOptions = requested;
         }
         gps.advance(mount.time());
+        if(shutter!=null) shutter.releaseExpiredTest();
         boolean nextWave = gps.effectivePanWindow(mount.time(), windowMs);
         if (gpsGeneration != gps.generation()) {
             gpsGeneration = gps.generation();
@@ -256,6 +273,7 @@ final class Ltf {
             mount.trace.event("ltf_zoom_window", "active", wide, "untilMs", gps.oppositeZoomUntil(windowMs));
         }
         Gpf.Fix fix = gps.fresh(mount.time());
+        settledEncoder=null;
         try {
             panIssue = null;
             tickPan(fix, requested);
@@ -280,6 +298,7 @@ final class Ltf {
             tickTilt(gps.fresh(mount.time()));
         if(shutter!=null) {
             refreshSnap();
+            checkPostAim();
             shutter.releaseIfDue();
         }
         idleBudgetMs=logIdleTapAim();
@@ -400,7 +419,8 @@ final class Ltf {
                 long confirmedAt=mount.time();
                 // A stopped motor may have fallen short. Do not suppress recovery with the new reference.
                 if (!hs && gotoReference != null) {
-                    int end = readObservedPan().count();
+                    settledEncoder=readObservedPan();
+                    int end = settledEncoder.count();
                     double range = rawRange(activeTargetFix);
                     double residual = Math.abs(step(target,end)) * (2*Math.PI/setup.panCpr()) * range;
                     if (residual > toleranceM) {
@@ -486,6 +506,7 @@ final class Ltf {
         if (Objects.equals(failedPanFix, fix.received())) { idleReason(fix,"Waiting for a newer fix after failure",null,null); return; }
         if (mount.panMoving()) { idleReason(fix,"Pan motor still moving",null,null); return; }
         GoTo.PanSample baseline=readObservedPan();
+        settledEncoder=baseline;
         int count=baseline.count();
         boolean firstGoto=firstRideGoto && wave && !hs;
         double heading = GoTo.panHeading(count, reference, setup.panCpr());

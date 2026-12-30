@@ -83,6 +83,9 @@ public class LtfSetupControlsTest {
             var normal=inputs[FmService.LTF_WAVE_KMH];
             var armed=inputs[FmService.LTF_TAP_WAVE_KMH];
             int row=panel.indexOfChild(normal);
+            var testHold=inputs[FmService.LTF_POST_AIM_HOLD];
+            assertSame(testHold,panel.getChildAt(panel.indexOfChild(inputs[FmService.LTF_POST_RIDE])+2));
+            assertEquals("1",testHold.getText().toString());
             var label=(android.widget.TextView)panel.getChildAt(row+1);
             assertEquals("LTF wave ride speed threshold after tap (km/h)",label.getText().toString());
             assertSame(armed,panel.getChildAt(row+2));

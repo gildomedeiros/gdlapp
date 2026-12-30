@@ -13,6 +13,7 @@ final class LtfStages {
     private final GoTo.Trace log;
     private final Supplier<Gpf.AimOptions> choices;
     private final Runnable changed;
+    private LtfPostRideAim postAim;
     private final AtomicBoolean skip=new AtomicBoolean();
     private volatile String stage="START";
     private GoTo.Point origin;
@@ -32,6 +33,8 @@ final class LtfStages {
     }
 
     String stage() { return stage; }
+    void postAim(LtfPostRideAim test) { postAim=test; }
+    String subStage() { return postAim==null?null:postAim.step(); }
     long rideId() { return rideId; }
     boolean inRide() { return stage.equals("S05"); }
     boolean intro() { return stage.equals("S00"); }
@@ -74,6 +77,8 @@ final class LtfStages {
         if(intro() && skip.getAndSet(false)) transition(now,"S01","S00-04","Skip intro",null);
         if(postUntil>=0 && now>=postUntil) {
             long deadline=postUntil;
+            if(postAim!=null) postAim.exit(deadline,postAim.pending()?
+                "S06 expired before aim confirmed":"post-ride timer expired");
             postUntil=-1;
             transition(deadline,"S01","S06-03","post-ride timer expired",null);
         }
@@ -92,6 +97,7 @@ final class LtfStages {
 
     private void cancelPost(long at,String reason) {
         if(postUntil<0) return;
+        if(postAim!=null) postAim.exit(at,reason);
         log.event("ltf_post_cancel","atMs",at,"reason",reason,"untilMs",postUntil,"remainingMs",Math.max(0,postUntil-at));
         postUntil=-1;
     }
@@ -168,6 +174,7 @@ final class LtfStages {
         if(config.postMs()>0) {
             postUntil=at+config.postMs();
             transition(at,"S06","S06-01",reason,packet);
+            if(postAim!=null) postAim.enter(at,postUntil);
         } else {
             bypass("S06",at,"S06-06","post-ride duration is zero");
             transition(at,"S01","S06-06",reason,packet);
