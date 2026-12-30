@@ -69,6 +69,7 @@
     "LTF Hold pan tap range rule": "R1",
     "LTF Hold pan tap X reference": "AUTO",
     "LTF wave ride speed threshold (km/h)": "12",
+    "LTF wave ride speed threshold after tap (km/h)": "9",
     "LTF end of wave ride speed threshold (km/h)": "4",
     "LTF end of wave ride hold (s)": "2",
     "LTF post wave ride no lead duration (s)": "30",

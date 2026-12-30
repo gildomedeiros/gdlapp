@@ -31,7 +31,7 @@ public final class FmService extends Service {
         LTF_OPPOSITE_HS_TAP=93, LTF_SAME_GOTOF_TAP=94, LTF_SAME_HS_TAP=95,
         LTF_HOLD_TAP=96, LTF_OPPOSITE_GOTOF_RANGE=97, LTF_OPPOSITE_HS_RANGE=98,
         LTF_SAME_GOTOF_RANGE=99, LTF_SAME_HS_RANGE=100, LTF_HOLD_RANGE=101,
-        LTF_SAME_GOTOF_REF=102, LTF_SAME_HS_REF=103, LTF_HOLD_REF=104;
+        LTF_SAME_GOTOF_REF=102, LTF_SAME_HS_REF=103, LTF_HOLD_REF=104, LTF_TAP_WAVE_KMH=105;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
@@ -58,7 +58,8 @@ public final class FmService extends Service {
         "LTF opposite GOTOF tap range rule", "LTF opposite HS tap range rule",
         "LTF same GOTOF tap range rule", "LTF same HS tap range rule",
         "LTF Hold pan tap range rule", "LTF same GOTOF tap X reference",
-        "LTF same HS tap X reference", "LTF Hold pan tap X reference"};
+        "LTF same HS tap X reference", "LTF Hold pan tap X reference",
+        "LTF wave ride speed threshold after tap (km/h)"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
@@ -70,7 +71,7 @@ public final class FmService extends Service {
         "1", "1", "1", "1", "1",
         "M5", "M5", "X", "X", "X",
         "R1", "R1", "R1", "R1", "R1",
-        "AUTO", "AUTO", "AUTO"};
+        "AUTO", "AUTO", "AUTO", "9"};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -2028,7 +2029,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Disable tilt motor must be true or false");
     }
 
-    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_HOLD_REF; }
+    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_TAP_WAVE_KMH; }
 
     static String ltfSettingsBlock(String[] values) {
         try {
@@ -2040,7 +2041,7 @@ public final class FmService extends Service {
             validateLtfField(values,LTF_TAP_DISTANCE);
             validateLtfField(values,LTF_RIDE_PAN);
             validateLtfField(values,LTF_GOTO_OPPOSITE);
-            for(int i=LTF_PRESERVE_GOTO_LEAD;i<=LTF_HOLD_REF;i++) validateLtfField(values,i);
+            for(int i=LTF_PRESERVE_GOTO_LEAD;i<=LTF_TAP_WAVE_KMH;i++) validateLtfField(values,i);
             if(!Double.isFinite(number(values,LTF_AWAY_TOLERANCE)*number(values,LTF_TOLERANCE)))
                 return KEYS[LTF_AWAY_TOLERANCE]+" must yield a finite tolerance";
             return "";
@@ -2090,7 +2091,7 @@ public final class FmService extends Service {
             case LTF_INTRO,LTF_END_SPEED,LTF_LEAD -> { if(n<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative"); }
             case LTF_GOTOF_COOLDOWN -> gotoCooldownMs(values);
             case LTF_TOLERANCE,LTF_WINDOW -> recoverySetting(values,index);
-            case LTF_WAVE_KMH,LTF_TILT_TOLERANCE -> {
+            case LTF_WAVE_KMH,LTF_TAP_WAVE_KMH,LTF_TILT_TOLERANCE -> {
                 if(n<0) throw new IllegalArgumentException(KEYS[index]+" must be non-negative");
             }
             case LTF_FIRST_HS -> {
@@ -2476,7 +2477,8 @@ public final class FmService extends Service {
             ()->controls.get().side(),log);
         gps.liveStages(stages);
         if(run==null) gps.configureRules(LtfRulePair.read(values));
-        gps.configureTap(Math.round(1000*number(values,LTF_TAP_ARM)),number(values,LTF_TAP_DISTANCE));
+        double tapWaveKmh=number(values,run==null?LTF_TAP_WAVE_KMH:LTF_WAVE_KMH);
+        gps.configureTap(Math.round(1000*number(values,LTF_TAP_ARM)),number(values,LTF_TAP_DISTANCE),tapWaveKmh);
         double wideFactor=number(values,LTF_OPPOSITE_ZOOM);
         boolean freezeLiveGps=run==null && "1".equals(values[LTF_FREEZE_GPS]);
         var feed=run==null?null:new LtfReplay(run,session);
@@ -2508,7 +2510,8 @@ public final class FmService extends Service {
             "holdPanTakeoffAnyDirection","1".equals(values[LTF_HOLD_ANY]),
             "anyDirection",gps.rulesFor(controls.get()).anyDirection(),"takeoffSettings",gps.ruleSummary(controls.get()),
             "leadDistanceM",lead,"useLead",useLead,"enableLeadAfterTakeoff",waveLead,"initialSide",side,"toleranceM",tolerance,"awayToleranceFactor",awayFactor,"windowMs",window,
-            "waveThresholdKmh",number(values,LTF_WAVE_KMH),"oppositeZoomFactor",wideFactor,"gpsMaxAgeMs",age,
+            "waveThresholdKmh",number(values,LTF_WAVE_KMH),"tapWaveThresholdKmh",tapWaveKmh,
+            "oppositeZoomFactor",wideFactor,"gpsMaxAgeMs",age,
             "gotoTrigger","reference_displacement","gotoCooldownMs",gotoCooldownMs,"tiltToleranceDeg",tiltToleranceDeg,"firstHsSidereal",speeds.first(),
             "speedTakeoffHsMode",speeds.usesRange(false)?"range-based":"fixed","restartGroundKmh",speeds.baseline(),"restartMultiplier",speeds.multiplier(),
             "mountLatitude",ref.pivot().lat(),"mountLongitude",ref.pivot().lon(),
@@ -2554,10 +2557,6 @@ public final class FmService extends Service {
             }
             Ltf controller=new Ltf(mount,setup,ref,gps,()->ltfActive() && (feed==null || !feed.finished(GoTo.now())),
                 controls,timing,speeds,window,tolerance,awayFactor,tiltPeriod,tiltToleranceDeg,gotoCooldownMs,preserveGotoLead);
-            if(inputWake!=null) {
-                controller.idleWait(ms->gpsPad==null && inputWake.await(FmService.this.gps,ms));
-                ltfInputWake=inputWake;
-            }
             if(burst!=null) {
                 long[] generation={gps.generation()};
                 gps.observePhotos((f,kmh)->{
@@ -2614,6 +2613,10 @@ public final class FmService extends Service {
                 var fix=gps.fresh(now);
                 if(burst!=null) burst.syncRide(now,gps.rideUntil(),fix==null?null:fix.packet());
             };
+            if(inputWake!=null) {
+                controller.idleWait((ms,reply)->gpsPad==null && inputWake.await(FmService.this.gps,ms,reply),readFixes);
+                ltfInputWake=inputWake;
+            }
             if(burst!=null) controller.enableSnap(burst,readFixes);
             controller.run(()->!destroyed,()->{
                     if(markers!=null) markers.drain(log);
@@ -4026,9 +4029,9 @@ public final class FmService extends Service {
             InputStream input=getContentResolver().openInputStream(uri);
             if(input!=null) return input;
         } catch(FileNotFoundException|SecurityException e) {
-            throw new IOException("Cannot open the saved replay CSV. Choose it again in Settings.",e);
+            throw new IOException("Cannot open the saved replay CSV. Choose it again in Report.",e);
         }
-        throw new IOException("Cannot open the saved replay CSV. Choose it again in Settings.");
+        throw new IOException("Cannot open the saved replay CSV. Choose it again in Report.");
     }
 
     private MountConnection connectedMount() throws IOException {
@@ -4075,7 +4078,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Enter a valid "+KEYS[index]);
     }
     static void validateEditedField(String[] values,int index) {
-        if(index>=LTF_OPPOSITE_GOTOF_ANY && index<=LTF_HOLD_REF) { validateLtfField(values,index); return; }
+        if(index>=LTF_OPPOSITE_GOTOF_ANY && index<=LTF_TAP_WAVE_KMH) { validateLtfField(values,index); return; }
         if(index>=GPG2_FIRST && index<=GPG2_LAST) gpg2Config(values);
         switch(index) {
             case 0,4 -> {

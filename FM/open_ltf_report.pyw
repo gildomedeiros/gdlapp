@@ -99,6 +99,10 @@ def make_report(folder):
 
 def save_report(path, files, label=None):
     template = Path(__file__).with_name("LTF Report.html").read_text(encoding="utf-8")
+    # The cached page lives outside FM. Keep its simulator link pointing to the local design.
+    simulator = Path(__file__).with_name("LTF SNAP ON GTI - Proposed Logic.html").resolve()
+    template = template.replace('href="' + simulator.as_uri().split("/")[-1] + '#NS02"',
+                                'href="' + simulator.as_uri() + '#NS02"')
     slot = '<script type="application/json" id="nativeLogBundle">null</script>'
     if template.count(slot) != 1:
         raise ValueError("The LTF Report.html beside this opener needs to be updated.")

@@ -28,7 +28,7 @@ public class LtfGotoHoldTest {
         final ReplayMount motor=new ReplayMount(()->now,MID,MID);
         Run(int side,boolean after,boolean preserve,double lead,double heading,long cooldown) {
             options=new Gpf.AimOptions(side,true,lead,0,after,Gpf.RidePan.GOTOF,true);
-            gps.configureTap(30_000,1);
+            gps.configureTap(30_000,1,12);
             ltf=new Ltf(new GoTo(motor,log),new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
                 new GoTo.Reference(ORIGIN,heading,0,MID,MID,1,-1),gps,()->true,()->options,
                 ReplayMount.PAN,new Ltf.Speeds(800,9,1.1),20_000,1.5,1.5,null,0.5,cooldown,preserve);

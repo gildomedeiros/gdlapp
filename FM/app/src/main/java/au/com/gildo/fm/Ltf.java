@@ -153,19 +153,25 @@ final class Ltf {
     }
 
     private LtfSnapShutter shutter;
-    private Runnable readBurstFixes;
-    private java.util.function.IntPredicate waitForInput;
-    void idleWait(java.util.function.IntPredicate wait) { waitForInput=wait; }
+    private Runnable readFixes;
+    private GoTo.IdleWait waitForInput;
+    private static final int IDLE_MS=150;
+    private int idleBudgetMs;
+    private long aimAttempt;
+    void idleWait(GoTo.IdleWait wait,Runnable readFixes) {
+        waitForInput=wait;
+        this.readFixes=readFixes;
+    }
 
     void enableSnap(LtfSnapShutter shutter,Runnable readBurstFixes) {
         this.shutter=shutter;
-        this.readBurstFixes=readBurstFixes;
+        this.readFixes=readBurstFixes;
     }
 
     // Only the tracking worker runs these checkpoints, always outside an axis command group.
     private void refreshSnap() {
         if(shutter==null || !active.getAsBoolean()) return;
-        readBurstFixes.run();
+        readFixes.run();
         shutter.pressIfDue();
     }
 
@@ -186,10 +192,11 @@ final class Ltf {
                     status = message;
                     report.accept("LTF · " + message);
                 }
-                int waitMs=shutter==null?150:shutter.idleWaitMs(150);
-                if(waitForInput!=null && waitForInput.test(waitMs)) continue;
-                if(shutter==null) Thread.sleep(150);
-                else shutter.servicePhoneTapsWhileIdle(150);
+                if(idleBudgetMs<=0) continue;
+                int waitMs=shutter==null?idleBudgetMs:shutter.idleWaitMs(idleBudgetMs);
+                if(waitForInput!=null && waitForInput.await(waitMs,null)) continue;
+                if(shutter==null) Thread.sleep(idleBudgetMs);
+                else shutter.servicePhoneTapsWhileIdle(idleBudgetMs);
             }
         } finally {
             if(shutter!=null) shutter.cancel();
@@ -275,6 +282,7 @@ final class Ltf {
             refreshSnap();
             shutter.releaseIfDue();
         }
+        idleBudgetMs=logIdleTapAim();
         return fix;
     }
 
@@ -288,11 +296,49 @@ final class Ltf {
     }
 
     private void captureHeldAim() throws IOException {
-        // Only M1–M3 use the lens heading. Read it once after standstill, outside GPS callbacks.
-        if(gps.needsTapHeading()) {
-            var sample=mount.readPan();
-            gps.holdTapHeading(GoTo.panHeading(sample.count(),reference,setup.panCpr()),mount.time());
+        // M1–M3 need the heading to evaluate queued fixes. Their read also supplies the log.
+        if(gps.needsTapHeading()) saveHeldAim(mount.readPan());
+    }
+
+    private void saveHeldAim(GoTo.PanSample sample) {
+        gps.holdTapHeading(sample,GoTo.panHeading(sample.count(),reference,setup.panCpr()),mount.time());
+    }
+
+    private int logIdleTapAim() {
+        // stopForNewTap verified standstill, or STOPPING completed. Use only spare idle
+        // time after shutter service. Never start a second probe or change photoEncoder.
+        if(pan!=Pan.IDLE || panIssue!=null || handledArmSerial!=gps.armSerial()
+                || aimAttempt==handledArmSerial || !gps.wantsTapAimLog() || !active.getAsBoolean()) return IDLE_MS;
+        int budget=shutter==null?IDLE_MS:shutter.idleWaitMs(IDLE_MS);
+        long start=mount.time();
+        if(budget<=0 || !gps.tapArmed(start)) return 0;
+        aimAttempt=handledArmSerial;
+        try {
+            var sample=mount.readIdlePan(budget,waitForInput==null?null:this::inputInterruptsAim);
+            if(sample==null) {
+                if(aimAttempt==gps.armSerial() && gps.wantsTapAimLog()) gps.tapAimUnavailable("LTF input ready");
+                return 0;
+            }
+            saveHeldAim(sample);
+        } catch(IOException | IllegalArgumentException failure) {
+            gps.tapAimUnavailable(failure.toString());
         }
+        return (int)Math.max(0,IDLE_MS-(mount.time()-start));
+    }
+
+    private boolean inputInterruptsAim(int waitMs,java.net.DatagramSocket reply) {
+        long deadline=mount.time()+waitMs;
+        while(waitForInput.await(waitMs,reply)) {
+            // Drain GPS on this worker, without issuing any GTi commands. A routine fix
+            // can keep the same read in flight. A takeoff, rearm or shutter action wins.
+            if(!active.getAsBoolean()) return true;
+            readFixes.run();
+            if(aimAttempt!=gps.armSerial() || !gps.wantsTapAimLog()
+                    || (shutter!=null && shutter.needsService())) return true;
+            waitMs=(int)(deadline-mount.time());
+            if(waitMs<=0) return true;
+        }
+        return false;
     }
 
     private void tickPan(Gpf.Fix fix, Gpf.AimOptions options) throws IOException {
@@ -330,7 +376,10 @@ final class Ltf {
         if (rangeHold) {
             clearReference("Inside minimum range");
             if (pan != Pan.IDLE || mount.panMoving()) requirePanStop("Inside minimum range");
-            else idleReason(fix,"Inside minimum range",null,null);
+            else {
+                idleReason(fix,"Inside minimum range",null,null);
+                if(armed) captureHeldAim();
+            }
             return;
         }
         if (armed) {

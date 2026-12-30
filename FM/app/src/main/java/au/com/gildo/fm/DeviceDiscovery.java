@@ -110,7 +110,7 @@ final class DeviceDiscovery {
         for(Device device:found) if(device.address().equals(saved)) return device;
         if(found.size()==1)return found.get(0);
         if(found.isEmpty())throw new IOException("No GTi replied on this Wi-Fi. Check the mount and tap Connect GTi to retry.");
-        throw new IOException("Several GTi mounts replied. Select yours in Settings → Discover GTi and save.");
+        throw new IOException("Several GTi mounts replied. Select yours under Connect to GTi → Discover GTi.");
     }
 
     private static long savedAddressOnLink(Link link,String saved)throws IOException {

@@ -32,10 +32,106 @@ public class LtfTakeoffTest {
         return new LtfTapRules(P,new Settings(rule,closer,Reference.AUTO,true),sign,tap);
     }
 
+    @Test public void afterTapThresholdDefaultsToNineAndRoundTripsIndependently() throws Exception {
+        int key=FmService.LTF_TAP_WAVE_KMH;
+        String name="LTF wave ride speed threshold after tap (km/h)";
+        assertEquals(name,FmService.KEYS[key]);
+        var cached=FmService.DEFAULTS.clone();
+        cached[key]="14";
+        var original=new JSONObject().put(FmService.KEYS[FmService.LTF_WAVE_KMH],"13");
+        var values=SettingsFile.decode(original,cached);
+        assertEquals("9",values[key]);
+        assertTrue(SettingsFile.upgradeSettingsFields(original,values));
+        assertEquals("9",original.getString(name));
+        values[key]="10.5";
+        var doc=SettingsFile.readSnapshot(original,values).withValues(values).document();
+        var loaded=SettingsFile.fromDocument(SettingsFile.parseDocument(SettingsFile.encode(doc)),cached).values();
+        assertEquals("10.5",loaded[key]);
+        assertEquals("13",loaded[FmService.LTF_WAVE_KMH]);
+        assertEquals("",FmService.ltfSettingsBlock(loaded));
+        for(String invalid:new String[]{"-1","NaN","Infinity","bad",""}) {
+            loaded[key]=invalid;
+            assertTrue(FmService.ltfSettingsBlock(loaded).contains(name));
+            assertThrows(IllegalArgumentException.class,()->FmService.validateEditedField(loaded,key));
+        }
+    }
+
+    @Test public void armedSpeedOnlyOpensAndDoesNotRenewZoomOrQualifySlowdown() {
+        for(var pair:LtfRulePair.values()) for(int side:new int[]{1,-1}) {
+            var r=run(side,pair,FmService.DEFAULTS);
+            r.gps.configureTap(5000,2,9);
+            r.fix(0,100,0);
+            r.fix(1.5*side,100,500); // 10.8 km/h without a tap
+            assertFalse(r.stages.inRide());
+            r.tap(1);
+            r.fix(0,100,500); // Opposite bearing, any direction enabled.
+            assertEquals("speed",r.gps.windowSource());
+            assertEquals("S05",r.stages.stage());
+            var open=r.rows("ltf_takeoff").get(0);
+            assertEquals(9,open.optDouble("thresholdKmh"),0);
+            assertTrue(open.optBoolean("tapArmed"));
+            assertFalse(r.gps.fresh(r.now).riding());
+            assertEquals(-1,r.gps.oppositeZoomUntil(20000));
+            long deadline=r.gps.rideUntil();
+            r.tap(2); // A tap in S05 cannot lower the renewal threshold.
+            r.fix(1.5*side,100,500);
+            assertEquals(deadline,r.gps.rideUntil());
+            r.fix(1.5*side,100,500);
+            r.fix(1.5*side,100,1000);
+            r.fix(1.5*side,100,1000);
+            assertTrue(r.stages.inRide());
+            assertTrue(r.rows("ltf_end_qualified").isEmpty());
+            r.fix(4*side,100,500); // 18 km/h
+            assertEquals(r.now+20000,r.gps.rideUntil());
+            assertEquals(12,r.rows("ltf_takeoff").get(2).optDouble("thresholdKmh"),0);
+            assertEquals(1,r.rows("ltf_end_qualified").size());
+        }
+    }
+
+    @Test public void directionalCheckAndTapDistanceStillCompeteOnTheSameFix() {
+        for(var pair:LtfRulePair.values()) for(int side:new int[]{1,-1}) {
+            var fields=FmService.DEFAULTS.clone();
+            fields[pair.speed]="0";
+            var r=run(side,pair,fields);
+            r.gps.configureTap(5000,2,9);
+            r.fix(0,100,0); r.tap(2);
+            r.fix(-1.5*side,100,500);
+            assertTrue(r.gps.tapArmed(r.now));
+            assertEquals(1,r.rows("ltf_tap_distance").size());
+            r.fix(0,100,500);
+            assertEquals("speed",r.gps.windowSource());
+            assertEquals(1,r.rows("ltf_tap_distance").size());
+        }
+        var fields=FmService.DEFAULTS.clone();
+        fields[OPPOSITE_HS.speed]="0";
+        var r=run(1,OPPOSITE_HS,fields);
+        r.gps.configureTap(5000,1,9);
+        r.fix(0,100,0); r.tap(1); r.fix(-1.5,100,500);
+        assertEquals("SINGLE_TAP",r.gps.windowSource());
+        assertEquals(1,r.rows("ltf_takeoff").size());
+    }
+
+    @Test public void exactLimitAndExpiredArmCannotUseTheLowerSpeed() {
+        var m=mode(1,OPPOSITE_HS);
+        assertFalse(LtfSpeedRules.evaluate(P,null,null,5,true,9,9,m,true,true).aboveThreshold());
+        var r=run(1,OPPOSITE_HS,FmService.DEFAULTS);
+        r.gps.configureTap(500,2,9);
+        r.fix(0,100,0); r.tap(1); r.fix(1.5,100,500);
+        assertFalse(r.stages.inRide());
+        assertFalse(r.gps.tapArmed(r.now));
+        assertEquals(12,r.rows("ltf_speed_check").get(1).optDouble("thresholdKmh"),0);
+        r.gps.configureTap(5000,10,16);
+        r.tap(2); r.fix(-.5,100,500); // 14.4 km/h, a higher file setting must also work
+        assertFalse(r.stages.inRide());
+        assertEquals(r.now+20000,r.gps.oppositeZoomUntil(20000));
+        r.fix(2,100,500);
+        assertTrue(r.stages.inRide());
+    }
+
     @Test public void settingsDefaultIndependentlyAndRoundTrip() throws Exception {
         var cached=FmService.DEFAULTS.clone();
         var original=new JSONObject().put("Custom","retained");
-        for(int i=FmService.LTF_OPPOSITE_GOTOF_ANY;i<=FmService.LTF_HOLD_REF;i++) cached[i]="bad";
+        for(int i=FmService.LTF_OPPOSITE_GOTOF_ANY;i<=FmService.LTF_TAP_WAVE_KMH;i++) cached[i]="bad";
         var values=SettingsFile.decode(original,cached);
         assertArrayEquals(FmService.DEFAULTS,values);
         assertTrue(SettingsFile.upgradeSettingsFields(original,values));
@@ -59,7 +155,7 @@ public class LtfTakeoffTest {
             assertEquals("",FmService.ltfSettingsBlock(edited));
             var doc=SettingsFile.readSnapshot(original,values).withValues(edited).document();
             var restored=SettingsFile.fromDocument(SettingsFile.parseDocument(SettingsFile.encode(doc)),values);
-            for(int i=FmService.LTF_LEAD;i<=FmService.LTF_HOLD_REF;i++)
+            for(int i=FmService.LTF_LEAD;i<=FmService.LTF_TAP_WAVE_KMH;i++)
                 assertEquals(FmService.KEYS[i],edited[i],restored.values()[i]);
             assertEquals("retained",doc.getJSONObject("settings").getString("Custom"));
             var configs=LtfRulePair.read(restored.values());
@@ -176,19 +272,83 @@ public class LtfTakeoffTest {
         }
     }
 
-    @Test public void onlyAimTestsAskForOneHeldEncoderReadingAndRetapsResetIt() {
+    @Test public void allTapRulesLogOneHeldEncoderReadingAndRetapsResetIt() throws Exception {
         for(var rule:new LtfTapRules.Rule[]{M1,M2,M3,M4,M5}) {
             var f=FmService.DEFAULTS.clone();
             f[OPPOSITE_HS.tap]=rule.name();
             var r=run(1,OPPOSITE_HS,f);
             r.fix(.3,100,0); r.tap(1); r.ltf.tick(); r.ltf.tick();
-            assertEquals(rule.needsAim()?1:0,r.rows("ltf_tap_aim").size());
+            assertEquals(1,r.rows("ltf_tap_aim").size());
+            var aim=r.rows("ltf_tap_aim").get(0);
+            assertEquals("S02",aim.getString("stageId"));
+            assertEquals(r.now,aim.getLong("tapReceivedMs"));
+            assertEquals(r.now,aim.getLong("encoderReadMs"));
+            assertEquals(LtfStagesTest.MID,aim.getInt("encoderCount"));
+            assertEquals(0,aim.getDouble("headingDeg"),0);
+            r.waitFor(500);
             r.tap(2); r.ltf.tick();
-            assertEquals(rule.needsAim()?2:0,r.rows("ltf_tap_aim").size());
+            assertEquals(2,r.rows("ltf_tap_aim").size());
+            assertEquals(r.now,r.rows("ltf_tap_aim").get(1).getLong("tapReceivedMs"));
             r.fix(-1.3,99,1000);
             assertEquals(1,r.gps.tapTakeoffs());
             assertEquals("DOUBLE_TAP",r.gps.windowSource());
         }
+    }
+
+    @Test public void everyLiveBranchLogsHeldAimOnceEvenWithoutAFix() throws Exception {
+        for(var pair:LtfRulePair.values()) for(int side:new int[]{1,-1}) {
+            var f=FmService.DEFAULTS.clone();
+            for(var rule:LtfTapRules.Rule.values()) {
+                if(pair.reference<0 ? rule==S || rule==X : rule==M5) continue;
+                f[pair.tap]=rule.name();
+                var r=run(side,pair,f);
+                r.tap(1);
+                long tap=r.now;
+                r.waitFor(135);
+                r.ltf.tick();
+                r.waitFor(1800);
+                r.ltf.tick();
+                r.tap(1); // radio retry
+                r.ltf.tick();
+                assertEquals(1,r.rows("ltf_tap_aim").size());
+                var aim=r.rows("ltf_tap_aim").get(0);
+                assertEquals(tap,aim.getLong("tapReceivedMs"));
+                assertEquals(tap+135,aim.getLong("encoderReadMs"));
+                assertEquals(1,r.rows("ltf_snap_on_ack").size());
+                assertTrue(r.rows("ltf_pan_start_sent").isEmpty());
+            }
+        }
+    }
+
+    @Test public void idleTapInsideMinimumRangeLogsAimWithoutStartingPanOrRide() {
+        for(var rule:new LtfTapRules.Rule[]{M1,M2,M3,M4,M5}) {
+            var fields=FmService.DEFAULTS.clone();
+            fields[OPPOSITE_HS.tap]=rule.name();
+            var r=run(1,OPPOSITE_HS,fields);
+            r.fix(0,2,0);
+            assertTrue(r.gps.insideMinimum());
+            r.ltf.tick();
+            r.tap(1);
+            r.ltf.tick();
+            r.ltf.tick();
+            assertEquals(1,r.rows("ltf_tap_aim").size());
+            assertTrue(r.gps.tapArmed(r.now));
+            assertTrue(r.rows("ltf_takeoff").isEmpty());
+            assertTrue(r.rows("ltf_pan_start_sent").isEmpty());
+        }
+    }
+
+    @Test public void noHeldReadingForExpiredOrAlreadyOpenedTap() {
+        var r=run(1,OPPOSITE_HS,FmService.DEFAULTS);
+        r.tap(1); r.waitFor(5000); r.ltf.tick();
+        assertFalse(r.gps.tapArmed(r.now));
+        assertTrue(r.rows("ltf_tap_aim").isEmpty());
+        r.fix(0,100,0); r.tap(2); r.fix(3,100,500);
+        r.ltf.tick();
+        assertEquals("speed",r.gps.windowSource());
+        assertTrue(r.rows("ltf_tap_aim").isEmpty());
+        r.tap(3); r.ltf.tick();
+        assertTrue(r.rows("ltf_tap_aim").isEmpty());
     }
 
     @Test public void extremesAndRangeGateMirrorAcrossNorthWithoutLosingTheTurningFix() {

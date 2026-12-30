@@ -295,7 +295,7 @@ public class LtfTapTest {
         double[] lon={153.39108,153.39108,153.39108,153.39108,153.39108,153.39108,153.39108,153.39109,153.39109,153.39111};
         for(int duration:new int[]{5000,3000}) {
             var sample=new Gpf(new GoTo.Point(-28.08121,153.3922,1),0,2000,5,50,12,()->1,trace);
-            sample.configureTap(duration,1.0);
+            sample.configureTap(duration,1.0,12);
             var video=new CanonRideFeed(1,true);
             for(int i=0;i<arrivals.length;i++) {
                 long sender=16345719L+i*500+(i==6?1:0);

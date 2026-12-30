@@ -247,7 +247,7 @@ final class SettingsFile {
         for(int i : new int[]{FmService.LTF_BURST_SPEED,FmService.LTF_BURST_HOLD,FmService.LTF_SNAP_HOLD,FmService.LTF_ENTRY_HOLD,FmService.LTF_HS_KICKOFF,FmService.LTF_VIDEO_TAKEOFF,FmService.LTF_FREEZE_GPS,FmService.LTF_TAP_ARM,FmService.LTF_TAP_DISTANCE,FmService.LTF_RIDE_PAN,FmService.LTF_GOTO_OPPOSITE,FmService.LTF_PRESERVE_GOTO_LEAD,
                 FmService.LTF_INTRO,FmService.LTF_END_SPEED,FmService.LTF_END_HOLD,FmService.LTF_POST_RIDE})
             if(!fields.has(FmService.KEYS[i])) values[i]=FmService.DEFAULTS[i];
-        for(int i=FmService.LTF_OPPOSITE_GOTOF_ANY;i<=FmService.LTF_HOLD_REF;i++)
+        for(int i=FmService.LTF_OPPOSITE_GOTOF_ANY;i<=FmService.LTF_TAP_WAVE_KMH;i++)
             if(!fields.has(FmService.KEYS[i])) values[i]=FmService.DEFAULTS[i];
         if(!fields.has(FmService.KEYS[FmService.LTF_VIDEO_TAKEOFF]) && fields.has("LTF start recording only at takeoff"))
             values[FmService.LTF_VIDEO_TAKEOFF]=fields.get("LTF start recording only at takeoff").toString();

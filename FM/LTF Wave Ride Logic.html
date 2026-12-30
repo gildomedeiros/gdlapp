@@ -131,18 +131,18 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <body>
 <main id="top">
 <header>
-<div class="eyebrow">FM 0.1.174 &nbsp; / &nbsp; Live LTF &nbsp; / &nbsp; S05</div>
+<div class="eyebrow">FM 0.1.176 &nbsp; / &nbsp; Live LTF &nbsp; / &nbsp; S05</div>
 <h1>LTF Wave Ride Logic</h1>
 <p class="intro">The ride window is the time FM spends in <strong>S05</strong> after takeoff. It controls pan, lead and ride capture. The mount can stop moving while the ride stays open.</p>
 <nav aria-label="On this page"><a href="#early">Early end rule</a><a href="#effects">What changes</a><a href="#lifecycle">Start &amp; renewal</a><a href="#pan">Pan modes</a><a href="#capture">Other timers</a><a href="#dbah-172">D-Bah comparison</a><a href="#runs">Earlier simulation</a><a href="#logs">Log guide</a></nav>
 </header>
 <section aria-labelledby="early">
-<div class="eyebrow proposal">FM 0.1.174 · A ride can end before its deadline</div>
+<div class="eyebrow proposal">FM 0.1.176 · A ride can end before its deadline</div>
 <h2 id="early">When does a ride end early?</h2>
 <p>At or after takeoff, the surfer must first exceed <strong>12 km/h</strong> on this ride. Then <strong>2 continuous seconds below 4 km/h</strong> end the ride. Both checks use GPS ground speed in <strong>any direction</strong>, including straight towards or away from the mount.</p>
 <ol class="flow">
 <li><span>01 &nbsp; S04 → S05</span><strong>Takeoff</strong>Tap distance or speed opens a ride. A slow start is protected.</li>
-<li class="rule"><span>02 &nbsp; Enable early end</span><strong>Above 12 km/h</strong>One valid fix is enough. A speed takeoff counts immediately.</li>
+<li class="rule"><span>02 &nbsp; Enable early end</span><strong>Above 12 km/h</strong>One valid fix above 12 qualifies, even at takeoff. A 10.67 km/h armed start still needs a faster fix.</li>
 <li class="rule"><span>03 &nbsp; Confirm slowdown</span><strong>Below 4 km/h for 2 s</strong>At 4 km/h or faster, restart the count on the next slow fix. No second sprint needed.</li>
 <li><span>04 &nbsp; S05 → S06</span><strong>Post-ride tracking</strong>End ride capture. GOTOF follows the surfer with 0 m lead for up to 30 s.</li>
 </ol>
@@ -150,7 +150,8 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <table class="rules" aria-label="Settings for the wave ride window">
 <thead><tr><th scope="col">ID</th><th scope="col">Settings file key</th><th scope="col">Value</th><th scope="col">Purpose</th></tr></thead>
 <tbody>
-<tr id="SET-01"><td><a class="row" href="#SET-01">SET-01</a></td><th scope="row">LTF wave ride speed threshold (km/h)</th><td data-name="Value">12</td><td data-name="Purpose">Used for speed takeoff, renewal and eligibility for an early end. Exactly 12 does not qualify.</td></tr>
+<tr id="SET-01"><td><a class="row" href="#SET-01">SET-01</a></td><th scope="row">LTF wave ride speed threshold (km/h)</th><td data-name="Value">12</td><td data-name="Purpose">Used for unarmed speed takeoff, renewal and eligibility for an early end. Exactly 12 does not qualify for those checks.</td></tr>
+<tr id="SET-01A"><td><a class="row" href="#SET-01A">SET-01A</a></td><th scope="row">LTF wave ride speed threshold after tap (km/h)</th><td data-name="Value">9 · Settings and JSON</td><td data-name="Purpose">S02 armed speed takeoff only. The active direction rule must also pass. At 9 or below, FM still checks tap distance. Expiry or takeoff restores SET-01.</td></tr>
 <tr id="NEW-01" class="added"><td><a class="row" href="#NEW-01">NEW-01</a></td><th scope="row">LTF end of wave ride speed threshold (km/h)</th><td data-name="Value"><span class="new">4 · default</span></td><td data-name="Purpose">Below this speed the slow timer can run. Exactly 4 resets that timer.</td></tr>
 <tr id="NEW-02" class="added"><td><a class="row" href="#NEW-02">NEW-02</a></td><th scope="row">LTF end of wave ride hold (s)</th><td data-name="Value"><span class="new">2 · default</span></td><td data-name="Purpose">Require consecutive slow fixes spanning at least this much GPS time. Wait for a confirming fix.</td></tr>
 <tr id="SET-02"><td><a class="row" href="#SET-02">SET-02</a></td><th scope="row">LTF wave window duration (s)</th><td data-name="Value">60 factory<br>20 in these runs</td><td data-name="Purpose">Existing fallback. Count from takeoff or the last qualifying renewal. Lowering this setting would also shorten the separate opposite-direction zoom timer.</td></tr>
@@ -183,18 +184,18 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <p class="note"><strong>Example with your CW → ACW GOTOF setup.</strong> With before-takeoff lead ON and ride lead OFF, S01 frames ahead CW. S05 can hold the existing heading, then aim directly at the surfer. When the ride ends, S06 tracks with 0 m lead. After 30 s without a tap or another takeoff, S01 frames ahead CW again. ACW sets the ride lead side. At the default, both CW and ACW can renew this ride. A GOTOF motor correction can turn either way.</p>
 </section>
 <section aria-labelledby="lifecycle">
-<div class="eyebrow">FM 0.1.174 &nbsp; / &nbsp; Speed rules</div>
+<div class="eyebrow">FM 0.1.176 &nbsp; / &nbsp; Speed rules</div>
 <h2 id="lifecycle">How a ride starts and renews</h2>
-<p>FM checks GPS ground speed between usable, in-range fixes. <strong>Above 12 km/h</strong> at the default, all ten modes accept CW, ACW, straight towards the mount and straight away. There is no extra delay on a change of direction. Configure the <a href="FM-Design.html#ltf-174">five independent speed switches</a> in FM-settings.json. <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#takeoff-directions">Compare the movement diagrams</a>.</p>
+<p>FM checks GPS ground speed between usable, in-range fixes. The defaults are <strong>above 9 km/h while armed</strong> and <strong>above 12 km/h for normal takeoff and renewal</strong>. By default all ten modes accept CW, ACW, straight towards the mount and straight away. There is no extra delay on a change of direction. Configure the <a href="FM-Design.html#ltf-174">five independent speed switches</a> in FM-settings.json. <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS03">Try the S03 simulator</a>.</p>
 <table class="rules" aria-label="Ride opening and renewal rules">
 <thead><tr><th scope="col">ID</th><th scope="col">Stage</th><th scope="col">What FM checks</th></tr></thead>
 <tbody>
 <tr id="START-01"><td><a class="row" href="#START-01">START-01</a></td><th scope="row">S01 · Normal tracking</th><td data-name="What FM checks">GOTOF follows the surfer. <code>LTF enable lead before takeoff</code> and <code>LTF lead distance (m)</code> control pre-takeoff framing. A Heltec tap or qualifying speed can start the next sequence.</td></tr>
 <tr id="START-02"><td><a class="row" href="#START-02">START-02</a></td><th scope="row">S02 · Tap armed</th><td data-name="What FM checks">Request pan Stop and hold GOTOF. In burst mode request SNAP ON immediately. Save the latest usable fix or wait for one. <code>LTF tap armed duration (s)</code> defaults to 5. A distinct new tap resets the timer and reference. Expiry without takeoff returns to S01.</td></tr>
 <tr id="START-03"><td><a class="row" href="#START-03">START-03</a></td><th scope="row">S02 → S04 · Tap distance</th><td data-name="What FM checks">See the <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02">NS02 simulator</a>. Opposite modes default to M5, which measures back from the turning point. Same-direction and Hold default to X, which measures from the opposite bearing extreme. Both use <code>LTF tap takeoff distance (m)</code> (default 1.0 m). R1 allows any change in range. R2 and S require a closer fix than the previous one.</td></tr>
-<tr id="START-04"><td><a class="row" href="#START-04">START-04</a></td><th scope="row">S03 → S04 · Speed</th><td data-name="What FM checks">In S00, S01, S02 or S06, ground speed must exceed the ride threshold. With any direction enabled for the active branch, that is enough. Otherwise the bearing must turn in the before-takeoff direction. FM checks this path first. It can open a ride without a tap.</td></tr>
+<tr id="START-04"><td><a class="row" href="#START-04">START-04</a></td><th scope="row">S03 → S04 · Speed</th><td data-name="What FM checks">In S02, ground speed must exceed <a href="#SET-01A">the after-tap threshold</a>. S00, S01 and S06 use <a href="#SET-01">the normal threshold</a>. With any direction enabled for the active branch, that is enough. Otherwise the bearing must turn in the before-takeoff direction. FM checks this path first. It can open a ride without a tap.</td></tr>
 <tr id="START-05"><td><a class="row" href="#START-05">START-05</a></td><th scope="row">S04 → S05 · Takeoff</th><td data-name="What FM checks">Open one ride, clear arming, record the source and start the deadline. The chosen pan and capture rules apply even if there is no motor start.</td></tr>
-<tr id="START-06"><td><a class="row" href="#START-06">START-06</a></td><th scope="row">S05 · Renewal</th><td data-name="What FM checks">Above the threshold, renew for any direction if enabled for this branch. Otherwise require a turn in the <a href="#pan">ride direction</a>. At or below the threshold the deadline stays put. A 20 s window renewed at +8 s ends at +28 s unless renewed again or ended early.</td></tr>
+<tr id="START-06"><td><a class="row" href="#START-06">START-06</a></td><th scope="row">S05 · Renewal</th><td data-name="What FM checks">Above the normal threshold, renew for any direction if enabled for this branch. Otherwise require a turn in the <a href="#pan">ride direction</a>. At or below the threshold the deadline stays put. A 20 s window renewed at +8 s ends at +28 s unless renewed again or ended early.</td></tr>
 </tbody>
 </table>
 <p class="note warn"><strong>Example · CW → ACW.</strong> With the relevant switch at 1, a 14 km/h ACW step can start the ride and a 16 km/h CW step renews it. At 0, only CW can start it and only ACW can renew it. Either way a turn alone does not reset S05. The <a href="#early">slowdown rule</a> always uses total ground speed. Paddling out fast enough can also open a ride.</p>
@@ -311,7 +312,7 @@ footer a { display:inline-block; margin:0 1.2rem .45rem 0 }
 <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-stage-flow">LTF stage diagram</a>
 <a href="LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#gotof-resets">GOTOF reset rules</a>
 <a href="FM-Design.html">FM design</a>
-<p>Live LTF · FM 0.1.174 · 30 December 2026. The historical chart simulation uses the 0.1.170 stage and GPS logic. The chart uses offline speed samples and fix numbers. Viewing this page cannot change FM settings.</p>
+<p>Live LTF · FM 0.1.176 · 30 December 2026. The historical chart simulation uses the 0.1.170 stage and GPS logic. The chart uses offline speed samples and fix numbers. Viewing this page cannot change FM settings.</p>
 </footer>
 </main>
 <script>

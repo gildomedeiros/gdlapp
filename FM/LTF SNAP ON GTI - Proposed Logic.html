@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FM 0.1.174 | LTF tracking rules</title>
+<title>FM 0.1.176 | LTF tracking rules</title>
 <style>
 * { box-sizing: border-box }
 html { font-family: "Segoe UI", system-ui, sans-serif; color: #1a302f; background: #f6f8f7 }
@@ -374,15 +374,18 @@ tr { scroll-margin-top: .5rem }
 #speed-simulator header nav a { font-weight:650 }
 #speed-simulator [hidden] { display:none }
 #spd-lead { color:#195b53 }
-#speed-simulator .op-speed { align-items:start }
-#speed-simulator .op-info select, #speed-simulator input[type=number] { min-width:0; max-width:100%; background:white; font:inherit; padding:.36rem .45rem; border:1px solid #6d9994; border-radius:.3rem; color:#17443d }
-#speed-simulator input[type=number] { width:100%; font-variant-numeric:tabular-nums }
-#speed-simulator .op-speed input:invalid { border-color:var(--no) }
+.tap-simulator .op-speed { align-items:start }
+.tap-simulator .op-limits { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr)); gap:.5rem; margin:.4rem 0 }
+.tap-simulator .op-limits label { display:flex; flex-direction:column; justify-content:space-between; gap:.25rem; font-size:.91rem; font-weight:650 }
+.tap-simulator .op-speed input[type=number] { box-sizing:border-box }
+#speed-simulator .op-info select, .tap-simulator input[type=number] { min-width:0; max-width:100%; background:white; font:inherit; padding:.36rem .45rem; border:1px solid #6d9994; border-radius:.3rem; color:#17443d }
+.tap-simulator input[type=number] { width:100%; font-variant-numeric:tabular-nums }
+.tap-simulator .op-speed input:invalid { border-color:var(--no) }
 #speed-simulator .op-speed label { display:block; font-weight:650 }
-#speed-simulator .op-speed-buttons button { width:100%; min-height:4rem; margin-bottom:.32rem }
-#speed-simulator .op-speed-buttons input { text-align:center }
-#speed-simulator .op-speed-buttons > div { min-width:0 }
-#speed-simulator .op-speed-buttons b { display:block }
+.tap-simulator .op-speed-buttons button { width:100%; min-height:4rem; margin-bottom:.32rem }
+.tap-simulator .op-speed-buttons input { text-align:center }
+.tap-simulator .op-speed-buttons > div { min-width:0 }
+.tap-simulator .op-speed-buttons b { display:block }
 #speed-simulator .op-speed-head { min-height:1.7rem }
 #speed-simulator .op-speed-head b { font-size:.92rem }
 #speed-simulator .op-info label { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem }
@@ -394,8 +397,8 @@ tr { scroll-margin-top: .5rem }
 #speed-simulator .op-steps strong { text-align:right }
 @media(max-width:30rem) { #speed-simulator .op-steps strong { text-align:left } }
 </style></head><body><main>
-<h1>FM 0.1.174 | LTF &gt; SNAP ON GTI | Tracking rules</h1>
-<p class="field-case"><strong>FM 0.1.174</strong> · <a href="#NS02">Try the current simulator</a> · <a href="FM-Design.html#ltf-174">Configure the five pairs in FM-settings.json</a>. For opposite rides, M5 measures the return from the turning point. Same-direction and Hold start with X. Speed has priority. The E cards below illustrate the earlier S rule.</p>
+<h1>FM 0.1.176 | LTF &gt; SNAP ON GTI | Tracking rules</h1>
+<p class="field-case"><strong>FM 0.1.176</strong> · <a href="#NS02">Try the current simulator</a> · <a href="FM-Design.html#ltf-174">Configure the five pairs in FM-settings.json</a>. For opposite rides, M5 measures the return from the turning point. Same-direction and Hold start with X. Speed has priority. The factory limits are <strong>over 9 km/h while tap-armed</strong> and <strong>over 12 km/h otherwise</strong>.</p>
 <p class="flow-nav"><a href="#tap-takeoff-diagrams">S02 · Tap-distance diagrams</a> <a href="#tap-current">E-CUR · 0.1.173 comparison</a> <a href="#NS02">NS02 · Current tap simulator</a> <a href="#NS03">S03 · Speed simulator</a> <a href="#tap-expiry-speed">T1–T2 · Timing and transitions</a> <a href="FM-Design.html#ltf-intro">S00 intro rules</a> <a href="#post-ride">S06 post-ride rules</a> <a href="#pan-lead-examples">Pan and lead examples</a> <a href="#RIDE-RATE">First HS speed</a> <a href="#ltf-settings-review">LTF settings</a> <a href="FM-Design.html#ltf-stage-log">Stage logs</a> <a href="#gotof-reset-proposal">GOTOF hold · F01–F08</a> <a href="LTF%20Wave%20Ride%20Logic.html">Wave ride logic</a></p>
 <section aria-labelledby="ltf-stage-flow"><h2 id="ltf-stage-flow">LTF stage flow</h2>
 <p class="flow-status"><strong>Zero-lead stages in amber.</strong> S00 starts each run at 0 m lead. S06 restores 0 m lead for up to 30 s after each ride. Set the corresponding distance or duration to zero to skip either stage. Select a stage or rule ID for details.</p>
@@ -452,7 +455,7 @@ tr { scroll-margin-top: .5rem }
 <text class="edge-label" x="500" y="246" text-anchor="end">Speed met</text>
 <a id="S01" href="#normal-tracking" aria-label="S01 Normal tracking rules"><rect x="213" y="18" width="234" height="60" rx="7"/><text class="stage-name" x="330" y="44" text-anchor="middle">S01 · Normal tracking</text><text class="stage-detail" x="330" y="64" text-anchor="middle">GOTOF · configured lead</text></a>
 <a id="S02" href="#tap-ref-movement" aria-label="S02 Tap armed rules"><rect x="46" y="149" width="230" height="64" rx="7"/><text class="stage-name" x="161.0" y="175" text-anchor="middle">S02 · Tap armed</text><text class="stage-detail" x="161.0" y="195" text-anchor="middle">Stop pan · arm takeoff</text></a>
-<a id="S03" href="#speed-to-takeoff" aria-label="S03 Speed-to-takeoff rules"><rect x="396" y="149" width="232" height="64" rx="7"/><text class="stage-name" x="512.0" y="175" text-anchor="middle">S03 · Speed-to-takeoff</text><text class="stage-detail" x="512.0" y="195" text-anchor="middle">Apply the active speed rule</text></a>
+<a id="S03" href="#speed-to-takeoff" aria-label="S03 Speed-to-takeoff rules"><rect x="396" y="149" width="232" height="64" rx="7"/><text class="stage-name" x="512.0" y="175" text-anchor="middle">S03 · Speed-to-takeoff</text><text class="stage-detail" x="512.0" y="195" text-anchor="middle">Armed &gt; 9 · Normal &gt; 12 km/h</text></a>
 <a id="S04" href="#ltf-pan-after-takeoff" aria-label="S04 Takeoff detected rules"><rect x="213" y="295" width="234" height="60" rx="7"/><text class="stage-name" x="330.0" y="321" text-anchor="middle">S04 · Takeoff detected</text><text class="stage-detail" x="330.0" y="341" text-anchor="middle">Select the ride pan action</text></a>
 <a id="S05" href="#ride-window" aria-label="S05 Ride window open rules"><rect x="213" y="395" width="234" height="60" rx="7"/><text class="stage-name" x="330.0" y="421" text-anchor="middle">S05 · Ride window open</text><text class="stage-detail" x="330.0" y="441" text-anchor="middle">Before takeoff → ride pan</text></a>
 <g stroke="#42766d" stroke-width="2" fill="none"><path d="M330 455 V476 M88 476 H568"/>
@@ -580,7 +583,7 @@ tr { scroll-margin-top: .5rem }
 </svg>
 <h2 id="tap-diagram-title"><a href="#tap-ref-movement">S02</a> · S rule · Tap distance with CW selected</h2>
 <p><strong>E1–E6 use 3 m CW lead before takeoff.</strong> GOTOF stays suspended until takeoff or expiry. With CW selected, the same fix must be <strong>at least the selected distance CW of the saved GPS line</strong> and <strong>closer to the mount pivot than the previous fix</strong>. With ACW selected, the sideways test reverses. FM 0.1.173 uses this rule for all ten S05 configurations. <a href="#tap-current">Try the earlier rule in E-CUR</a>. <a href="#NS02">Try all ten 0.1.174 modes in NS02</a>.</p>
-<p>FM checks <a href="#takeoff-directions">S03 speed</a> first. See <a href="#tap-T1">T1 for timer expiry</a> and <a href="#tap-T2">T2 for speed takeoff while armed</a>.</p>
+<p><strong>Historical examples.</strong> E1–E6 and E-CUR use the FM 0.1.173 speed limit of 12 km/h. In <a href="#NS02">FM 0.1.176</a>, an eligible 10.67 km/h step now passes the default armed speed test first. See <a href="#tap-T1">T1 for timer expiry</a> and <a href="#tap-T2">T2 for speed takeoff while armed</a>.</p>
 <div class="speed-compare">
 <label for="tap-distance-choice">LTF tap takeoff distance (m)</label>
 <select id="tap-distance-choice"><option value="0.5">0.5 m</option><option value="1.0" selected>1.0 m (default)</option><option value="1.1">1.1 m</option><option value="1.2">1.2 m</option><option value="1.3">1.3 m</option><option value="1.5">1.5 m</option></select>
@@ -1105,7 +1108,7 @@ tr { scroll-margin-top: .5rem }
   </div>
   <div class="op-picture">
     <div class="op-tools">
-      <div id="opp-help"><b>Surfer area</b><small>Click P1, P2 or P3 to toggle speed above 12 km/h. Drag to move. Dot labels show offset from aim.</small></div>
+      <div id="opp-help"><b>Surfer area</b><small>Click P1, P2 or P3 to toggle speed above the applicable limit. Drag to move. Dot labels show offset from aim.</small></div>
       <button type="button" id="opp-reset">Reset positions</button>
     </div>
     <svg id="opp-map" viewBox="0 0 560 410" role="group" aria-labelledby="opp-svg-title" aria-describedby="opp-desc opp-help">
@@ -1134,17 +1137,29 @@ tr { scroll-margin-top: .5rem }
   </div>
   <section class="op-speed" aria-labelledby="opp-speed-title">
     <div>
-      <b id="opp-speed-title">S03 · Speed over 12 km/h</b>
-      <small>Click a dot or button to mark the incoming step. Click again to clear it. CW and ACW here compare consecutive GPS bearings from the mount pivot.</small>
+      <div class="op-speed-head"><b id="opp-speed-title">S03 · Speed thresholds (km/h)</b><button type="button" id="opp-restore">Reset speeds</button></div>
+      <div class="op-limits">
+        <label id="opp-tap-limit">After tap · S02 only
+          <input type="number" id="opp-tap-threshold" min="0" step="any" value="9" aria-label="LTF wave ride speed threshold after tap (km/h)">
+        </label>
+        <label>Normal / renewal
+          <input type="number" id="opp-threshold" min="0" step="any" value="12" aria-label="LTF wave ride speed threshold (km/h)">
+        </label>
+      </div>
+      <small id="opp-speed-rule"></small>
       <div class="op-speed-flags" id="opp-speed-config" role="group" aria-label="Speed direction settings"></div>
     </div>
     <div>
-      <div class="op-speed-head"><b id="opp-speed-rule"></b><button type="button" id="opp-speed-clear">Clear speeds</button></div>
-      <div class="op-speed-buttons" id="opp-speed-buttons" role="group" aria-label="Mark steps above the speed threshold">
-        <button type="button" data-fast="1" aria-pressed="false"><b>P1</b><span></span><span class="op-outcome"></span></button>
-        <button type="button" data-fast="2" aria-pressed="false"><b>P2</b><span></span><span class="op-outcome"></span></button>
-        <button type="button" data-fast="3" aria-pressed="false"><b>P3</b><span></span><span class="op-outcome"></span></button>
+      <div class="op-speed-head"><b>GPS ground speed (km/h)</b><button type="button" id="opp-speed-clear">Clear speeds</button></div>
+      <div class="op-speed-buttons" id="opp-speed-buttons" role="group" aria-label="Speed on arrival at each fix">
+        <div><button type="button" data-fast="1" aria-pressed="false"><b>P1</b><span></span><span class="op-outcome"></span></button>
+          <input type="number" min="0" step="any" aria-label="P1 ground speed in km/h" id="opp-v1" value="0"></div>
+        <div><button type="button" data-fast="2" aria-pressed="false"><b>P2</b><span></span><span class="op-outcome"></span></button>
+          <input type="number" min="0" step="any" aria-label="P2 ground speed in km/h" id="opp-v2" value="0"></div>
+        <div><button type="button" data-fast="3" aria-pressed="false"><b>P3</b><span></span><span class="op-outcome"></span></button>
+          <input type="number" min="0" step="any" aria-label="P3 ground speed in km/h" id="opp-v3" value="0"></div>
       </div>
+      <small>Enter a speed under each fix or click its dot or button to toggle above the limit. An exact match fails the speed test.</small>
     </div>
   </section>
   <div class="op-copy" aria-live="polite">
@@ -1192,16 +1207,16 @@ tr { scroll-margin-top: .5rem }
 </div>
 <div class="op-replay"><a href="#tap-ref-movement">S02 · LTF Tap-to-Takeoff Rules</a><button type="button" id="cur-replay">Try this path in NS02</button></div>
 <footer>
-<strong>FM 0.1.173 tap-distance logic.</strong> Assume the tap is still armed and all fixes are fresh and in range. Unmarked steps are at or below 12 km/h. For opposite HS and GOTOF, FM 0.1.173 defaults to 1 (any direction). <a href="#takeoff-directions">S03 speed</a> can trigger first. GOTOF stays suspended until takeoff or arming expires.
+<strong>FM 0.1.173 tap-distance logic.</strong> Assume the tap is still armed and all fixes are fresh and in range. This comparison uses a single speed threshold, originally 12 km/h. For opposite HS and GOTOF, FM 0.1.173 defaults to 1 (any direction). <a href="#takeoff-directions">S03 speed</a> can trigger first. GOTOF stays suspended until takeoff or arming expires.
 <p>Drag the tripod to change range and bearing. Turning the red camera aim changes framing only. Enter or Space toggles a focused fix’s speed mark. Arrow keys move the selected fix by 0.1 m, the mount by 1 m or the aim by 0.1°. Hold Shift for larger steps.</p>
-CW starts on the North Groyne at 11 o’clock. ACW starts on the South Groyne at 7 o’clock. The view mirrors when you switch groynes. <a href="#NS02">Try the FM 0.1.174 NS02 simulator</a>.
+CW starts on the North Groyne at 11 o’clock. ACW starts on the South Groyne at 7 o’clock. The view mirrors when you switch groynes. <a href="#NS02">Try the FM 0.1.176 NS02 simulator</a>.
 </footer>
 </article>
 <article id="tap-opposite" class="takeoff-directions tap-simulator" aria-labelledby="NS02">
 <header id="NS02-X">
-<h3 id="NS02"><span class="op-live">FM 0.1.174</span> <a href="#NS02">NS02</a> · Tap takeoff for all ten ride modes</h3>
+<h3 id="NS02"><span class="op-live">FM 0.1.176</span> <a href="#NS02">NS02</a> · Tap takeoff for all ten ride modes</h3>
 <p>Each <a href="#NS05">NS05 rule</a> maps to the S05 branch with the same number in FM logs. <a href="#tap-current">E-CUR</a> keeps the FM 0.1.173 rules for comparison.</p>
-<p><strong>Before starting LTF</strong>, configure the tap rules for GRP1, GRP2 and GRP3. The live dashboard uses the saved rule for the selected ride mode. The controls below let you compare rules in this simulator only.</p>
+<p><strong>Before starting LTF</strong>, configure the tap rules for GRP1, GRP2 and GRP3. The live dashboard uses the saved rule for the selected ride mode. Set <strong>LTF wave ride speed threshold after tap (km/h)</strong> in FM Settings or FM-settings.json. The controls below preview changes without saving them.</p>
 <nav class="op-shortcut" aria-label="Preview group defaults">
 <a href="#GRP1-NS02-M5" id="GRP1-NS02-M5" data-group-link="GRP1">GRP1 · Opposite</a>
 <a href="#GRP2-NS02-X" id="GRP2-NS02-X" data-group-link="GRP2">GRP2 · Same direction</a>
@@ -1209,7 +1224,7 @@ CW starts on the North Groyne at 11 o’clock. ACW starts on the South Groyne at
 </nav>
 <p class="op-shortcut"><a id="opp-open-x" href="#GRP1-NS02-M5">GRP1-NS02-M5 · Automatic turning point</a> <span id="opp-x-mode"></span></p>
 </header>
-<div class="speed-compare speed-config" role="group" aria-label="Test an FM 0.1.174 tap rule">
+<div class="speed-compare speed-config" role="group" aria-label="Test an FM 0.1.176 tap rule">
   <div>
     <label for="opp-mode">Before takeoff → ride pan</label>
     <select id="opp-mode">
@@ -1274,7 +1289,7 @@ CW starts on the North Groyne at 11 o’clock. ACW starts on the South Groyne at
 <p id="NS04"><strong>NS04 · Takeoff detected.</strong> The first qualifying tap-distance or <a href="#takeoff-directions">S03 speed</a> trigger opens the ride. FM checks speed first. Select an NS05 ID to try its settings above or an S05 ID for the ride pan rules.</p>
 <p><strong>GRP1</strong> defaults to <a href="#GRP1-NS02-M5">GRP1-NS02-M5</a>. From Tap, keep the most CW fix for CW → ACW or the most ACW fix for ACW → CW. Measure the return from the line through the pivot and that fix. M1–M4 remain selectable.</p>
 <p><strong>GRP2 and GRP3 share the same tap-distance tests.</strong> Both default to <a href="#GRP2-NS02-X">GRP2-NS02-X</a> or <a href="#GRP3-NS02-X">GRP3-NS02-X</a> · Most CW or ACW position. Choose either reference bearing. S uses the GPS fix furthest from the pivot and requires a closer fix. M offers movement tests M1–M4. GRP3 holds the camera heading throughout the ride.</p>
-<p><strong>S03 · Speed priority.</strong> All five speed settings default to <strong>1 · Any direction</strong>. A valid GPS step above 12 km/h can start or renew a ride in any direction, including straight towards or away from the mount pivot. Speed can open the ride before M5 detects a turn. The selected pan action stays the same.</p>
+<p><strong>S03 · Speed priority.</strong> All five speed settings default to <strong>1 · Any direction</strong>. With the factory settings, a valid GPS step above <strong>9 km/h while armed</strong> starts a ride. Without a tap or after expiry, takeoff requires over 12 km/h. Renewal always uses the normal limit. Any direction includes straight towards or away from the mount pivot. Speed can open the ride before M5 detects a turn. The selected pan action stays the same.</p>
 <ul>
 <li><a href="#GRP1-NS02-M5">GRP1 · Opposite</a> has separate settings for <strong>LTF opposite GOTOF takeoff any direction</strong> and <strong>LTF opposite HS takeoff any direction</strong>.</li>
 <li><a href="#GRP2-NS02-X">GRP2 · Same direction</a> has separate settings for <strong>LTF same GOTOF takeoff any direction</strong> and <strong>LTF same HS takeoff any direction</strong>.</li>
@@ -1302,10 +1317,10 @@ CW starts on the North Groyne at 11 o’clock. ACW starts on the South Groyne at
 </table>
 </section>
 <footer>
-<strong>Simulator only.</strong> All fixes are fresh and in range. Unmarked steps are at or below <strong>LTF wave ride speed threshold (km/h)</strong>, set to 12 here. A purple ring marks a step above it. Enter or Space toggles a focused fix. The tap itself has no preceding step in this example. <strong>CW before takeoff</strong> starts on the North Groyne at 11 o’clock. <strong>ACW before takeoff</strong> starts on the South Groyne at 7 o’clock. Switching groynes mirrors the scene. The sea stays on the left.
+<strong>Simulator only.</strong> All fixes are fresh and in range. A purple ring means the speed exceeds the limit for that step. After takeoff, later fixes use the normal renewal threshold. Preview controls leave FM-settings.json unchanged. Enter or Space toggles a focused fix. The tap itself has no preceding step in this example. <strong>CW before takeoff</strong> starts on the North Groyne at 11 o’clock. <strong>ACW before takeoff</strong> starts on the South Groyne at 7 o’clock. Switching groynes mirrors the scene. The sea stays on the left.
 <p><strong>Drag the tripod</strong> to change the viewing angle while keeping the same aim point. <strong>Drag the red line</strong> in either view to turn the camera around the pivot. Both views keep the surfer positions fixed. Dot labels show the offset from the aim. NS02-S, NS02-X, NS02-M4 and NS02-M5 measure from GPS bearings, so turning the camera alone leaves their distances unchanged.</p>
 <p>Arrow keys move the selected fix by 0.1 m, the mount by 1 m or the aim by 0.1°. Hold Shift for larger steps. Heading is clockwise from the top of the diagram. <strong>Reset camera</strong> restores the mount and heading. <strong>Reset positions</strong> restores the surfer path.</p>
-The simulator checks speed first using the highlighted setting. <a href="#NS03">Try the S03 speed simulator</a>. In the 0.1.173 comparison only opposite modes have an any-direction setting. Replay copies the path, speed marks, mount, aim and distance setting. Each simulator retains its own speed rules.
+The simulator checks speed first using the highlighted setting. <a href="#NS03">Try the S03 speed simulator</a>. In the 0.1.173 comparison only opposite modes have an any-direction setting. Replay copies the GPS speeds and path. S02 and S03 also copy both thresholds and start armed. E-CUR keeps its historical single threshold. Each card keeps its own direction settings.
 </footer>
 </article>
 <script>
@@ -1318,15 +1333,17 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
   const el = id => card.querySelector('#' + prefix + id);
   const mode = speedOnly ? card.querySelector('#speed-branch') : el('mode');
   const pathKey = () => speedOnly ? el('path').value : el('cross').checked;
+  if (current) {
+    el('tap-limit').hidden=true;
+    el('speed-title').textContent='S03 · FM 0.1.173 · One limit (km/h)';
+  }
   if (speedOnly) {
-    const speedBox = card.querySelector('.op-speed');
-    speedBox.replaceChildren(document.getElementById('speed-controls').content.cloneNode(true));
-    speedBox.removeAttribute('aria-labelledby');
-    speedBox.setAttribute('aria-label','Speed threshold and GPS step speeds');
+    el('speed-config').hidden=true;
+    [10.67,14.12,16.23].forEach((speed,i)=>el('v'+(i+1)).defaultValue=speed);
     el('help').querySelector('small').textContent = 'Drag fixes to change direction. Click P1–P3 to toggle speed.';
     el('center').textContent = 'Aim at P0';
     el('steps').setAttribute('aria-label','GPS speed decisions');
-    el('result').setAttribute('for','speed-branch speed-choice spd-phase spd-path spd-threshold spd-v1 spd-v2 spd-v3');
+    el('result').setAttribute('for','speed-branch speed-choice spd-phase spd-path spd-threshold spd-tap-threshold spd-v1 spd-v2 spd-v3');
     el('cross').closest('label').remove();
   }
   // Signed offsets from the held aim, in tenths of a metre. CW is positive.
@@ -1601,6 +1618,16 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
   }
   // The S03 check uses successive bearings. The tap test can use a different reference.
   const fast = [false,false,false,false];
+  const limits = [0,0,0,0];
+  const speedInputs = [1,2,3].map(i=>el('v'+i));
+  const speedAt = i => i ? Number(speedInputs[i-1].value) : 0;
+  const speedLimit = armed => Number(el(armed && !current ? 'tap-threshold' : 'threshold').value);
+  function checkSpeed(i,armed) {
+    limits[i]=speedLimit(armed);
+    fast[i]=i>0 && speedAt(i)>limits[i];
+    return fast[i];
+  }
+  const speedText = i => speedAt(i)+(fast[i]?' > ':speedAt(i)===limits[i]?' = ':' < ')+limits[i]+' km/h';
   const speedButtons = [...el('speed-buttons').querySelectorAll('button')];
   const speedConfig = el('speed-config');
   function speedFlag(id, name) {
@@ -1638,9 +1665,8 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
       label.classList.toggle('op-active',pan === key);
       label.querySelector('b').hidden = pan !== key;
     }
-    el('speed-rule').textContent = any ? 'Start and renew · Any direction' :
-      'Start · ' + before + '   /   Renew · ' + ride;
-    el('speed-clear').disabled = !fast.some(Boolean);
+    el('speed-rule').textContent = 'While armed, start above '+speedLimit(true)+' km/h. Renew above '+speedLimit(false)+
+      ' km/h. '+(any ? 'Any direction qualifies.' : 'Start on '+before+'. Renew on '+ride+'.');
     return checkDirections(before,ride,bearings,any);
   }
   function checkDirections(before,ride,bearings,any) {
@@ -1655,16 +1681,13 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
   }
   function toggleSpeed(i) {
     if (i < 1 || i >= fast.length) return;
-    if (speedOnly) {
-      const input = el('v'+i);
-      const threshold = Number(el('threshold').value);
-      if (fast[i]) {
-        input.dataset.high = input.value;
-        input.value = threshold;
-      } else {
-        input.value = Number(input.dataset.high)>threshold ? input.dataset.high : +(threshold+2).toFixed(6);
-      }
-    } else fast[i] = !fast[i];
+    const input = el('v'+i);
+    if (fast[i]) {
+      input.dataset.high=input.value;
+      input.value=0;
+    } else {
+      input.value=Number(input.dataset.high)>limits[i] ? input.dataset.high : +(limits[i]+2).toFixed(6);
+    }
     selected = i;
     render();
   }
@@ -1741,17 +1764,14 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
     }
     return test;
   }
-  const speedInputs = speedOnly ? [1,2,3].map(i=>el('v'+i)) : [];
-  if (speedOnly) {
-    const fields=[el('threshold'),...speedInputs];
-    fields.forEach(input=>input.addEventListener('input',()=>{
-      if (input.value && input.validity.valid) render();
-    }));
-    el('restore').onclick=()=>{
-      fields.forEach(input=>{input.value=input.defaultValue;delete input.dataset.high;});
-      render();
-    };
-  }
+  const fields=[el('threshold'),el('tap-threshold'),...speedInputs];
+  fields.forEach(input=>input.addEventListener('input',()=>{
+    if (input.value && input.validity.valid) render();
+  }));
+  el('restore').onclick=()=>{
+    fields.forEach(input=>{input.value=input.defaultValue;delete input.dataset.high;});
+    render();
+  };
   // Positions are schematic. FM receives ground speed separately from GPS coordinates.
   function speedPath(key) {
     const radial=key==='in'||key==='out';
@@ -1768,7 +1788,7 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
   }
   function renderSpeed({before,ride,pan,group}) {
     const already=el('phase').value==='ride';
-    const threshold=Number(el('threshold').value);
+    const armed=el('phase').value==='armed';
     const any=card.querySelector('#speed-choice').value==='1';
     points=(paths.get(pathKey()) || speedPath(pathKey())).map(reflect);
     const {bearings}=measure();
@@ -1785,31 +1805,32 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
       else a.removeAttribute('aria-current');
     }
     el('lead').textContent='Arrows show GPS movement from the previous fix';
-    el('speed-rule').textContent='Speed must exceed '+threshold+' km/h. '+(any ?
+    el('speed-rule').textContent=(already ? 'Renew above '+speedLimit(false)+' km/h. ' :
+      'Start above '+speedLimit(armed)+' km/h. Renew above '+speedLimit(false)+' km/h. ')+(any ?
       'Any direction can start or renew a ride.' : 'Start on '+before+'. Renew on '+ride+'. Straight in or out fails both checks.');
     points.forEach((point,i)=>{
       const name=names[i], step=steps[i];
-      const kmh=i ? Number(speedInputs[i-1].value) : 0;
-      fast[i]=i>0 && kmh>threshold;
+      checkSpeed(i,armed && !active);
       const match=i && (active ? step.renews : step.opens);
       const passes=fast[i] && match;
-      const verdict=!i ? (already?'S05 open':'Waiting') :
+      const verdict=!i ? (already?'S05 open':armed?'S02 armed':'Waiting') :
         active ? (passes?'Renewed':'No renewal') : (passes?'Takeoff':'Wait');
       const status=!i ? 'later' : passes ? 'go' : 'wait';
       const text=speedLabels[i];
       let reason='Previous GPS fix';
       if (i) {
         const need=active?ride:before;
-        const decision=!fast[i] ? (kmh===threshold?'equals threshold':'below threshold') :
+        const decision=!fast[i] ? (speedAt(i)===limits[i]?'equals threshold':'below threshold') :
           !match ? 'need '+need : any ? 'any direction' : need+' matches';
-        reason=step.direction+' · '+kmh+' km/h · '+decision;
+        reason=step.direction+' · '+speedText(i)+' · '+decision;
         const btn=speedButtons[i-1];
         btn.setAttribute('aria-pressed',fast[i]);
         btn.querySelector('b').textContent=text;
+        btn.querySelector('span').textContent=speedText(i);
         const outcome=btn.querySelector('.op-outcome');
         outcome.textContent=verdict;
         outcome.className='op-outcome op-'+status;
-        btn.title=(fast[i] ? 'Set speed to the threshold for ' : 'Set speed above the threshold for ')+names[i-1]+' → '+name;
+        btn.title=(fast[i] ? 'Clear speed for ' : 'Set speed above the threshold for ')+names[i-1]+' → '+name;
         btn.setAttribute('aria-label',name+' · '+reason+' · '+verdict+'. '+btn.title);
         if (passes) {
           if (active) renewed.push(name);
@@ -1842,7 +1863,7 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
       'S05 selects '+ride+' '+pan+'.';
     el('start').textContent=already ? 'Every step checks whether to renew the ride. '+panText :
       opened ? names[opened-1]+' → '+names[opened]+' is the first qualifying step. S04 opens the ride. '+panText :
-      'No step passed both speed and direction. If a tap is armed, FM also checks S02 on each rejected step.';
+      'No step passed both speed and direction.'+(armed?' Try S02 to include tap distance.':'');
     const result=el('result');
     result.className='op-result op-'+(renewed.length || opened ? 'go' : already ? 'later' : 'wait');
     const action=document.createElement('strong');
@@ -1910,7 +1931,13 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
       extremeLine ? evaluateExtreme(bearings,extreme,threshold,closerOnly) :
       movementSteps(test,sign,threshold,closerOnly,sideways);
     const speed = speedSteps(config,bearings);
-    const firstFast = speed.findIndex((step,i)=>fast[i] && step.opens);
+    // The first qualifying fix consumes the tap. Later steps use the normal renewal threshold.
+    let firstFast=0, active=false;
+    for (let i=1;i<=3;i++) {
+      if (checkSpeed(i,!active) && !active && speed[i].opens) firstFast=i;
+      if (firstFast || live.trigger===i) active=true;
+    }
+    el('speed-clear').disabled=speedInputs.every(input=>Number(input.value)===0);
     const bySpeed = firstFast>0 && (!live.trigger || firstFast<=live.trigger);
     const trigger = bySpeed ? firstFast : live.trigger;
     const hasMarks = fast.some(Boolean);
@@ -1948,7 +1975,7 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
       savedLine ? 'At least ' + fmt(threshold) + ' ' + before + ' of the saved line and closer to the pivot' : rules[test];
     el('start').textContent = bySpeed
       ? names[trigger-1] + ' → ' + names[trigger] + ' · ' + speed[trigger].direction +
-        ' above 12 km/h. ' + (speed[trigger].direction === before ? 'The step matches the pre-takeoff direction. ' :
+        ' · ' + speedText(trigger) + '. ' + (speed[trigger].direction === before ? 'The step matches the pre-takeoff direction. ' :
         'The any-direction setting accepts this step. ') + 'Speed takes priority. The tap-distance and range tests are skipped at this fix.'
       : automatic
       ? names[turn] + ' has the most ' + before + ' bearing from the pivot since Tap. ' +
@@ -1987,19 +2014,19 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
         const button = speedButtons[i-1];
         button.setAttribute('aria-pressed',fast[i]);
         button.querySelector('b').textContent = id + ' · ' + speed[i].direction;
-        button.querySelector('span').textContent = fast[i] ? '> 12 km/h' : '≤ 12 km/h';
+        button.querySelector('span').textContent = speedText(i);
         const outcome = button.querySelector('.op-outcome');
         outcome.textContent = trigger===i && !speedOpen ? 'Tap takeoff' :
-          speedResult || (later ? 'Ride open' : 'Wait');
+          speedResult || (later ? 'No renewal' : 'Wait');
         outcome.className = 'op-outcome ' + (trigger===i || (later && fast[i] && speed[i].renews) ?
           'op-go' : fast[i] ? 'op-wait' : 'op-later');
-        button.title = (fast[i] ? 'Clear speed above 12 km/h for ' : 'Mark speed above 12 km/h for ') + names[i-1] + ' → ' + id;
+        button.title = (fast[i] ? 'Clear speed for ' : 'Set speed above '+limits[i]+' km/h for ') + names[i-1] + ' → ' + id;
       }
       const status = later ? 'later' : (i > 0 && trigger === i) ? 'go' : 'wait';
       const [cx,cy] = points[i];
       const {group,dot,label} = handles[i];
       drawFix(i,status,labels[i],id+' · '+pos(offset),id + (i === turn ? ', ' + turnTitle : '') + ', ' + pos(offset) + ', range ' + fmt(ranges[i]) +
-        (i ? ', step ' + speed[i].direction + (fast[i] ? ', above 12 km/h, ' + speedResult : ', at or below 12 km/h') : ''),turn);
+        (i ? ', step ' + speed[i].direction + ', ' + speedText(i) + ', ' + speedResult : ''),turn);
       if (i === turn) {
         const [lx,ly] = labels[i], mid = ly-6;
         const lineEnd = [clamp(cx,lx-84,lx+84),clamp(cy,mid-23,mid+23)];
@@ -2056,12 +2083,13 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
         if (Math.abs(shoreward) >= 0.005) range.textContent += ' · ' + Math.abs(shoreward).toFixed(2) +
           (shoreward > 0 ? ' m towards shore' : ' m seaward');
       }
-      if (fast[i]) {
+      if (i && speedAt(i)>0) {
         const note = document.createElement('small');
         note.className = 'op-fast-note';
-        const mismatch = !later && !speedOpen ? ' · need ' + before :
+        const mismatch = !fast[i] ? '' : !later && !speedOpen ? ' · need ' + before :
           later && !speed[i].renews ? ' · need ' + ride : '';
-        note.textContent = names[i-1] + ' → ' + id + ' · ' + speed[i].direction + ' > 12 km/h · ' + speedResult + mismatch;
+        note.textContent = names[i-1] + ' → ' + id + ' · ' + speed[i].direction + ' · ' + speedText(i) + ' · ' +
+          (speedResult || (later ? 'No renewal' : 'Check tap distance')) + mismatch;
         detail.prepend(note);
       }
       detail.append(range);
@@ -2200,7 +2228,7 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
   el('center').addEventListener('click',()=>turnTo(toSite(reflect(points[0]))));
   speedButtons.forEach(button=>button.addEventListener('click',()=>toggleSpeed(Number(button.dataset.fast))));
   el('speed-clear').addEventListener('click',()=>{
-    if (speedOnly) for (const input of speedInputs) input.value = 0;
+    for (const input of speedInputs) { input.value = 0; delete input.dataset.high; }
     fast.fill(false);
     render();
   });
@@ -2211,9 +2239,9 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
     render();
   });
   card.addEventListener('change', e => {
+    if (e.target.type==='number' && (!e.target.value || !e.target.validity.valid)) e.target.value=e.target.defaultValue;
     if (speedOnly) {
       if (e.target===el('path') || e.target===mode) selected=-1;
-      if (e.target.type==='number' && (!e.target.value || !e.target.validity.valid)) e.target.value=e.target.defaultValue;
       render();
       return;
     }
@@ -2231,22 +2259,25 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
   return {
     copyTo(other) {
       other.load(mode.value,speedOnly ? null : el('limit').value,!speedOnly && el('cross').checked,
-        points.map(reflect),camera.slice(),target.slice(),fast.slice());
+        points.map(reflect),camera.slice(),target.slice(),speedInputs.map(input=>input.value),
+        current ? null : [speedLimit(true),speedLimit(false)]);
     },
-    load(id,limit,cross,positions,pivot,aimPoint,marks) {
-      fast.splice(0,fast.length,...marks);
+    load(id,limit,cross,positions,pivot,aimPoint,speeds,thresholds) {
+      speedInputs.forEach((input,i)=>{ input.value=speeds[i]; delete input.dataset.high; });
+      if (thresholds && !current) {
+        el('tap-threshold').value=thresholds[0];
+        el('threshold').value=thresholds[1];
+      }
       // Both cards replay the same numbered mode with their own rule IDs.
       mode.value=(current || speedOnly ? '' : 'N')+id.replace(/^N/,'');
       if (speedOnly) {
-        el('phase').value='open';
+        el('phase').value='armed';
         el('path').querySelector('[value="copy"]').hidden=false;
         el('path').value='copy';
         paths.set('copy',positions);
         camera=pivot;
         target=aimPoint;
         selected=-1;
-        const limitKmh=Number(el('threshold').value);
-        speedInputs.forEach((input,i)=>input.value=marks[i+1] ? +(limitKmh+2).toFixed(6) : limitKmh);
         mode.dispatchEvent(new Event('change',{bubbles:true}));
         location.hash='NS03';
         return;
@@ -2345,11 +2376,11 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 </script>
 <section class="takeoff-directions" id="takeoff-directions" aria-labelledby="takeoff-directions-heading">
 <h2 id="takeoff-directions-heading"><a href="#speed-to-takeoff">S03</a> · Speed-triggered takeoff</h2>
-<p>FM checks <strong>GPS ground speed</strong> first, with or without a tap. If S03 passes, S04 opens the ride. If it fails while armed, <a href="#NS02">S02 can still trigger on that fix</a>.</p>
+<p>FM checks <strong>GPS ground speed</strong> first. Choose <strong>S02 · Tap armed</strong> at P0 to see 10.67 km/h open a ride. In normal tracking the same step falls below 12 km/h. If S03 passes, S04 opens the ride. If it fails while armed, <a href="#NS02">S02 can still trigger on that fix</a>.</p>
 <article id="speed-simulator" class="tap-simulator" aria-labelledby="NS03">
 <header>
-<h3 id="NS03"><span class="op-live">FM 0.1.174</span> <a href="#NS03">S03</a> · Speed takeoff and renewal for all ten ride modes</h3>
-<p>Start at P0. Each step uses the change in GPS bearing from the <strong>mount pivot</strong>. Rotating the red camera aim alone leaves the result unchanged.</p>
+<h3 id="NS03"><span class="op-live">FM 0.1.176</span> <a href="#NS03">S03</a> · Speed takeoff and renewal for all ten ride modes</h3>
+<p>In FM Settings, the <a href="#armed-speed">after-tap threshold</a> sits directly below the normal wave ride speed threshold. Each step uses the change in GPS bearing from the <strong>mount pivot</strong>. Rotating the red camera aim alone leaves the result unchanged.</p>
 <nav class="op-shortcut" aria-label="Choose a speed rule group">
 <a id="GRP1-NS03" href="#GRP1-NS03" data-speed-group="GRP1">GRP1 · Opposite</a>
 <a id="GRP2-NS03" href="#GRP2-NS03" data-speed-group="GRP2">GRP2 · Same direction</a>
@@ -2389,7 +2420,8 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
   <div>
     <label for="spd-phase">Stage at P0</label>
     <select id="spd-phase">
-      <option value="open">Before takeoff · Start, then renew</option>
+      <option value="open">No tap or tap expired · Normal speed</option>
+      <option value="armed">S02 · Tap armed · After-tap speed</option>
       <option value="ride">S05 · Ride open · Renewal only</option>
     </select>
   </div>
@@ -2404,28 +2436,6 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
     </select>
   </div>
 </div>
-<template id="speed-controls">
-  <div>
-    <div class="op-speed-head">
-      <label for="spd-threshold">LTF wave ride speed threshold (km/h)</label>
-      <button type="button" id="spd-restore">Reset speeds</button>
-    </div>
-    <input type="number" id="spd-threshold" min="0" step="any" value="12">
-    <small id="spd-speed-rule"></small>
-    <small>Click a dot or its button to toggle above the threshold. Edit the speeds below the buttons for an exact test.</small>
-  </div>
-  <div>
-    <div class="op-speed-head"><b>GPS speed at each fix (km/h)</b><button type="button" id="spd-speed-clear">Clear speeds</button></div>
-    <div class="op-speed-buttons" id="spd-speed-buttons" role="group" aria-label="Speed on arrival at each fix">
-      <div><button type="button" data-fast="1" aria-pressed="false"><b>P1</b><span class="op-outcome"></span></button>
-      <input type="number" min="0" step="any" aria-label="P1 ground speed in km/h" id="spd-v1" value="10.67"></div>
-      <div><button type="button" data-fast="2" aria-pressed="false"><b>P2</b><span class="op-outcome"></span></button>
-      <input type="number" min="0" step="any" aria-label="P2 ground speed in km/h" id="spd-v2" value="14.12"></div>
-      <div><button type="button" data-fast="3" aria-pressed="false"><b>P3</b><span class="op-outcome"></span></button>
-      <input type="number" min="0" step="any" aria-label="P3 ground speed in km/h" id="spd-v3" value="16.23"></div>
-    </div>
-  </div>
-</template>
 <div class="op-replay">
   <a href="#speed-to-takeoff">S03 · Speed rules</a>
   <a href="#NS05">S05 · All ride modes</a>
@@ -2434,14 +2444,14 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <footer>
 <strong>Speed only.</strong> All four fixes are usable and in range. P0 supplies the first bearing. Bearings run clockwise from the top of the map. Purple rings mark speeds above the threshold. Green means takeoff or renewal. Red means that step failed the speed check. A failed renewal leaves the current ride deadline in place.
 <p>Drag a fix or its label to change the path. Drag the tripod to change the bearings. Arrow keys move the selected control. The default speeds come from D-Bah fixes #4644–#4646. The positions are illustrative. GPS speeds are independent of the spacing in the drawing.</p>
-<strong>Simulator only.</strong> The two directions of each pair share one speed setting. S02 and S03 keep separate settings. Replay copies the mode, positions, aim and above-threshold marks. P0 becomes the tap in S02.
+<strong>Simulator only.</strong> The two directions of each pair share one speed setting. S02 and S03 keep separate settings. Replay copies the mode, positions, aim, GPS speeds and both thresholds. P0 becomes the tap in S02. Each card keeps its own direction settings.
 </footer>
 </article>
 </section>
 <section class="takeoff-directions" id="tap-expiry-speed" aria-labelledby="tap-transition-title">
 <h2 id="tap-transition-title">Tap armed — timing and transitions</h2>
 <p><a href="#tap-T1"><strong>T1</strong></a> uses the Run 1 settings. The <a href="#TAP-01">LTF snap on burst hold (s)</a> ends at 6 s. The <a href="#TAP-01">LTF tap armed duration (s)</a> expires at 30 s, when S01 resumes GOTOF.</p>
-<p><a href="#tap-T2"><strong>T2</strong></a> shows speed triggering takeoff before the surfer reaches the <a href="#tap-distance-choice">S02 tap distance</a>. This example always uses <a href="#S05-09">S05-09</a> with <a href="#speed-to-takeoff">LTF opposite GOTOF takeoff any direction</a> set to 1 and <strong>LTF wave ride speed threshold (km/h)</strong> set to 12.</p>
+<p><a href="#tap-T2"><strong>T2</strong></a> shows speed triggering takeoff before the surfer reaches the <a href="#tap-distance-choice">S02 tap distance</a>. This example always uses <a href="#S05-09">S05-09</a> with <a href="#speed-to-takeoff">LTF opposite GOTOF takeoff any direction</a> set to 1 and <strong>LTF wave ride speed threshold after tap (km/h)</strong> set to 9.</p>
 <div class="takeoff-views tap-pair">
 <figure id="tap-T1" data-case="T1">
 <figcaption>T1 · S02 → S01 · Burst ends before arming expires<span class="surf-scenario">[Tap and abandon the wave]</span></figcaption>
@@ -2510,9 +2520,9 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <path class="tap-boundary" d="M305 280h43"/>
 <text x="360" y="286" fill="var(--limit)" data-limit-label="">1.0 m CW</text>
 </svg>
-<div class="tap-verdict"><b class="no">T2-01 · Red · Wait</b><span><b data-side-test="0.20">0.20 m CW falls short of the 1.0 m threshold.</b> Range drops from 180 to 179 m, but 7.3 km/h is below 12 km/h.</span>
-<strong class="yes">T2-02 · Green · Speed takeoff</strong><span>Range drops from 179 to 177 m. The offset stays at 0.20 m CW. At <b>14.4 km/h</b> the <a href="#SPEED-GO">any-direction speed trigger</a> opens the ride because speed exceeds 12 km/h.</span></div>
-<div class="surf-check caution"><strong>⚠ Limitation</strong> If you stay near the line and never exceed 12 km/h, FM can miss the ride.</div>
+<div class="tap-verdict"><b class="no">T2-01 · Red · Wait</b><span><b data-side-test="0.20">0.20 m CW falls short of the 1.0 m threshold.</b> Range drops from 180 to 179 m, but 7.3 km/h is below the armed limit of 9 km/h.</span>
+<strong class="yes">T2-02 · Green · Speed takeoff</strong><span>Range drops from 179 to 177 m. The offset stays at 0.20 m CW. At <b>14.4 km/h</b> the <a href="#SPEED-GO">any-direction speed trigger</a> opens the ride above 9 km/h. This fix also exceeds 12 km/h, so it enables early cancellation.</span></div>
+<div class="surf-check caution"><strong>⚠ Limitation</strong> If you stay near the line and never exceed 9 km/h while armed, FM can miss the ride.</div>
 </figure>
 </div>
 </section>
@@ -2571,7 +2581,7 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <p>In the <a href="#intro-rules">S00 intro</a>, every combination below starts with zero lead. The first S01 column applies only if normal tracking occurs before takeoff. A direct tap or speed takeoff from S00 skips that column. The amber column shows the <a href="#post-ride">S06</a> at its 30 s default. The final column applies when S01 resumes. With S06 disabled, go directly to that column.</p>
 <p>Start by selecting the takeoff direction, the pan mode after takeoff (including <a href="#gotof-ride-direction">ride direction for GOTOF</a>), and the two lead switches. These examples use <strong>LTF lead distance (m) = 15</strong> and keep those selections for one ride. “15 m CW” means the aim target is offset 15 m on the clockwise side of the surfer as seen from the mount. “On surfer” means zero offset.</p>
 <p><strong>Example · CW → HS ACW, both leads ON.</strong> In <a href="#normal-tracking">S01</a>, GOTOF aims 15 m CW of the surfer. If you tap, <a href="#tap-ref-movement">S02</a> stops pan and waits for takeoff. A qualifying <a href="#speed-to-takeoff">S03 speed fix</a> can also trigger takeoff. At <a href="#ltf-pan-after-takeoff">S04</a>, FM selects the ride action. In <a href="#S05-03">S05-03</a>, HS pans ACW with the target 15 m ACW of the surfer. When the <a href="#RIDE-04">ride ends</a>, S06 aims directly at the surfer. After 30 s without a tap or another takeoff, S01 restores 15 m CW lead.</p>
-<p>Both lead switches can be selected independently in FM 0.1.174. See <a href="#ltf-lead-combinations">lead settings</a>. For GOTOF, the ride column shows the normal ride target. During a <a href="#gotof-hold-cycle">tap hold</a>, the mount keeps its heading and uses the reset setting until reversal.</p>
+<p>Both lead switches can be selected independently in FM 0.1.176. See <a href="#ltf-lead-combinations">lead settings</a>. For GOTOF, the ride column shows the normal ride target. During a <a href="#gotof-hold-cycle">tap hold</a>, the mount keeps its heading and uses the reset setting until reversal.</p>
 <table class="lead-examples" aria-labelledby="pan-lead-examples"><thead><tr><th scope="col">Lead before</th><th scope="col">Lead after</th><th scope="col">S01 · Before takeoff</th><th scope="col">S05 · During ride</th><th scope="col">S06 · Up to 30 s</th><th scope="col">S01 · On return</th></tr></thead>
 <tbody><tr class="example-branch"><th scope="rowgroup" colspan="6"><a class="row-id" href="#S05-01">S05-01</a> · CW before takeoff → HS CW during the ride</th></tr>
 <tr id="EX-S05-01-ON-ON"><td data-label="Lead before">ON</td><td data-label="Lead after">ON</td><td data-label="S01 · Before takeoff">15 m CW</td><td data-label="S05 · Ride">15 m CW</td><td data-label="S06 · Up to 30 s">0 m</td><td data-label="S01 · On return">15 m CW</td></tr>
@@ -2647,16 +2657,16 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <tr id="TAP-01"><td><a class="row-id" href="#TAP-01">TAP-01</a></td><th scope="row" data-label="Condition and display setting label">Single or double Heltec tap, at any speed. <code>LTF tap armed duration (s) = 5</code> <code>LTF snap on burst hold (s) = 6</code></th><td data-label="Takeoff / pan action">Arm takeoff detection. Request Stop for any active pan, even in the chosen direction. Hold GOTOF.</td><td data-label="Triggers burst?">Request SNAP ON immediately, even during NOFIX. The tap hold is 6 s.</td></tr>
 <tr id="TAP-REF"><td><a class="row-id" href="#TAP-REF">TAP-REF</a></td><th scope="row" data-label="Condition and display setting label">Armed. A usable fix updates the reference for the <a href="#NS05">active tap rule</a>. <code>LTF GPS max age (ms) = 2000</code> <a href="#tap-ref-movement">See Note #1</a></th><td data-label="Takeoff / pan action">M5 and X update the extreme bearing. S updates the maximum range from the pivot. The original tap stays separate.</td><td data-label="Triggers burst?">The tap hold runs on its own timer.</td></tr>
 <tr id="TAP-02"><td><a class="row-id" href="#TAP-02">TAP-02</a></td><th scope="row" data-label="Condition and display setting label">Armed. The active test reaches <code>LTF tap takeoff distance (m) = 1.0</code> and its range rule passes. R1 accepts any range. R2 requires a closer fix.</th><td data-label="Takeoff / pan action">Detect takeoff and open the ride window. Apply the <a href="#ltf-pan-after-takeoff">selected pan action</a>.</td><td data-label="Triggers burst?">Start the ride burst. If the tap burst is still active, keep the same shutter press.</td></tr>
-<tr id="TAP-03"><td><a class="row-id" href="#TAP-03">TAP-03</a></td><th scope="row" data-label="Condition and display setting label">Armed. Ground speed meets the active direction rule and exceeds <code>LTF wave ride speed threshold (km/h) = 12</code> before the tap takeoff distance is reached.</th><td data-label="Takeoff / pan action">Detect takeoff under the <a href="#speed-to-takeoff">speed rules</a>. Open the ride window and apply the <a href="#ltf-pan-after-takeoff">selected pan action</a>.</td><td data-label="Triggers burst?">Start the ride burst or continue the active press.</td></tr>
+<tr id="TAP-03"><td><a class="row-id" href="#TAP-03">TAP-03</a></td><th scope="row" data-label="Condition and display setting label">Armed. Ground speed meets the active direction rule and exceeds <code>LTF wave ride speed threshold after tap (km/h) = 9</code>. Speed takes priority even if distance qualifies on the same fix.</th><td data-label="Takeoff / pan action">Detect takeoff under the <a href="#speed-to-takeoff">speed rules</a>. Open the ride window and apply the <a href="#ltf-pan-after-takeoff">selected pan action</a>.</td><td data-label="Triggers burst?">Start the ride burst or continue the active press.</td></tr>
 <tr id="TAP-04"><td><a class="row-id" href="#TAP-04">TAP-04</a></td><th scope="row" data-label="Condition and display setting label">Armed timer expires before either trigger.</th><td data-label="Takeoff / pan action">Clear the tap reference. Resume GOTOF in S01. Any cancelled S06 timer stays cancelled. Normal speed takeoff remains available.</td><td data-label="Triggers burst?">Expiry does not release the shutter. Each active hold ends on its own timer.</td></tr>
 </tbody></table></section>
 <section aria-labelledby="tap-ref-movement"><h2 id="tap-ref-movement">S02 · LTF Tap-to-Takeoff Rules</h2>
-<p><strong>FM 0.1.174</strong> uses <a href="#NS05">M5 or X by default</a>. The following examples apply to the optional <strong>S rule</strong> in GRP2 and GRP3 and to FM 0.1.173.</p>
-<p><a href="#tap-current">E-CUR · FM 0.1.173 simulator</a> &nbsp; <a href="#tap-takeoff-diagrams">S rule · FM 0.1.173 E cards</a> &nbsp; <a href="#NS02">NS02 · FM 0.1.174 GRP1, GRP2 and GRP3 rules</a></p>
+<p><strong>FM 0.1.176</strong> uses <a href="#NS05">M5 or X by default</a>. The following examples apply to the optional <strong>S rule</strong> in GRP2 and GRP3 and to FM 0.1.173.</p>
+<p><a href="#tap-current">E-CUR · FM 0.1.173 simulator</a> &nbsp; <a href="#tap-takeoff-diagrams">S rule · FM 0.1.173 E cards</a> &nbsp; <a href="#NS02">NS02 · FM 0.1.176 GRP1, GRP2 and GRP3 rules</a></p>
 <p>For a camera aimed nearly along the shoreline, the paddle to the peak can take the surfer farther from the mount. Compare range with the previous usable fix to tell whether the surfer is coming back. Measure sideways movement from the line joining the pivot to the furthest saved surfer fix. The camera aim line plays no part in either check.</p>
 <table aria-labelledby="tap-ref-movement"><thead><tr><th colspan="4">CW is the selected before-takeoff direction in these examples. The same rules apply whether the camera is aimed ahead of the surfer or behind them.</th></tr><tr><th scope="col">ID</th><th scope="col">Condition</th><th scope="col">FM action</th><th scope="col">Surfing example (CW before takeoff)</th></tr></thead><tbody>
 <tr id="REF-TAP"><td><a class="row-id" href="#REF-TAP">REF-TAP</a></td><th scope="row" data-label="Condition">Single or double tap before takeoff</th><td data-label="FM action">Request pan Stop and SNAP ON immediately. Arm takeoff detection and save the latest usable surfer fix. If needed, use the first usable fix while armed. A distinct new tap while armed resets both the reference and the timer.</td><td data-label="Surfing example (CW before takeoff)">You tap in the lineup. In the field example, the first reference would be #6229 at 125.33 m from the mount pivot.</td></tr>
-<tr id="REF-SPEED"><td><a class="row-id" href="#REF-SPEED">REF-SPEED</a></td><th scope="row" data-label="Condition">Ground speed above 12 km/h qualifying under the active speed rule</th><td data-label="FM action">This independent speed trigger can open the ride before the distance test, including on an outward fix. Detect takeoff under the <a href="#speed-to-takeoff">speed rules</a> and start or continue the ride burst.</td><td data-label="Surfing example (CW before takeoff)">A fix at 13 km/h with CW movement can trigger takeoff even before you have moved 1.0 m CW from the reference.</td></tr>
+<tr id="REF-SPEED"><td><a class="row-id" href="#REF-SPEED">REF-SPEED</a></td><th scope="row" data-label="Condition">Armed speed above 9 km/h in FM 0.1.176 (12 km/h in the historical example), with a qualifying direction</th><td data-label="FM action">This independent speed trigger can open the ride before the distance test, including on an outward fix. Detect takeoff under the <a href="#speed-to-takeoff">speed rules</a> and start or continue the ride burst.</td><td data-label="Surfing example (CW before takeoff)">A fix at 13 km/h with CW movement can trigger takeoff even before you have moved 1.0 m CW from the reference.</td></tr>
 <tr id="REF-UPDATE"><td><a class="row-id" href="#REF-UPDATE">REF-UPDATE</a></td><th scope="row" data-label="Condition">New fix is farther from the physical mount pivot than the saved furthest fix</th><td data-label="FM action">Save the new fix as the furthest reference, whether the surfer moved CW or ACW. Stay armed on the distance trigger. Equal range keeps the existing reference.</td><td data-label="Surfing example (CW before takeoff)">You zigzag out to the peak. Fix #6234 reaches 125.43 m and is 1.48 m CW of the previous reference. Save #6234 and wait. Later, #6243 sets a new maximum at 131.36 m.</td></tr>
 <tr id="REF-WAIT"><td><a class="row-id" href="#REF-WAIT">REF-WAIT</a></td><th scope="row" data-label="Condition">No inward movement since the previous usable fix, or inward movement with less than 1.0 m sideways in the selected direction</th><td data-label="FM action">If no new maximum was reached, keep the furthest reference and wait. This includes an outward zigzag that stays inside the saved maximum.</td><td data-label="Surfing example (CW before takeoff)">You start coming back. Fix #6244 is 130.57 m from the pivot, but it moved ACW from #6243. With CW selected, keep #6243 and wait.</td></tr>
 <tr id="REF-START"><td><a class="row-id" href="#REF-START">REF-START</a></td><th scope="row" data-label="Condition">Closer to the pivot than the previous usable fix AND at least 1.0 m sideways in the selected direction from the furthest reference line</th><td data-label="FM action">Detect takeoff, open the ride window and apply the <a href="#ltf-pan-after-takeoff">selected pan action</a>. Start or continue the ride burst.</td><td data-label="Surfing example (CW before takeoff)">Suppose you keep coming closer to the pivot. At 0.4 m CW from the saved peak line, wait. Another 0.7 m CW makes 1.1 m in total and detects takeoff.</td></tr>
@@ -2671,13 +2681,14 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 </section>
 <section aria-labelledby="speed-to-takeoff"><h2 id="speed-to-takeoff">S03 · LTF Speed-to-Takeoff Rules</h2>
 <p><a href="#NS03">Try all ten ride modes in the S03 simulator</a></p>
-<p>Use fresh, accepted GPS steps between in-range fixes. Compare ground speed with <strong>LTF wave ride speed threshold (km/h)</strong> (default 12). The active pan branch determines which speed rule applies. FM checks speed before tap distance.</p>
+<p>Use fresh, accepted GPS steps between in-range fixes. While S02 is armed, compare ground speed with <a href="#armed-speed"><strong>LTF wave ride speed threshold after tap (km/h)</strong></a> (default 9). At expiry and for S00, S01, S06 and S05 renewal, use <strong>LTF wave ride speed threshold (km/h)</strong> (default 12). The speed must strictly exceed the applicable value and meet the direction rule. If speed fails while armed, FM checks tap distance on the same fix.</p>
+<p class="field-case"><strong>D-Bah · Run 1, tap 21.</strong> With M5, R1 and a 2 m tap distance, fix #10187 at 10.67 km/h opens the ride while armed. Fix #10188 at 14.12 km/h renews it and enables early cancellation. On tap 22 the corresponding fixes are #10409 and #10411. <a href="#NS03">Try the two thresholds in S03</a>.</p>
 <ul><li><strong>All five pairs</strong> have a <a href="FM-Design.html#ltf-174">JSON speed switch</a>. <strong>S05-09 and S05-10</strong> use <code>LTF opposite GOTOF takeoff any direction</code>. <strong>S05-03 and S05-04</strong> use <code>LTF opposite HS takeoff any direction</code>. Each defaults to <strong>1</strong>. Any direction can open and <a href="#RIDE-RENEW">renew</a> a ride. This includes CW, ACW and motion directly towards or away from the mount pivot.</li>
 <li><strong>0 · Directional.</strong> To open, the bearing from the mount to the surfer must turn in the selected before-takeoff direction. To renew, it must turn in the ride direction. Hold pan uses the pre-takeoff direction for both checks.</li></ul>
 <table aria-labelledby="speed-to-takeoff"><thead><tr><th scope="col">ID</th><th scope="col">GPS condition</th><th scope="col">Takeoff decision</th></tr></thead><tbody>
 <tr id="SPEED-GO"><td><a class="row-id" href="#SPEED-GO">SPEED-GO</a></td><th scope="row" data-label="GPS condition">Ground speed is above the threshold and the active rule accepts this GPS step.</th><td data-label="Takeoff decision">Takeoff detected. This works from S00, S01, S02 or S06. Speed takes priority if tap distance also qualifies on the same fix. Open the ride window and apply the <a href="#ltf-pan-after-takeoff">after-takeoff pan action</a>.</td></tr>
 <tr id="SPEED-LOW"><td><a class="row-id" href="#SPEED-LOW">SPEED-LOW</a></td><th scope="row" data-label="GPS condition">Ground speed is at or below the threshold.</th><td data-label="Takeoff decision">Continue in the current stage. While tap-armed, the separate tap-distance test can still detect takeoff.</td></tr>
-<tr id="TRACK-04"><td><a class="row-id" href="#TRACK-04">TRACK-04</a></td><th scope="row" data-label="GPS condition">Directional rule only. Speed exceeds the threshold and bearing turns opposite to the selected side.</th><td data-label="Takeoff decision">No speed takeoff. <strong>LTF opposite-ride zoom factor</strong> (default 0.7) can request a wider shot. With any direction enabled, the same step can both trigger takeoff and refresh this independent zoom timer.</td></tr>
+<tr id="TRACK-04"><td><a class="row-id" href="#TRACK-04">TRACK-04</a></td><th scope="row" data-label="GPS condition">Directional rule only. Speed exceeds the threshold and bearing turns opposite to the selected side.</th><td data-label="Takeoff decision">No speed takeoff. Above the normal wave threshold, <strong>LTF opposite-ride zoom factor</strong> (default 0.7) can request a wider shot. With any direction enabled, the same step can both trigger takeoff and refresh this independent zoom timer.</td></tr>
 <tr id="SPEED-RADIAL"><td><a class="row-id" href="#SPEED-RADIAL">SPEED-RADIAL</a></td><th scope="row" data-label="GPS condition">Directional rule only. Speed is above the threshold and the mount-to-surfer bearing stays the same.</th><td data-label="Takeoff decision">No speed takeoff. Moving straight toward or away from the pivot supplies no CW or ACW turn.</td></tr>
 <tr id="SPEED-RANGE"><td><a class="row-id" href="#SPEED-RANGE">SPEED-RANGE</a></td><th scope="row" data-label="GPS condition">The previous position was inside the minimum tracking range.</th><td data-label="Takeoff decision">Wait for an in-range GPS step. A missing usable starting position is different from travelling on a constant bearing.</td></tr>
 </tbody></table></section>
@@ -2708,8 +2719,8 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <tr id="PAN-02"><th scope="row" data-label="Config"><a class="row-id" href="#PAN-02">2</a></th><td data-label="Mount aim line relative to wave line">Diagonal to the wave line</td><td data-label="Before takeoff">CW selected</td><td data-label="After takeoff"><strong>HS · opposite direction</strong><br>Pan ACW after takeoff, even if the qualifying step was CW. <a href="#hs-pan-rules">HS settings</a>. <a href="#ride-window">When this ride mode ends</a>.<span class="pan-branch" id="S05-03"><a class="row-id" href="#S05-03">S05-03</a> · CW → ACW</span>
 <table class="speed-example">
 <caption>S05-03 example &middot; Pan after takeoff = HS opposite<br>LTF opposite HS takeoff any direction
-<span><strong>1</strong> · Any direction &nbsp; <strong>0</strong> · Directional. FM checks <a href="#SPEED-GO">speed first</a>. This setting changes only the speed test.</span></caption>
-<thead><tr><th scope="col">Stage</th><th scope="col">GPS step</th><th scope="col">Above 12 km/h</th><th scope="col">At or below 12 km/h</th><th scope="col">Tap trigger (S02)</th></tr></thead>
+<span><strong>1</strong> · Any direction &nbsp; <strong>0</strong> · Directional. FM checks <a href="#SPEED-GO">speed first</a>. Use <strong>9 km/h while armed</strong> and <strong>12 km/h without a tap or during the ride</strong> at the defaults.</span></caption>
+<thead><tr><th scope="col">Stage</th><th scope="col">GPS step</th><th scope="col">Above limit</th><th scope="col">At or below limit</th><th scope="col">Tap trigger (S02)</th></tr></thead>
 <tbody>
 <tr><th scope="rowgroup" rowspan="3">Before takeoff</th><td>CW</td><td><a href="#SPEED-GO">Both · Trigger takeoff</a></td><td rowspan="3"><a href="#SPEED-LOW">No speed takeoff</a></td>
 <td rowspan="3"><strong><a href="#GRP1-NS02-M5">M5 · CW → ACW</a></strong><br>While armed, wait for at least <strong>LTF tap takeoff distance (m)</strong> (default 1.0 m) <strong>ACW from the most CW bearing</strong> since tap. R1 allows any range. R2 requires a closer fix.</td></tr>
@@ -2741,8 +2752,8 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <tr id="PAN-03"><th scope="row" data-label="Config"><a class="row-id" href="#PAN-03">3</a></th><td data-label="Mount aim line relative to wave line">Nearly parallel to the wave line</td><td data-label="Before takeoff">CW selected</td><td data-label="After takeoff"><strong>GOTOF</strong><br>Check the <a href="#gotof-hold-cycle">tap hold</a> first. For normal ride tracking, aim at the latest usable surfer position using the <a href="#TRACK-02">GOTOF tolerance and cooldown</a>. Correct either way as needed. Use the <a href="#takeoff-handover">first-target cooldown bypass</a> on ride entry. Choose the <a href="#gotof-ride-direction">GOTOF ride direction</a>. <a href="#ride-window">When this ride mode ends</a>.<span class="pan-branch" id="S05-05"><a class="row-id" href="#S05-05">S05-05</a> · CW → CW GOTOF</span><span class="pan-branch" id="S05-06"><a class="row-id" href="#S05-06">S05-06</a> · ACW → ACW GOTOF</span><span class="pan-branch" id="S05-09"><a class="row-id" href="#S05-09">S05-09</a> · CW → ACW GOTOF</span>
 <table class="speed-example">
 <caption>S05-09 example &middot; GOTOF ride direction = Opposite<br>LTF opposite GOTOF takeoff any direction
-<span><strong>1</strong> · Any direction &nbsp; <strong>0</strong> · Directional. FM checks <a href="#SPEED-GO">speed first</a>. This setting changes only the speed test.</span></caption>
-<thead><tr><th scope="col">Stage</th><th scope="col">GPS step</th><th scope="col">Above 12 km/h</th><th scope="col">At or below 12 km/h</th><th scope="col">Tap trigger (S02)</th></tr></thead>
+<span><strong>1</strong> · Any direction &nbsp; <strong>0</strong> · Directional. FM checks <a href="#SPEED-GO">speed first</a>. Use <strong>9 km/h while armed</strong> and <strong>12 km/h without a tap or during the ride</strong> at the defaults.</span></caption>
+<thead><tr><th scope="col">Stage</th><th scope="col">GPS step</th><th scope="col">Above limit</th><th scope="col">At or below limit</th><th scope="col">Tap trigger (S02)</th></tr></thead>
 <tbody>
 <tr><th scope="rowgroup" rowspan="3">Before takeoff</th><td>CW</td><td><a href="#SPEED-GO">Both · Trigger takeoff</a></td><td rowspan="3"><a href="#SPEED-LOW">No speed takeoff</a></td>
 <td rowspan="3"><strong><a href="#GRP1-NS02-M5">M5 · CW → ACW</a></strong><br>While armed, wait for at least <strong>LTF tap takeoff distance (m)</strong> (default 1.0 m) <strong>ACW from the most CW bearing</strong> since tap. R1 allows any range. R2 requires a closer fix.</td></tr>
@@ -2831,7 +2842,7 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <p>The phone’s <a href="#TRACK-06">SNAP_ON</a> button only controls the shutter. S06 adds no recording, burst, tilt or zoom commands. <a href="LTF%20Wave%20Ride%20Logic.html#effects">See the ride-end rules</a> and <a href="FM-Design.html#ltf-post-ride-example">the +10 s tap example</a>.</p>
 </section>
 <section aria-labelledby="ltf-settings-review"><h2 id="ltf-settings-review">LTF settings by stage and pan mode</h2>
-<p><strong>FM 0.1.174.</strong> <a href="FM-Design.html#ltf-174">Tap, range, reference and speed direction settings</a> are JSON only. Missing direction switches default to 1. Set them independently before starting LTF. Changing the live pan branch selects its rule on the next fix. Lead before and after takeoff are independent.</p>
+<p><strong>FM 0.1.176.</strong> <a href="FM-Design.html#ltf-174">Per-pair tap rules, range rules, references and speed direction switches</a> are JSON only. Missing direction switches default to 1. Set them independently before starting LTF. Changing the live pan branch selects its rule on the next fix. Lead before and after takeoff are independent.</p>
 <table class="settings-audit" aria-labelledby="ltf-settings-review"><thead><tr><th scope="col">Scope</th><th scope="col">Current settings-file key</th><th scope="col">Factory default</th><th scope="col">Display label</th><th scope="col">What it controls</th></tr></thead><tbody>
 <tr><td data-label="Scope">S00</td><th scope="row" data-label="Current settings-file key">LTF intro distance (m)</th><td data-label="Factory default">50</td><td data-label="Display label">LTF intro distance (m)</td><td data-label="What it controls">Straight-line distance from the first fresh accepted surfer position. Zero skips S00.</td></tr>
 <tr><td data-label="Scope">S05</td><th scope="row" data-label="Current settings-file key">LTF end of wave ride speed threshold (km/h)</th><td data-label="Factory default">4</td><td data-label="Display label">LTF end of wave ride speed threshold (km/h)</td><td data-label="What it controls">After this ride exceeds the wave ride threshold, speeds strictly below this limit count toward an early end.</td></tr>
@@ -2839,7 +2850,8 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 <tr><td data-label="Scope">S06</td><th scope="row" data-label="Current settings-file key">LTF post wave ride no lead duration (s)</th><td data-label="Factory default">30</td><td data-label="Display label">LTF post wave ride no lead duration (s)</td><td data-label="What it controls">GOTOF with zero lead. A Heltec tap or new speed takeoff ends the timer. Zero bypasses S06.</td></tr>
 <tr><td data-label="Scope">Tap and takeoff</td><th scope="row" data-label="Current settings-file key">LTF tap takeoff distance (m)</th><td data-label="Factory default">1.0</td><td data-label="Display label">LTF tap takeoff distance (m)</td><td data-label="What it controls">S02. Minimum sideways distance using the configured tap test. R1 accepts all ranges. R2 and S require a closer fix.</td></tr>
 <tr><td data-label="Scope">Tap and takeoff</td><th scope="row" data-label="Current settings-file key">LTF tap armed duration (s)</th><td data-label="Factory default">5</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">S02. Time allowed for a qualifying fix after a tap. Expiry returns to normal tracking if takeoff has not occurred.</td></tr>
-<tr><td data-label="Scope">Takeoff and ride</td><th scope="row" data-label="Current settings-file key">LTF wave ride speed threshold (km/h)</th><td data-label="Factory default">12</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">S03 opens a ride and S05 renews it on a qualifying step strictly above the threshold.</td></tr>
+<tr><td data-label="Scope">Takeoff and ride</td><th scope="row" data-label="Current settings-file key">LTF wave ride speed threshold (km/h)</th><td data-label="Factory default">12</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Without an armed tap, S03 opens above this speed. S05 uses this limit for renewal and early end eligibility.</td></tr>
+<tr id="armed-speed"><td data-label="Scope">S02 → S03</td><th scope="row" data-label="Current settings-file key">LTF wave ride speed threshold after tap (km/h)</th><td data-label="Factory default">9</td><td data-label="Display label">Same as file key</td><td data-label="What it controls">Shared by all ten modes. Only an armed speed takeoff uses this limit. Set it equal to the normal threshold to restore a single speed limit.</td></tr>
 <tr><td data-label="Scope">S05-09 / 10</td><th scope="row" data-label="Current settings-file key">LTF opposite GOTOF takeoff any direction</th><td data-label="Factory default">1</td><td data-label="Display label">JSON only</td><td data-label="What it controls">Speed takeoff and renewal. 1 accepts any direction. 0 checks the side for each stage.</td></tr>
 <tr><td data-label="Scope">S05-03 / 04</td><th scope="row" data-label="Current settings-file key">LTF opposite HS takeoff any direction</th><td data-label="Factory default">1</td><td data-label="Display label">JSON only</td><td data-label="What it controls">Speed takeoff and renewal. 1 accepts any direction. 0 checks the side for each stage.</td></tr>
 <tr><td data-label="Scope">S05-05 / 06</td><th scope="row" data-label="Current settings-file key">LTF same GOTOF takeoff any direction</th><td data-label="Factory default">1</td><td data-label="Display label">JSON only</td><td data-label="What it controls">Speed takeoff and renewal. 1 accepts any direction. 0 checks the side for each stage.</td></tr>
@@ -2873,7 +2885,7 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 </div>
 <section id="gotof-reset-proposal" aria-labelledby="gotof-resets">
 <h2 id="gotof-resets">GOTOF hold and lead across resets</h2>
-<p><strong>FM 0.1.174 · S05-05, S05-06, S05-09 and S05-10.</strong> A tap-distance takeoff with positive lead before takeoff can preserve the existing camera heading. Taps from S00 or S06 have zero lead and skip this hold. The takeoff fix must lie between the original tap line and the actual aim line in the selected direction. Otherwise <a href="#takeoff-handover">normal ride GOTOF</a> applies immediately.</p>
+<p><strong>FM 0.1.176 · S05-05, S05-06, S05-09 and S05-10.</strong> A tap-distance takeoff with positive lead before takeoff can preserve the existing camera heading. Taps from S00 or S06 have zero lead and skip this hold. The takeoff fix must lie between the original tap line and the actual aim line in the selected direction. Otherwise <a href="#takeoff-handover">normal ride GOTOF</a> applies immediately.</p>
 <p><strong>Both values keep the initial hold.</strong> Choose the setting before starting LTF. It controls the target only on <a href="#F07">F07 resets</a>. After a confirmed reversal, the selected ride direction and <strong>LTF enable lead after takeoff</strong> control all remaining ride corrections.</p>
 <code>"LTF preserve lead across GOTOF resets": "0"</code>
 <p id="gotof-reset-example"><strong>Example · <a href="#S05-09">S05-09</a>.</strong> The surfer starts with 10 m CW lead and selects ACW GOTOF with ride lead OFF. A new fix is 2 m CW beyond the old aim line.</p>

@@ -68,6 +68,94 @@ public class LtfSetupControlsTest {
         assertEquals(main.getChildCount()-1,i+2);
     }
 
+    @Test public void afterTapSpeedSitsBelowNormalSpeedAndSavesIndependently() throws Exception {
+        var activity=Robolectric.buildActivity(MainActivity.class).create().get();
+        var service=Robolectric.buildService(FmService.class).create().get();
+        try {
+            var prefs=service.getSharedPreferences("fm",0);
+            SettingsFile.cache(prefs,FmService.DEFAULTS.clone());
+            field(service,"foreground").set(service,true);
+            field(service,"settingsLoaded").set(service,true);
+            field(activity,"service").set(activity,service);
+            render(activity);
+            var panel=(LinearLayout)field(activity,"settingsPanel").get(activity);
+            var inputs=(EditText[])field(activity,"inputs").get(activity);
+            var normal=inputs[FmService.LTF_WAVE_KMH];
+            var armed=inputs[FmService.LTF_TAP_WAVE_KMH];
+            int row=panel.indexOfChild(normal);
+            var label=(android.widget.TextView)panel.getChildAt(row+1);
+            assertEquals("LTF wave ride speed threshold after tap (km/h)",label.getText().toString());
+            assertSame(armed,panel.getChildAt(row+2));
+            assertEquals(armed.getId(),label.getLabelFor());
+            assertTrue(armed.isEnabled());
+            assertEquals("9",armed.getText().toString());
+            armed.setText("10.5");
+            armed.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            ((ExecutorService)field(service,"settingsWatcher").get(service)).submit(()->{}).get(5,TimeUnit.SECONDS);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertNull(armed.getError());
+            var saved=SettingsFile.parseDocument(SettingsFile.contents(service,prefs)).getJSONObject("settings");
+            assertEquals("10.5",saved.getString(FmService.KEYS[FmService.LTF_TAP_WAVE_KMH]));
+            assertEquals("12",saved.getString(FmService.KEYS[FmService.LTF_WAVE_KMH]));
+        } finally {
+            service.onDestroy();
+        }
+    }
+
+    @Test public void ltfEditKeepsHiddenTrackingAndNetworkValuesAndDiscoveryStillSaves() throws Exception {
+        var activity=Robolectric.buildActivity(MainActivity.class).create().get();
+        var service=Robolectric.buildService(FmService.class).create().get();
+        try {
+            var prefs=service.getSharedPreferences("fm",0);
+            var initial=FmService.DEFAULTS.clone();
+            initial[4]="192.168.4.17";
+            initial[FmService.LIVE_PAN_SPEED_MULTIPLIER]="1.3";
+            initial[FmService.LIVE_GPS_JUMP_KMH]="30";
+            initial[FmService.WAVE_RIDE_THRESHOLD_KMH]="14";
+            initial[FmService.GPG2_FIRST]="2";
+            SettingsFile.cache(prefs,initial);
+            SettingsFile.write(service,prefs,new SettingsFile.Snapshot(initial,"007",HotspotSettings.cached(prefs)));
+            field(service,"foreground").set(service,true);
+            field(service,"settingsLoaded").set(service,true);
+            field(activity,"service").set(activity,service);
+            render(activity);
+
+            var inputs=(EditText[])field(activity,"inputs").get(activity);
+            var hidden=new ArrayList<>(List.of(0,1,2,3,4,5,FmService.HS_GAP_WARNING,
+                FmService.PR_DISTANCE,FmService.PR_DELAY,FmService.PR_WAVE_WINDOW,
+                FmService.LIVE_PAN_SPEED_MULTIPLIER,FmService.LIVE_TILT_SPEED,FmService.LIVE_GPS_HOLD,
+                FmService.LIVE_GPS_JUMP_KMH,FmService.WAVE_RIDE_THRESHOLD_KMH,
+                FmService.LIVE_GPS_REVERSAL_TOLERANCE,FmService.LIVE_PAN_LEAD,FmService.SIMULATOR_SHOT_WIDTH));
+            for(int i=FmService.GPG2_FIRST;i<=FmService.GPG2_LAST;i++) hidden.add(i);
+            for(int i:hidden) assertNull(FmService.KEYS[i],inputs[i]);
+            assertNotNull(inputs[FmService.LIVE_MIN_RANGE]);
+            assertNotNull(inputs[FmService.LTF_GPS_AGE]);
+            assertNotNull(inputs[FmService.LTF_WAVE_KMH]);
+            assertSame(field(activity,"reportPanel").get(activity),((Button)field(activity,"chooseCsv").get(activity)).getParent());
+
+            var writer=(ExecutorService)field(service,"settingsWatcher").get(service);
+            var armed=inputs[FmService.LTF_TAP_WAVE_KMH];
+            armed.setText("10");
+            armed.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            writer.submit(()->{}).get(5,TimeUnit.SECONDS);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            var saved=SettingsFile.parseDocument(SettingsFile.contents(service,prefs)).getJSONObject("settings");
+            assertEquals("10",saved.getString(FmService.KEYS[FmService.LTF_TAP_WAVE_KMH]));
+            for(int i:hidden) assertEquals(FmService.KEYS[i],initial[i],saved.getString(FmService.KEYS[i]));
+
+            var select=MainActivity.class.getDeclaredMethod("saveDiscoveredAddress",boolean.class,String.class);
+            select.setAccessible(true);
+            select.invoke(activity,true,"192.168.4.25");
+            writer.submit(()->{}).get(5,TimeUnit.SECONDS);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            saved=SettingsFile.parseDocument(SettingsFile.contents(service,prefs)).getJSONObject("settings");
+            assertEquals("192.168.4.25",saved.getString("GTi IP"));
+            assertEquals(initial[5],saved.getString("GTi port"));
+        } finally {
+            service.onDestroy();
+        }
+    }
+
     @Test public void skipIntroIsOnlyVisibleUntilIntroExit() throws Exception {
         var activity=Robolectric.buildActivity(MainActivity.class).create().get();
         var service=Robolectric.buildService(FmService.class).create().get();

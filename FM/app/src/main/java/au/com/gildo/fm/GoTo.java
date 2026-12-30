@@ -230,6 +230,13 @@ final class GoTo {
 
     PanSample readPan() throws IOException { return readEncoder(1); }
 
+    // Only a logging read can yield its reply socket to incoming tracking or shutter input.
+    interface IdleWait { boolean await(int waitMs, DatagramSocket reply); }
+    PanSample readIdlePan(int waitMs, IdleWait input) throws IOException {
+        Reply reply=exchange("j1",null,null,waitMs,null,input);
+        return reply==null?null:new PanSample(decode(reply.payload()),reply.receivedAtMs());
+    }
+
     PanSample readEncoder(int axis) throws IOException {
         Reply reply=exchange("j"+axis);
         return new PanSample(decode(reply.payload()),reply.receivedAtMs());
@@ -363,6 +370,10 @@ final class GoTo {
     }
 
     private Reply exchange(String command,LongConsumer starting,LongConsumer sent,int timeoutMs,BooleanSupplier allowed) throws IOException {
+        return exchange(command,starting,sent,timeoutMs,allowed,null);
+    }
+
+    private Reply exchange(String command,LongConsumer starting,LongConsumer sent,int timeoutMs,BooleanSupplier allowed,IdleWait input) throws IOException {
         if(model!=null) {
             long at=model.time();
             if(allowed!=null && !allowed.getAsBoolean()) throw new java.util.concurrent.CancellationException("SNAP request expired");
@@ -386,6 +397,13 @@ final class GoTo {
             if(starting!=null) starting.accept(tx);
             socket.send(new DatagramPacket(bytes,bytes.length,endpoint));
             if(sent!=null) sent.accept(tx);
+            if(input!=null) {
+                if(input.await(timeoutMs,socket)) {
+                    trace.event("gti_exchange_cancelled","exchange",id,"command",command,"reason","LTF input ready");
+                    return null;
+                }
+                socket.setSoTimeout((int)Math.max(1,timeoutMs-(now()-tx)));
+            }
             byte[] buffer=new byte[128];
             DatagramPacket packet=new DatagramPacket(buffer,buffer.length);
             socket.receive(packet);

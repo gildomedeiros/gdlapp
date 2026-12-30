@@ -2,7 +2,61 @@
 
 ## Pending
 
-- Field-check 0.1.174 on the phone, mount and camera. Compare tap-distance and speed starts, lead at takeoff, burst continuity and ride end.
+### S02 · Held camera aim
+
+- [ ] **FM · Field check.** Verify the new `ltf_tap_aim` event on a live GTi for an idle tap and a tap during GOTOF.
+- [ ] **LTF Report · Show Held aim.** From that reading onward, show the held heading and calculate each fix’s offset from it while S02 remains armed. Label it **Held aim** with the reading time. Clear it on a new tap, pan movement or exit from S02. Keep the 1 s freshness limit for ordinary readings. If a log lacks a confirmed held heading, leave the aim unavailable once the last reading expires.
+
+In run `478adb90-301`, 693 of 726 accepted S02 fixes lacked a fresh aim reading. At #3033 the previous reading was 5.535 s old and preceded pan stop. Use this case to check that older logs never show a guessed heading.
+
+### FM 0.1.177 · Field check
+
+- [x] Log `478adb90-301` confirmed both speed thresholds, 11 km/h while armed and 12 km/h otherwise.
+- [ ] Field-check the 0.1.177 Settings screen on the phone.
+
+## FM 0.1.178 · Built 31 December 2026
+
+[Signed debug APK](FM-0.1.178-debug.apk)
+
+- **S02 held aim.** Once the mount confirms standstill, FM logs one pan encoder sample per armed tap in `ltf_tap_aim` with `tapReceivedMs`, `headingDeg`, `encoderCount` and `encoderReadMs`. This covers all ten ride modes, including taps while pan is idle.
+- **Timing.** M1–M3 reuse their existing reading. The other rules use spare idle time and give priority to takeoff, a new tap and shutter commands. A missed optional reading leaves the heading unknown. M5 still uses the GPS turning point. Lead, ride pan, trigger thresholds and capture rules are unchanged.
+- **Verification.** All 473 automated tests passed, including idle and moving taps, minimum range, radio retries, rearming, expiry, immediate takeoff and missing encoder replies. The signing certificate matches 0.1.177.
+
+## FM 0.1.177 · Built 30 December 2026
+
+[Signed debug APK](FM-0.1.177-debug.apk) · [Settings changes](FM-Design.html#ltf-177)
+
+- **Settings** now hides 24 fields. GPS and GTi connection fields, the generic GPS age and speed thresholds, HS gap warning, PR, Live Tracking, simulator shot width and GPG2 values remain in `FM-settings.json`. Both LTF speed thresholds and the shared camera, elevation, tilt and minimum distance controls remain available.
+- **Discover GTi** still saves a selected mount address. **Choose replay CSV** moved to **Report** with the replay controls.
+- **Verification** covered 467 passing tests. The Android UI test checked all 24 hidden values after an LTF edit, the replay picker location and saving a discovered GTi address. The APK uses the same signing certificate as 0.1.176.
+
+## FM 0.1.176 · Built 30 December 2026
+
+[Signed debug APK](FM-0.1.176-debug.apk) · [Design](FM-Design.html#ltf-176) · [Speed settings](LTF%20Wave%20Ride%20Logic.html#SET-01A)
+
+- **Settings** now shows `LTF wave ride speed threshold after tap (km/h)` directly below `LTF wave ride speed threshold (km/h)`. Edit either value before starting LTF. The existing JSON keys and saved values carry over.
+- **Takeoff rules** are unchanged. The after-tap threshold defaults to 9 km/h while armed. The normal threshold defaults to 12 km/h and still governs ride renewal and eligibility for early cancellation.
+- **Verification** covered 466 passing tests. The new UI test saved 10.5 km/h through the after-tap field and confirmed that the normal threshold stayed at 12 km/h. The APK uses the same signing certificate as 0.1.175.
+
+## FM 0.1.175 · Built 30 December 2026
+
+[Signed debug APK](FM-0.1.175-debug.apk) · [Design](FM-Design.html#ltf-175) · [S02 tap simulator](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS02) · [S03 speed simulator](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#NS03) · [Ride timing](LTF%20Wave%20Ride%20Logic.html#SET-01A)
+
+- **S02 → S03.** All ten live modes use `"LTF wave ride speed threshold after tap (km/h)": "9"` while a tap is armed. Configure it only in FM-settings.json. Missing keys default to 9. GPS ground speed must exceed the limit and satisfy the pair’s existing direction setting. If speed fails, FM still tests tap distance on that fix.
+- **Outside arming.** At expiry, takeoff or ride renewal, the normal wave threshold applies again. Its default is 12 km/h. The independent opposite zoom and speed flag retain the normal threshold. Early cancellation still needs a fix above the normal threshold during the ride, including the opening fix. A tap during S05 leaves the deadline unchanged. Recorded playback keeps its existing rules.
+- **Pan and capture.** Armed speed starts use the existing first HS rate rule. Lead, tap-distance tests, burst and video settings remain unchanged. An earlier opening can change when ride pan and capture begin.
+- **Simulators and logs.** S02 and S03 accept exact speeds and show the threshold for each step. E-CUR retains the historical single threshold. Session logs include `tapWaveThresholdKmh` and `waveThresholdKmh`. Check `thresholdKmh` and `tapArmed` on speed decisions and the LTF report.
+
+### D-Bah · 28 December, Run 1
+
+Offline replay used CW → ACW HS, any direction, M5, R1, 2 m, a 10 s arm and a 20 s ride window. The times below measure ride opening from receipt of the tap. They do not measure motor movement.
+
+| Tap | Original recording | Armed above 12 km/h | Armed above 9 km/h | Earlier than 12 |
+| --- | --- | --- | --- | --- |
+| 21 | #10187 | #10188 · 4.772 s | #10187 · 4.165 s | 0.607 s |
+| 22 | #10404 | #10411 · 4.779 s | #10409 · 3.806 s | 0.973 s |
+
+Across the full run, lowering the armed threshold opened 32 ride windows versus 28. The four extra windows after taps 23, 25, 26 and 27 ran for the full 20 s. An isolated fast fix can start pan early. Setting both thresholds to 12 reproduced the 0.1.174 replay openings and endings.
 
 ## FM 0.1.174 · Built 30 December 2026
 

@@ -55,6 +55,10 @@ final class LtfSnapShutter {
         return startupUntil<0?max:(int)Math.max(0,Math.min(max,startupUntil-mount.time()));
     }
 
+    synchronized boolean needsService() {
+        return !phoneTaps.isEmpty() || state==State.UNKNOWN || (state==State.ON)!=wanted();
+    }
+
     void servicePhoneTapsWhileIdle(long ms) throws InterruptedException {
         // Wake the shutter promptly without moving the next pan/tilt polling deadline forward.
         long end=System.nanoTime()+java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(ms);

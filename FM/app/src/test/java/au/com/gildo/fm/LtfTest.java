@@ -384,6 +384,58 @@ public class LtfTest {
         assertEquals(new Ltf.HsCounts(0,1,1),ltf.hsCounts());
     }
 
+    @Test public void stoppedHeadingUsesThePostStopCountAndOnlyOneRead() {
+        gps.configureRules(LtfRulePair.read(FmService.DEFAULTS));
+        fix(340,100); ltf.tick();
+        assertEquals("GOTOF",last.get("ltf_pan_start_sent").get("mode"));
+        now+=200;
+        long tap=now;
+        gps.tapTakeoff(tap,"SINGLE_TAP");
+        commands.clear();
+        ltf.tick();
+        assertTrue(commands.contains("K1"));
+        reportsMoving=true;
+        now+=100; ltf.tick();
+        assertFalse(commands.contains("j1"));
+        assertFalse(last.containsKey("ltf_tap_aim"));
+        reportsMoving=false;
+        encoderOverride=MID-ReplayMount.CPR/4;
+        now+=150; ltf.tick();
+        assertTrue(events.indexOf("ltf_pan_stopped")<events.indexOf("ltf_tap_aim"));
+        var aim=last.get("ltf_tap_aim");
+        assertEquals(tap,aim.get("tapReceivedMs"));
+        assertEquals(now,aim.get("encoderReadMs"));
+        assertEquals(encoderOverride,aim.get("encoderCount"));
+        assertEquals(270.0,(double)aim.get("headingDeg"),0);
+        now+=1800; ltf.tick();
+        assertEquals(1,java.util.Collections.frequency(commands,"j1"));
+        assertFalse(commands.contains("J1"));
+    }
+
+    @Test public void missingOptionalAimDoesNotBlockM5OrTouchTheShutter() {
+        options=new Gpf.AimOptions(1,true,4,0,false,Gpf.RidePan.HS_OPPOSITE,false);
+        gps.configureRules(LtfRulePair.read(FmService.DEFAULTS));
+        var policy=new LtfBurstPolicy(-1,6000,6000,0,1.5,2000);
+        var snap=new LtfSnapShutter(mount,policy,owner->{});
+        ltf.enableSnap(snap,()->{});
+        fix(0,100);
+        gps.tapTakeoff(now,"SINGLE_TAP");
+        snap.queuePhoneTap(now);
+        loseEncoderReply=true;
+        ltf.tick(); ltf.tick();
+        assertEquals(java.util.List.of("O11","f1","j1"),commands);
+        assertTrue(last.containsKey("ltf_tap_aim_unavailable"));
+        assertFalse(last.containsKey("ltf_tap_aim"));
+        assertFalse(last.containsKey("ltf_pan_failure"));
+        now+=1000; fix(359,100);
+        assertEquals(1,gps.tapTakeoffs());
+        assertEquals(1L,last.get("ltf_takeoff").get("referencePacket"));
+        ltf.tick();
+        assertEquals("HS",last.get("ltf_pan_start_sent").get("mode"));
+        assertEquals(1,java.util.Collections.frequency(commands,"O11"));
+        assertFalse(commands.contains("O10"));
+    }
+
     @Test public void tapStopsMatchingGotoEvenWhenDistanceQualifiesInSamePoll() {
         ltf.setKickoffMs(3000);
         fix(340,100); ltf.tick();
@@ -399,7 +451,7 @@ public class LtfTest {
     }
 
     @Test public void outwardStepsMoveReferenceAndInwardSidewaysStepsAccumulate() {
-        gps.configureTap(5000,1.5);
+        gps.configureTap(5000,1.5,12);
         fix(10,100); gps.tapTakeoff(now,"DOUBLE_TAP");
         now+=500; fix(10.5,100.1); now+=500; fix(11,100.2);
         now+=500; fix(10.5,100); ltf.tick();

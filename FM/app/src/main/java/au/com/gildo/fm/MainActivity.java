@@ -277,11 +277,9 @@ public final class MainActivity extends Activity {
         addSetting(pivot,values,LandmarkCalibration.PIVOT_ELEVATION);
         addSetting(landmark,values,LandmarkCalibration.LANDMARK_HEIGHT);
         addSetting(settingsPanel,values,11);
-        chooseCsv=button(settingsPanel,"Choose replay CSV",this::chooseReplayCsv);
         settingsSaveStatus=text(settingsPanel,"Autosave on",14);
         settingsSaveStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         linkFolder=button(settingsPanel,"Link FM settings folder",this::chooseSettingsFolder);
-        for(int i=0;i<6;i++) addSetting(settingsPanel,values,i);
         videoInputButton=new Button(this);
         videoInputButton.setAllCaps(false);
         showVideoInput(values[FmService.VIDEO_INPUT]);
@@ -318,7 +316,6 @@ public final class MainActivity extends Activity {
         addSetting(canon,values,FmService.CANON_FHD_MIN);
         addSetting(canon,values,FmService.CANON_HEAT_MIN);
         discoverGti=button(mountLink,"Discover GTi",()->afterSettings(()->discover(true)));
-        addSetting(settingsPanel,values,FmService.HS_GAP_WARNING);
         disableTilt=new CheckBox(this);
         disableTilt.setText("Disable tilt motor");
         disableTilt.setChecked(FmService.tiltDisabled(values));
@@ -329,22 +326,11 @@ public final class MainActivity extends Activity {
             autosave.finishField(FmService.TILT_DISABLE);
         });
         addSetting(settingsPanel,values,FmService.LIVE_MIN_RANGE);
-        addSetting(settingsPanel,values,FmService.PR_DISTANCE);
-        addSetting(settingsPanel,values,FmService.PR_DELAY);
-        addSetting(settingsPanel,values,FmService.PR_WAVE_WINDOW);
-        addSetting(settingsPanel,values,FmService.LIVE_PAN_SPEED_MULTIPLIER);
-        addSetting(settingsPanel,values,FmService.LIVE_TILT_SPEED);
-        addSetting(settingsPanel,values,FmService.LIVE_GPS_HOLD);
-        addSetting(settingsPanel,values,FmService.LIVE_GPS_JUMP_KMH);
-        addSetting(settingsPanel,values,FmService.WAVE_RIDE_THRESHOLD_KMH);
-        addSetting(settingsPanel,values,FmService.LIVE_GPS_REVERSAL_TOLERANCE);
-        addSetting(settingsPanel,values,FmService.LIVE_PAN_LEAD);
-        addSetting(settingsPanel,values,FmService.SIMULATOR_SHOT_WIDTH);
 
-        for(int index=FmService.GPG2_FIRST;index<=FmService.GPG2_LAST;index++) addSetting(settingsPanel,values,index);
         for(int index=FmService.LTF_LEAD;index<=FmService.LTF_TILT_TOLERANCE;index++) {
             addSetting(settingsPanel,values,index);
             if(index==FmService.LTF_TOLERANCE) addSetting(settingsPanel,values,FmService.LTF_GOTOF_COOLDOWN);
+            if(index==FmService.LTF_WAVE_KMH) addSetting(settingsPanel,values,FmService.LTF_TAP_WAVE_KMH);
             if(index==FmService.LTF_LEAD) {
                 ltfDefaultLead=new CheckBox(this);
                 ltfDefaultLead.setText(settingLabel(FmService.LTF_USE_LEAD));
@@ -448,6 +434,7 @@ public final class MainActivity extends Activity {
         ltfTiltStatus=text(tracking,"",15);
         stopFm=button(root,"Stop FM",()->{ if(service!=null) service.requestStopFm(); });
         reportPanel=collapsibleSection(root,"Report",state!=null && state.getBoolean(REPORT_OPEN));
+        chooseCsv=button(reportPanel,"Choose replay CSV",this::chooseReplayCsv);
         button(reportPanel,"Replay viewpoints",()->afterSettings(this::replayViewpoints));
         replayFileStatus=text(reportPanel,"",14);
         updateReplayFileStatus();
@@ -1592,15 +1579,13 @@ public final class MainActivity extends Activity {
         input.setId(View.generateViewId());
         caption.setLabelFor(input.getId());
         if(isCoordinatePair(index)) input.setHint("e.g. "+MountCoordinates.EXAMPLE);
-        if(FmService.ltfSetting(index)||index==FmService.HS_GAP_WARNING||index==FmService.LIVE_TILT_SPEED||index==FmService.LIVE_PAN_SPEED_MULTIPLIER
-            ||index==FmService.LIVE_PAN_LEAD||index==FmService.SIMULATOR_SHOT_WIDTH||index==FmService.LIVE_MIN_RANGE
-            ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN
-            ||index==FmService.LIVE_GPS_REVERSAL_TOLERANCE||index==FmService.PR_DISTANCE||index==FmService.PR_DELAY||index==FmService.PR_WAVE_WINDOW||index==FmService.CANON_POLL_SECONDS||index==FmService.LIVE_GPS_JUMP_KMH||index==FmService.WAVE_RIDE_THRESHOLD_KMH)
+        if(FmService.ltfSetting(index)||index==FmService.LIVE_MIN_RANGE||index==FmService.CANON_POLL_SECONDS
+            ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         if(index==FmService.LTF_BURST_SPEED)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
                 |android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
-        if(index==FmService.LIVE_GPS_HOLD||index==FmService.MANUAL_RECORDING_RESOLUTION||binary)
+        if(index==FmService.MANUAL_RECORDING_RESOLUTION||binary)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         input.setText(displayValue(values,index));
         root.addView(input);
@@ -1834,13 +1819,18 @@ public final class MainActivity extends Activity {
             if(!bound || found.isEmpty()) return;
             String[] options=found.stream().map(DeviceDiscovery.Device::label).toArray(String[]::new);
             new AlertDialog.Builder(this).setTitle(mount?"Select GTi":"Select Canon")
-                .setItems(options,(dialog,index)->{
-                    int host=mount?4:6;
-                    inputs[host].setText(found.get(index).address());
-                    autosave.finishField(host);
-                }).show();
+                .setItems(options,(dialog,index)->saveDiscoveredAddress(mount,found.get(index).address())).show();
         });
     }
+
+    private void saveDiscoveredAddress(boolean mount,String address) {
+        int host=mount?4:6;
+        // GTi has no text field. The Canon field still creates its draft through the text watcher.
+        if(mount) autosave.edit(host,address);
+        else inputs[host].setText(address);
+        autosave.finishField(host);
+    }
+
     private boolean gdlPermissionGranted() {
         String permission=Build.VERSION.SDK_INT>=33?Manifest.permission.NEARBY_WIFI_DEVICES:Manifest.permission.ACCESS_FINE_LOCATION;
         return checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED;
@@ -1974,14 +1964,14 @@ public final class MainActivity extends Activity {
 
     private void updateReplayFileStatus() {
         String name=prefs.getString(REPLAY_NAME,"");
-        replayFileStatus.setText(name.isEmpty()?"Replay CSV: choose a file in Settings":"Replay CSV · "+name);
+        replayFileStatus.setText(name.isEmpty()?"No replay CSV selected":"Replay CSV · "+name);
     }
 
     private void replayViewpoints() {
         if(service==null||!service.ready()) return;
         String selected=prefs.getString(FmService.REPLAY_URI,"");
         if(selected.isEmpty()) {
-            Toast.makeText(this,"Use Choose replay CSV in Settings first.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Tap Choose replay CSV in Report first.",Toast.LENGTH_LONG).show();
             return;
         }
         service.launch("Replay viewpoints",Uri.parse(selected),SettingsFile.cached(prefs));
@@ -1991,7 +1981,7 @@ public final class MainActivity extends Activity {
         if(service==null||!service.ready()) return;
         String selected=prefs.getString(FmService.REPLAY_URI,"");
         if(selected.isEmpty()) {
-            Toast.makeText(this,"Use Choose replay CSV in Settings first.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Tap Choose replay CSV in Report first.",Toast.LENGTH_LONG).show();
             return;
         }
         service.launchHs(Uri.parse(selected),SettingsFile.cached(prefs));
