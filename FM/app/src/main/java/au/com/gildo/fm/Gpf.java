@@ -64,6 +64,33 @@ final class Gpf {
     void configureWindow(long durationMs) { windowDurationMs = durationMs; }
     private String windowSource;
     private LtfStages stages;
+    private LtfSimulation simulation;
+    void simulation(LtfSimulation sim) { simulation=sim; }
+    boolean simulating() { return simulation!=null && simulation.active(); }
+    // Keep fresh() strictly real for RX, Heltec taps and takeoff decisions.
+    Fix trackingFix(long now) {
+        if(!simulating()) return fresh(now);
+        return now<simulation.until()?simulation.target():null;
+    }
+    boolean startSimulation(long now) {
+        if(simulating()) return false;
+        var real=fresh(now);
+        if(real!=null && accepted!=null && frozenPosition!=null) {
+            // "Freeze GPS coordinates" affects ordinary tracking only. Home is the actual radio fix.
+            real=new Fix(real.packet(),real.received(),new GoTo.Point(accepted.lat,accepted.lon,elevation),real.inRange(),false);
+        }
+        if(!simulation.start(real,now)) return false;
+        clearArm();
+        lastRide=lastMoveRide=lastOppositeRide=-1;
+        windowSource=null;
+        stages.simulation(now,true,"calibration",latest.packet());
+        return true;
+    }
+    void exitSimulation(long now,String reason) {
+        if(!simulating()) return;
+        simulation.exit(now,reason);
+        stages.simulation(now,false,reason,latest==null?null:latest.packet());
+    }
     void liveStages(LtfStages stages) { this.stages=stages; }
     Gpf.AimOptions moveAim(AimOptions requested,boolean ride) {
         return stages==null?requested.forMove(ride):stages.aim(requested,ride);
@@ -73,6 +100,7 @@ final class Gpf {
 
     // Advance on each record (also in multi-record UDP batches) and during silence.
     void advance(long now) {
+        if(simulating() && now>=simulation.until()) exitSimulation(now,"timer expired");
         if(stages==null) return;
         tapArmed(now);
         if(lastRide>=0 && now>=rideUntil()) finishRide(rideUntil(),"ride deadline",null);
@@ -208,6 +236,8 @@ final class Gpf {
 
     void reset() { reset(GoTo.now()); }
     private void reset(long at) {
+        if(simulation!=null) simulation.cancelPending();
+        exitSimulation(at,"GPS source reset");
         if(stages!=null) stages.reset(at);
         generation++;
         clearArm();
@@ -222,6 +252,8 @@ final class Gpf {
 
     void tapTakeoff(long received,String type,LoRaEvents.Key key) {
         advance(received);
+        if(simulation!=null) simulation.cancelPending();
+        exitSimulation(received,"Heltec tap");
         receivedTaps++;
         Fix fix=fresh(received);
         if(inWaveWindow(received,windowDurationMs)) {
@@ -384,6 +416,12 @@ final class Gpf {
             kmh = 0;
         }
         var point = new GoTo.Point(position.lat, position.lon, elevation);
+        if(simulating()) {
+            latest=new Fix(fix.sequence,received,point,inRange,false);
+            log.event("gpf_accepted","packet",fix.sequence,"groundKmh",kmh,"waveRide",false,
+                "insideMinimum",!inRange,"simulationBackground",true);
+            return;
+        }
         var selected=selection();
         boolean opening=!inWaveWindow(received,windowDurationMs);
         boolean any=rulesFor(selected).anyDirection();

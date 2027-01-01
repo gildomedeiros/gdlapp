@@ -278,6 +278,11 @@ final class GoTo {
     }
 
     long setHighSpeedMode(int axis,int direction) throws IOException { return ack("G"+axis+"3"+(direction>0?"0":"1")); }
+    long testPanPeriod(int period,int timeoutMs) throws IOException {
+        String command="I1"+encode(period);
+        return requireAck(command,exchange(command,null,null,timeoutMs,null));
+    }
+
     long setStepPeriod(int axis,int period) throws IOException { return ack("I"+axis+encode(period)); }
 
     static String positionMode(int step, int cpr) { return Math.abs(step) * 360.0 / cpr > 1 ? "0" : "2"; }

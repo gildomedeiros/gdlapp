@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FM 0.1.179 | LTF tracking rules</title>
+<title>FM 0.1.188 | LTF tracking rules</title>
 <style>
 * { box-sizing: border-box }
 html { font-family: "Segoe UI", system-ui, sans-serif; color: #1a302f; background: #f6f8f7 }
@@ -411,10 +411,66 @@ tr { scroll-margin-top: .5rem }
 #NS03 { scroll-margin-top:1rem }
 #speed-simulator .op-steps strong { text-align:right }
 @media(max-width:30rem) { #speed-simulator .op-steps strong { text-align:left } }
+#ltf-simulation #sim-title { margin:0; padding:.8rem 1rem; background:#cfe9ed; line-height:1.5 }
+#ltf-simulation { margin:2rem 0 }
+/* Field simulation. Keep the preview independent of the S02 and S03 cards. */
+#ltf-simulation { scroll-margin-top:1rem }
+#ltf-simulation .sim-grid { display:grid; grid-template-columns:minmax(21rem, .9fr) minmax(0, 1.25fr); gap:1rem; margin:1rem; align-items:start }
+#ltf-simulation :is(.sim-console,figure) { margin:0; border:1px solid #b8d4cf; border-radius:.5rem; overflow:hidden }
+#ltf-simulation .sim-console { background:#f3faf7; font-size:.91rem; font-variant-numeric:tabular-nums }
+#ltf-simulation [hidden] { display:none }
+#ltf-simulation :is(button,select,input) { font:inherit; min-width:0; width:100%; border-radius:.32rem; padding:.45rem .55rem; border:1px solid #63948a; color:#123f38; background:white }
+#ltf-simulation button { cursor:pointer; background:#155d51; color:white; font-weight:650; border-color:#155d51 }
+#ltf-simulation #sim-home { color:#155d51; background:white }
+#ltf-simulation #sim-toggle { display:flex; justify-content:space-between; gap:.4rem; flex-wrap:wrap; background:#ffb15c; border:0; border-radius:0; color:#452300; padding:.75rem 1rem }
+#ltf-simulation button:enabled:hover { filter:brightness(.92) }
+#ltf-simulation :is(button,select,input):focus-visible { outline:3px solid #216ab4; outline-offset:-3px }
+#ltf-simulation :disabled { opacity:.6; cursor:default }
+#ltf-simulation .sim-block { padding:.75rem .9rem; border-top:1px solid #c3dcd6 }
+#ltf-simulation .sim-block h4 { margin:0 0 .5rem; color:#174e46; font-size:1rem }
+#ltf-simulation .sim-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; align-items:end }
+#ltf-simulation label { display:grid; gap:.25rem; font-weight:600 }
+#ltf-simulation .sim-actions { margin-top:.55rem }
+#ltf-simulation #sim-hs-block { scroll-margin-top:1rem }
+#ltf-simulation .sim-multiplier { display:grid; grid-template-columns:4.4rem minmax(0,1fr) 4.4rem; gap:.5rem; margin:.25rem 0 .65rem }
+#ltf-simulation .sim-multiplier button { background:white; color:#155d51; font-size:1rem }
+#ltf-simulation #sim-multiplier { font-weight:650; text-align:center }
+#ltf-simulation #sim-multiplier[aria-invalid="true"] { border-color:#a52320 }
+#ltf-simulation #sim-rate-note { font-size:.85rem; line-height:1.35; margin-top:.4rem; color:#4b635e }
+#ltf-simulation #sim-rate-note.error { color:#a52320 }
+#ltf-simulation .sim-read { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.15rem .55rem; margin-top:.4rem }
+#ltf-simulation .sim-heights { display:grid; grid-template-columns:1fr 1fr 1.1fr; font-variant-numeric:tabular-nums; margin:.35rem 0; background:white; border:1px solid #b8d4cf }
+#ltf-simulation .sim-heights > * { padding:.34rem .36rem; text-align:right }
+#ltf-simulation .sim-heights > :nth-child(3n+1) { text-align:left }
+#ltf-simulation .sim-heights > strong { background:#daefea }
+#ltf-simulation .sim-heights output { font-weight:650; color:#145c56 }
+#ltf-simulation .sim-read output { font-weight:650; color:#145c56 }
+#ltf-simulation .sim-map { width:100%; display:block; background:#e5f7f8 }
+#ltf-simulation .sim-map .sim-label { font:600 15px "Segoe UI",sans-serif; fill:#173d41; paint-order:stroke; stroke:#e5f7f8; stroke-width:5px; stroke-linejoin:round }
+#ltf-simulation .sim-map .sim-pin { text-anchor:middle; font:bold 13px "Segoe UI",sans-serif; fill:white }
+#ltf-simulation .sim-key { display:flex; flex-wrap:wrap; justify-content:center; gap:.35rem 1rem; padding:.5rem; font-size:.87rem }
+#ltf-simulation .sim-key span { display:flex; gap:.38rem; align-items:center }
+#ltf-simulation .sim-key span::before { content:""; display:inline-block; width:.8rem; height:.8rem; background:#236ba9; border-radius:50% }
+#ltf-simulation .sim-key .sim-now::before { background:#006347; outline:1px dashed #006347; outline-offset:2px }
+#ltf-simulation .sim-key .sim-route::before { width:1.55rem; height:0; border-radius:0; background:none; border-top:4px dashed #238782 }
+#ltf-simulation .sim-key .sim-heading::before { width:1.55rem; height:3px; border-radius:0; background:#b51943 }
+#ltf-simulation #sim-history { display:flex; gap:.35rem; flex-wrap:wrap; max-height:5.5rem; overflow:auto; padding:0; list-style:none; font-size:.86rem; line-height:1.35 }
+#ltf-simulation #sim-history li { padding:.3rem .55rem; margin:0; background:#eef6f5; color:#24504a; border-radius:.3rem }
+#ltf-simulation #sim-history li:last-child { color:white; background:#006347 }
+#ltf-simulation figcaption { padding:.7rem .9rem; background:#ecf5f2; color:#154f45; font-weight:600; line-height:1.4 }
+#ltf-simulation .sim-guide { font-size:.93rem }
+#ltf-simulation .sim-guide p { margin:.65rem 0 }
+#ltf-simulation .sim-guide .priority { margin:.65rem 0 0 }
+#ltf-simulation .sim-guide h4 { margin:1rem 0 .3rem }
+#ltf-simulation .sim-guide ol { padding-left:1.4rem; margin:.2rem 0; line-height:1.5 }
+#ltf-simulation .sim-guide li { margin-bottom:.35rem }
+@media(max-width:52rem) { #ltf-simulation .sim-grid { grid-template-columns:minmax(0,1fr); margin:.65rem } }
+@media(max-width:26rem) { #ltf-simulation .sim-block { padding:.65rem } #ltf-simulation .sim-console { font-size:.86rem } }
+@media print { #ltf-simulation .sim-grid { grid-template-columns:1fr 1fr; break-inside:avoid; print-color-adjust:exact } }
 </style></head><body><main>
-<h1>FM 0.1.179 | LTF &gt; SNAP ON GTI | Tracking rules</h1>
-<p class="field-case"><strong>FM 0.1.179</strong> · <a href="#NS02">Try the current simulator</a> · <a href="FM-Design.html#ltf-174">Configure the five pairs in FM-settings.json</a>. For opposite rides, M5 measures the return from the turning point. Same-direction and Hold start with X. Speed has priority. The factory limits are <strong>over 9 km/h while tap-armed</strong> and <strong>over 12 km/h otherwise</strong>.</p>
-<p class="flow-nav"><a href="#tap-takeoff-diagrams">S02 · Tap-distance diagrams</a> <a href="#tap-current">E-CUR · 0.1.173 comparison</a> <a href="#NS02">NS02 · Current tap simulator</a> <a href="#NS03">S03 · Speed simulator</a> <a href="#tap-expiry-speed">T1–T2 · Timing and transitions</a> <a href="FM-Design.html#ltf-intro">S00 intro rules</a> <a href="#post-ride">S06 post-ride rules</a> <a href="#S06-T">S06-T · On-target test burst</a> <a href="#pan-lead-examples">Pan and lead examples</a> <a href="#RIDE-RATE">First HS speed</a> <a href="#ltf-settings-review">LTF settings</a> <a href="FM-Design.html#ltf-stage-log">Stage logs</a> <a href="#gotof-reset-proposal">GOTOF hold · F01–F08</a> <a href="LTF%20Wave%20Ride%20Logic.html">Wave ride logic</a></p>
+<h1>FM 0.1.188 | LTF &gt; SNAP ON GTI | Tracking rules</h1>
+<p class="field-case"><strong>FM 0.1.188</strong> · <a href="#NS02">Try the current simulator</a> · <a href="FM-Design.html#ltf-174">Configure the five pairs in FM-settings.json</a>. For opposite rides, M5 measures the return from the turning point. Same-direction and Hold start with X. Speed has priority. The factory limits are <strong>over 9 km/h while tap-armed</strong> and <strong>over 12 km/h otherwise</strong>.</p>
+<p class="flow-nav"><a href="#tap-takeoff-diagrams">S02 · Tap-distance diagrams</a> <a href="#tap-current">E-CUR · 0.1.173 comparison</a> <a href="#NS02">NS02 · Current tap simulator</a> <a href="#NS03">S03 · Speed simulator</a> <a href="#tap-expiry-speed">T1–T2 · Timing and transitions</a> <a href="FM-Design.html#ltf-intro">S00 intro rules</a> <a href="#post-ride">S06 post-ride rules</a> <a href="#S06-T">S06-T · On-target test burst</a> <a href="#pan-lead-examples">Pan and lead examples</a> <a href="#RIDE-RATE">First HS speed</a> <a href="#ltf-simulation">LTF simulation · H (Home)</a> <a href="#ltf-settings-review">LTF settings</a> <a href="FM-Design.html#ltf-stage-log">Stage logs</a> <a href="#gotof-reset-proposal">GOTOF hold · F01–F08</a> <a href="LTF%20Wave%20Ride%20Logic.html">Wave ride logic</a></p>
 <section aria-labelledby="ltf-stage-flow"><h2 id="ltf-stage-flow">LTF stage flow</h2>
 <p class="flow-status"><strong>Zero-lead stages in amber.</strong> S00 starts each run at 0 m lead. S06 restores 0 m lead for up to 30 s after each ride. Set the corresponding distance or duration to zero to skip either stage. Select a stage or rule ID for details.</p>
 <svg class="stage-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 -155 656 1135" role="group" aria-labelledby="ltf-stage-flow flow-desc">
@@ -2889,6 +2945,457 @@ The simulator checks speed first using the highlighted setting. <a href="#NS03">
 </details>
 </section>
 </section>
+<section id="ltf-simulation" class="post-test" aria-labelledby="sim-title">
+<h2 id="sim-title"><span class="proposal">FM 0.1.188</span>LTF simulation · Check pan and tilt before paddling out</h2>
+<p><strong>H (Home)</strong> is the surfer’s GPS position when you enable simulation. It stays fixed until you exit. The mount stays at the pivot. Each press of <strong>Move to target</strong> adds the selected distance to the current virtual position. Lead stays at <strong>0 m</strong>.</p>
+<p><strong>Interactive design preview only.</strong> Try the controls below with H at 150 m. The preview runs locally and leaves the mount and FM settings untouched. On the phone, press <strong>Enable simulation</strong> during live LTF. The phone controls move the real mount and save changes.</p>
+<div class="sim-grid">
+  <div class="sim-console" role="group" aria-label="LTF simulation controls">
+    <button id="sim-toggle" type="button" aria-expanded="true" aria-controls="sim-controls"><span id="sim-toggle-label">Simulation ON · Press to exit</span><span id="sim-clock">05:00</span></button>
+    <div id="sim-controls">
+      <div class="sim-block">
+        <h4>Direction simulation · GOTOF</h4>
+        <div class="sim-pair">
+          <label>Direction<select id="sim-direction">
+            <option value="D">OUT</option><option value="C">IN</option><option value="A">ACW</option><option value="B">CW</option>
+          </select></label>
+          <label>Distance (m)<input id="sim-distance" type="number" step="any" value="50" inputmode="decimal" required></label>
+        </div>
+        <div class="sim-pair sim-actions">
+          <button type="button" id="sim-move">Move to target</button>
+          <button type="button" id="sim-home">Return to H</button>
+        </div>
+        <div class="sim-read">Original GPS range · H (Home)<b>150 m</b></div>
+        <div class="sim-read">Offset from H<output id="sim-offset">At H</output></div>
+        <div class="sim-read" title="Horizontal distance from the current virtual GPS fix to the mount pivot"><label for="sim-range">Target-to-mount distance</label><output id="sim-range">150 m</output></div>
+        <div class="sim-read">Camera aim gap<output id="sim-gap">0.00 m</output></div>
+        <div class="sim-read">Pan status<output id="sim-pan">Stopped</output></div>
+      </div>
+      <div class="sim-block">
+        <h4>Tilt adjustment</h4>
+        <div class="sim-heights" role="group" aria-label="Elevation estimates">
+          <strong>Elevation</strong><strong>Saved</strong><strong>Calculated</strong>
+          <span>Pivot</span><span>4.000 m</span><output id="sim-pivot-est">4.000 m</output>
+          <span>Landmark</span><span>1.000 m</span><output id="sim-landmark-est">1.000 m</output>
+          <span>Target</span><span id="sim-saved-height">1.250 m</span><output id="sim-height">1.250 m</output>
+        </div>
+        <p>This example uses a landmark 60 m from the mount. Each estimate holds the other two saved elevations fixed.</p>
+        <label>Degrees per press<select id="sim-step">
+          <option value=".05">0.05°</option><option value=".1" selected>0.1°</option><option value=".2">0.2°</option><option value=".5">0.5°</option><option value="1">1°</option>
+        </select></label>
+        <div class="sim-pair sim-actions">
+          <button type="button" id="sim-tilt-up">Tilt ↑ Up</button>
+          <button type="button" id="sim-tilt-down">Tilt ↓ Down</button>
+        </div>
+        <div class="sim-pair sim-actions">
+          <button type="button" id="sim-tilt-apply" disabled>Apply adjustment</button>
+          <button type="button" id="sim-tilt-cancel" disabled>Cancel</button>
+        </div>
+        <p>Adjust repeatedly, then apply or cancel before moving the target.</p>
+      </div>
+      <div class="sim-block" id="sim-hs-block">
+        <h4>HS simulation</h4>
+        <label for="sim-multiplier">LTF range-based HS speed multiplier</label>
+        <div class="sim-multiplier">
+          <button type="button" id="sim-less" aria-label="Decrease HS multiplier by 0.1">−0.1</button>
+          <input type="number" id="sim-multiplier" inputmode="decimal" step="any" required value="1.1" aria-describedby="sim-rate-note">
+          <button type="button" id="sim-more" aria-label="Increase HS multiplier by 0.1">+0.1</button>
+        </div>
+        <div class="sim-pair">
+          <label>HS direction<select id="sim-hs-dir"><option value="-1">ACW</option><option value="1">CW</option></select></label>
+          <button type="button" id="sim-hs">Run HS · 2 seconds</button>
+        </div>
+        <div class="sim-read">Simulated range<output id="sim-hs-range">150 m</output></div>
+        <div class="sim-read">Calculated HS speed<output id="sim-rate" for="sim-multiplier">251× sidereal</output></div>
+        <div class="sim-read">2 s at this speed<output id="sim-sweep" for="sim-multiplier">2.10°</output></div>
+        <div id="sim-rate-note" role="status"></div>
+      </div>
+      <div class="sim-block"><label>Simulation duration (s)<input id="sim-duration" type="number" min="1" value="300" required></label></div>
+    </div>
+  </div>
+  <div class="sim-guide">
+    <figure>
+      <svg class="sim-map" viewBox="0 0 480 326" role="img" aria-labelledby="sim-figure-title sim-figure-desc">
+        <title id="sim-figure-title">Cumulative movement from H (Home)</title>
+        <desc id="sim-figure-desc">H is fixed. The dashed trail links successive virtual GPS fixes. The move list includes every step, even where stops overlap. The solid red line shows camera aim from the mount.</desc>
+        <path d="M0 299H480V326H0Z" fill="#fff3d8"/>
+        <path d="M0 299H480" fill="none" stroke="#827c61"/>
+        <g id="sim-guide" class="sim-label">
+          <path d="M198 133L282 167M223 192L257 108" stroke="#236ba9" stroke-width="2" stroke-dasharray="5 5" fill="none"/>
+          <g stroke="#236ba9" fill="white" stroke-width="2">
+            <circle cx="198" cy="133" r="6"/><circle cx="282" cy="167" r="6"/>
+            <circle cx="223" cy="192" r="6"/><circle cx="257" cy="108" r="6"/>
+          </g>
+          <text x="184" y="137" text-anchor="end">A · ACW</text><text x="296" y="172">B · CW</text>
+          <text x="209" y="197" text-anchor="end">C · IN</text><text x="271" y="113">D · OUT</text>
+        </g>
+        <polyline id="sim-trail" fill="none" stroke="#238782" stroke-width="7" stroke-dasharray="9 5" stroke-linecap="butt" stroke-linejoin="round"/>
+        <path id="sim-aim" fill="none" stroke="#b51943" stroke-width="2.7"/>
+        <g id="sim-mount" fill="#203b39">
+          <path d="M-12 -7h24v13h-24zM-6 -11h12v5h-12z"/>
+          <path d="M0 5l-11 17M0 5v17M0 5l11 17" stroke="#203b39" stroke-linecap="round" stroke-width="3"/>
+          <text class="sim-label" x="-21" y="7" text-anchor="end">Mount pivot</text>
+        </g>
+        <g id="sim-stops"></g>
+        <path id="sim-pointer" stroke="#006347" stroke-width="1.6" fill="none"/>
+        <g id="sim-point-H" transform="translate(240 150)">
+          <circle r="12" fill="#236ba9" stroke="white" stroke-width="2"/>
+          <text class="sim-pin" y="4.5">H</text>
+        </g>
+        <circle id="sim-locator" fill="#006347" stroke="white" stroke-width="1.5" r="3.5" visibility="hidden"/>
+        <g id="sim-current">
+          <circle r="15" stroke="#006347" fill="none" stroke-dasharray="3 3" stroke-width="2"/>
+          <g id="sim-current-pin">
+            <circle r="12" fill="#006347" stroke="white" stroke-width="2"/>
+            <text id="sim-current-id" class="sim-pin" y="4.5"></text>
+          </g>
+        </g>
+        <g fill="#244946" font-size="13" font-weight="600">
+          <path id="sim-scale" fill="none" stroke="#244946" stroke-width="2"/>
+          <text id="sim-scale-text" y="318"></text>
+          <text id="sim-map-range" x="240" y="318" text-anchor="middle">Target to mount · 150 m</text>
+          <text id="sim-count" x="464" y="318" text-anchor="end">0 moves</text>
+        </g>
+      </svg>
+      <div class="sim-key"><span>H · Home</span><span class="sim-now">Current fix</span><span class="sim-route">Path</span><span class="sim-heading">Camera aim</span></div>
+      <figcaption id="sim-status" role="status">H · Home at 150 m. Press Move to target to start a path.</figcaption>
+    </figure>
+    <ol id="sim-history" aria-label="Moves from Home"></ol>
+    <p>Look from the mount through H. <strong>ACW</strong> steps left and <strong>CW</strong> steps right. <strong>OUT</strong> and <strong>IN</strong> move parallel to the original mount–H line. These directions stay fixed as the camera turns.</p>
+    <h4>Try a paddle-out and return</h4>
+    <ol>
+      <li>Choose <strong>OUT 50 m</strong>. Press <strong>Move to target</strong> three times. Range increases from 150 m to 200 m, 250 m and 300 m.</li>
+      <li>Try tilt or a two-second HS pan at 300 m. Change the multiplier from <strong>1.1</strong> to <strong>1.5</strong> and compare the pan speeds at the same range. The path stays fixed.</li>
+      <li>Move <strong>ACW 50 m</strong> twice, then <strong>CW 50 m</strong> once. The surfer is now 50 m ACW and 150 m OUT from H.</li>
+    </ol>
+    <p class="priority"><strong>Return to H</strong> adds the trip home to the path. Simulation stays on. The orange button ends the test and clears the path. The preview timer starts with your first action.</p>
+  </div>
+</div>
+<table aria-label="LTF simulation rules">
+<thead><tr><th scope="col">ID</th><th scope="col">Control or event</th><th scope="col">FM behaviour</th></tr></thead>
+<tbody>
+<tr id="SIM-01"><td><a class="row-id" href="#SIM-01">SIM-01</a></td><th scope="row" data-label="Control">Enable simulation during LTF</th><td data-label="Action">Simulation starts off. Press the orange button to capture a fresh, accepted, in-range real GPS fix as <strong>H (Home)</strong>. Start the countdown and display all three blocks. Keep receiving real GPS in the background. H stays fixed even if the real surfer moves.</td></tr>
+<tr id="SIM-02"><td><a class="row-id" href="#SIM-02">SIM-02</a></td><th scope="row" data-label="Control">GOTOF · Move to target</th><td data-label="Action">Add each step to the last virtual fix along the fixed mount–H axes. Opposite steps of equal length cancel. Number the fixes and draw the path. From H at 150 m, one 50 m ACW step gives <strong>158.11 m</strong> range. A second gives <strong>180.28 m</strong>. One 50 m CW step brings the range back to <strong>158.11 m</strong>. Reject a move inside the minimum tracking range. Keep the normal GOTOF tolerance, tilt and zoom settings.</td></tr>
+<tr id="SIM-03"><td><a class="row-id" href="#SIM-03">SIM-03</a></td><th scope="row" data-label="Control">Return to H</th><td data-label="Action">Aim at the saved Home fix with 0 m lead. Use its original range for tilt, zoom and the next HS test. Reset both offsets to zero. Keep the path, clock and tilt adjustments. The next move starts at H.</td></tr>
+<tr id="SIM-04"><td><a class="row-id" href="#SIM-04">SIM-04</a></td><th scope="row" data-label="Control">Tilt · Preview, apply or cancel</th><td data-label="Action">Select the degrees per press. <strong>Tilt ↑ Up</strong> and <strong>Tilt ↓ Down</strong> move the real tilt motor one step at a time. FM holds the preview at the same target range while you check the framing. The read-only table compares saved and calculated elevations in metres. Each row assumes the other two saved heights are correct. FM uses the measured change in tilt from the calibrated landmark and both horizontal ranges. If two pivot heights fit, FM shows the one nearest the saved height. A dash means no reading or no clear solution. Edit pivot or landmark in Step 7 and repeat Step 6 calibration after a change. <strong>Apply adjustment</strong> reads the stopped encoder and saves <strong>Target elevation (m)</strong> at that range without another tilt step. <strong>Cancel</strong> restores the encoder position from before the first unsaved step. Leaving simulation discards any unsaved adjustment. <strong>Disable tilt motor</strong> still applies. Outside simulation, live LTF tilt buttons still save after each nudge.</td></tr>
+<tr id="SIM-05"><td><a class="row-id" href="#SIM-05">SIM-05</a></td><th scope="row" data-label="Control">HS · Run HS for 2 seconds</th><td data-label="Action">Choose CW or ACW independently of GOTOF. Use the <a href="#RIDE-RATE">real range-based HS calculation</a> and motor limits at the current target range. Request Stop 2 s after Start is acknowledged, then hold the heading until the next pan command or exit. Keep the virtual fix stationary. Adjust <a href="#sim-hs-block">LTF range-based HS speed multiplier</a> before or during the test. A change affects the remaining time and keeps the original stop time. At 200 m with a 9 km/h baseline, 1.1 gives <strong>189× sidereal</strong> and 1.5 gives <strong>257× sidereal</strong>. FM automatically saves the multiplier to <code>FM-settings.json</code> for subsequent range-based HS pans. A fixed first speed on speed takeoff stays unchanged. The browser preview starts at 1.1 and leaves FM settings unchanged.</td></tr>
+<tr id="SIM-06"><td><a class="row-id" href="#SIM-06">SIM-06</a></td><th scope="row" data-label="Control">Tracking and capture</th><td data-label="Action">Keep lead at 0 m. Exclude virtual fixes from <a href="#NS02">tap-distance</a> and <a href="#NS03">speed</a> decisions. Suppress automatic bursts, including the <a href="#S06-T">post-ride test</a>. A simulation command cannot open or renew a ride.</td></tr>
+<tr id="SIM-07"><td><a class="row-id" href="#SIM-07">SIM-07</a></td><th scope="row" data-label="Control">Orange button, expiry, Heltec tap or Stop LTF</th><td data-label="Action">Stop simulation motion, clear the path, H and the virtual target, and hide the controls. Manual exit or expiry restores normal lead rules and tracking from the latest usable real fix. Wait for a fresh fix if needed. A real Heltec tap exits and immediately follows <a href="#tap-before-takeoff">normal tap handling</a>. Stop LTF ends tracking.</td></tr>
+<tr id="SIM-08"><td><a class="row-id" href="#SIM-08">SIM-08</a></td><th scope="row" data-label="Control">Settings and log</th><td data-label="Action">Set the timer in Settings before LTF. FM saves the step distance after a valid move. Both settings live in <code>FM-settings.json</code>.<br><code>"LTF simulation movement distance (m)": "50"</code><br><code>"LTF simulation duration (s)": "300"</code> (5 minutes).<br>Log entry, Home fix ID, moves, tilt changes and saves, HS rate and stop, and exit reason. Keep real GPS, simulated targets and measured aim distinct.</td></tr>
+</tbody></table>
+</section>
+<script>
+(() => {
+  // Documentation only. This preview has no FM, GPS, storage or motor connection.
+  const get = name => document.getElementById('sim-' + name);
+  const show = (name, value) => { get(name).textContent = value; };
+  const home = 150, pivotHeight = 4, day = 86164.09065;
+  // Metres along two fixed axes. The pivot is (0, -home) and H is always (0, 0).
+  const origin = Object.freeze({side:0, out:0});
+  const path = [origin];
+  const clampRate = n => Math.max(128, Math.min(800,n));
+  const multiplier = get('multiplier');
+  const baselineKmh = 9;
+  const degreesPerSecond = rate => rate*360/day;
+  const metres = m => Number(m.toFixed(2)) + ' m';
+  const offset = p => [
+    p.side && metres(Math.abs(p.side)) + (p.side>0?' CW':' ACW'),
+    p.out && metres(Math.abs(p.out)) + (p.out>0?' OUT':' IN')
+  ].filter(Boolean).join(' · ') || 'At H';
+  let range = home, height = 1.25, angle = 0, previewTilt = null;
+  let deadline = 0, timer = 0, panEnd = 0, panSpeed = 0;
+  let panLast = 0, panStartAngle = 0;
+
+  // Match Ltf.Speeds.rate(true, range): clamp before and after multiplying.
+  function updateRate() {
+    const factor = multiplier.valueAsNumber;
+    const valid = Number.isFinite(factor) && factor>0;
+    multiplier.setAttribute('aria-invalid',String(!valid));
+    get('hs').disabled = !valid || !!panEnd;
+    get('less').disabled = valid && factor<=0.1;
+    get('rate-note').classList.toggle('error',!valid);
+    if (!valid) {
+      show('rate','—');
+      show('sweep','—');
+      show('rate-note','Enter a multiplier above zero.' + (panEnd?' The current test holds its last valid speed.':''));
+      return;
+    }
+    const raw = (baselineKmh/3.6)*day/(2*Math.PI*range);
+    const scaled = clampRate(raw)*factor;
+    const rate = clampRate(scaled);
+    show('rate',Math.round(rate)+'× sidereal');
+    show('sweep',(2*degreesPerSecond(rate)).toFixed(2)+'°');
+    const limit = scaled!==rate ? 'Motor limit reached at '+rate+'×.' :
+      raw!==clampRate(raw) ? 'Base rate limited to '+clampRate(raw)+'× before scaling.' : 'Adjust before or during the test.';
+    show('rate-note',baselineKmh+' km/h baseline · '+limit);
+    if (panEnd) {
+      panSpeed = get('hs-dir').value*degreesPerSecond(rate);
+      show('status','Running HS · '+get('rate').textContent+' · '+factor+' multiplier');
+    }
+  }
+  function editMultiplier() {
+    // Charge elapsed time to the old rate, even between the 100 ms display ticks.
+    if (panEnd) tick();
+    updateRate();
+  }
+  multiplier.addEventListener('input',editMultiplier);
+  for (const [id,step] of [['less',-0.1],['more',0.1]]) {
+    get(id).onclick = () => {
+      const value = multiplier.valueAsNumber;
+      multiplier.value = value>0 ? Number((value+step).toFixed(10)) : 1.1;
+      editMultiplier();
+    };
+  }
+  function showAim() {
+    get('aim').style.transform = 'rotate('+angle+'deg)';
+    show('gap', (range * Math.abs(angle) * Math.PI/180).toFixed(2) + ' m');
+  }
+
+  function drawPath() {
+    // Project onto the original angled mount–H line. Zoom around H in steps
+    // so the trail stays visible without pinning each new fix to the edge.
+    const norm = Math.hypot(62,25);
+    const project = ({side,out}) => [(62*side+25*out)/norm,(25*side-62*out)/norm];
+    const coords = path.map(project);
+    let scale = .9;
+    for (const [x,y] of coords) {
+      while (Math.abs(x)*scale>219 || Math.abs(y)*scale>128) scale /= 1.5;
+    }
+    const pixel = ([x,y]) => [240+x*scale,150+y*scale];
+    const points = coords.map(pixel);
+    const [mx,my] = pixel(project({side:0,out:-home}));
+    const [x,y] = points[points.length-1];
+    const n = path.length-1;
+    const visible = (id,on) => get(id).setAttribute('visibility',on?'visible':'hidden');
+    get('mount').setAttribute('transform','translate('+mx+' '+my+')');
+    get('aim').setAttribute('d','M'+mx+' '+my+'L'+x+' '+y);
+    get('aim').style.transformOrigin = mx+'px '+my+'px';
+    get('trail').setAttribute('points',points.map(pt=>pt.join(',')).join(' '));
+    // Keep H legible when a short step places the new pin on top of it.
+    const fromH = Math.hypot(x-240,y-150);
+    const nearHome = fromH>0 && fromH<30;
+    const nearMount = Math.hypot(mx-x,my-y)<30;
+    const pinX = nearHome ? 240+43*(x-240)/fromH : nearMount ? x+41 : x;
+    const pinY = nearHome ? 150+43*(y-150)/fromH : y;
+    const pointer = nearHome || nearMount;
+    get('current').setAttribute('transform','translate('+pinX+' '+pinY+')');
+    get('pointer').setAttribute('d',pointer?'M'+pinX+' '+pinY+'L'+x+' '+y:'');
+    visible('locator',pointer && fromH>=7);
+    get('locator').setAttribute('cx',x);
+    get('locator').setAttribute('cy',y);
+    visible('guide',n===0);
+    visible('current-pin',x!==240 || y!==150);
+    show('current-id',n);
+    show('count',n + (n===1?' move':' moves'));
+    const bar = 50 * 2**Math.round(Math.log2(1/scale));
+    const end = 16 + bar*scale;
+    get('scale').setAttribute('d','M16 308v7H'+end+'v-7');
+    get('scale-text').setAttribute('x',end+7);
+    show('scale-text',metres(bar));
+
+    // Number distinct stops. Retraced steps remain in the ordered history.
+    const stops = get('stops');
+    stops.replaceChildren();
+    const occupied = [[240,150],[pinX,pinY],[mx,my]];
+    for (let i=n-1;i>0;i--) {
+      const [px,py] = points[i];
+      if (occupied.some(([a,b])=>Math.hypot(px-a,py-b)<24)) continue;
+      occupied.push([px,py]);
+      const pin = get('current-pin').cloneNode(true);
+      pin.removeAttribute('id');
+      pin.removeAttribute('visibility');
+      pin.setAttribute('transform','translate('+px+' '+py+')');
+      pin.querySelector('circle').setAttribute('fill','#267d7c');
+      const label = pin.querySelector('text');
+      label.removeAttribute('id');
+      label.textContent = i;
+      stops.append(pin);
+    }
+  }
+  function showElevations() {
+    const b=60, l=1, r=range, d=height-l;
+    const savedAngle=Math.atan2(height-pivotHeight,r);
+    const tilt=previewTilt ?? savedAngle;
+    const delta=tilt-Math.atan2(l-pivotHeight,b);
+    const landmarkAngle=savedAngle-delta;
+    const a=Math.sin(delta), cos=Math.cos(delta);
+    const linear=-d*a-(r-b)*cos, constant=b*(r*a-d*cos);
+    const disc=linear*linear-4*a*constant;
+    let roots=[];
+    if (Math.abs(a)<1e-14) {
+      if (Math.abs(linear)>=1e-9) roots=[-constant/linear];
+    } else if (disc>0) {
+      const q=-.5*(linear+(linear<0?-1:1)*Math.sqrt(disc));
+      roots=[q/a,constant/q];
+    }
+    const diff=p=>Math.abs(p-pivotHeight);
+    const pivots=roots.map(h=>l+h).filter(p=>Number.isFinite(p) &&
+      Math.abs(Math.atan2(height-p,r)-Math.atan2(l-p,b)-delta)<1e-8).sort((p,q)=>diff(p)-diff(q));
+    const tied=pivots.length===2 && Math.abs(diff(pivots[0])-diff(pivots[1]))<1e-8;
+    const display=v=>Number.isFinite(v)?v.toFixed(3)+' m':'—';
+    show('pivot-est',display(tied?NaN:pivots[0]));
+    show('landmark-est',display(Math.abs(landmarkAngle)<Math.PI/2?pivotHeight+b*Math.tan(landmarkAngle):NaN));
+    show('height',display(pivotHeight+r*Math.tan(tilt)));
+    show('saved-height',display(height));
+  }
+  function position() {
+    const last = path[path.length-1];
+    range = Math.hypot(last.side,home+last.out);
+    showElevations();
+    drawPath();
+    show('offset',offset(last));
+    showAim();
+    show('range',metres(range));
+    show('map-range','Target to mount · ' + metres(range));
+    show('hs-range',metres(range));
+    updateRate();
+  }
+  function addMove(next, label) {
+    const list = get('history');
+    const item = document.createElement('li');
+    item.textContent = path.length + ' · ' + label;
+    path.push(next);
+    angle = 0;
+    position();
+    item.title = offset(next) + ' · ' + metres(range) + ' from mount';
+    list.append(item);
+    list.scrollTop = list.scrollHeight;
+    show('pan','Stopped');
+    show('status',item.textContent + ' · Range ' + metres(range) + ' from mount.');
+  }
+  function resetPath() {
+    path.length = 1;
+    get('history').replaceChildren();
+    angle = 0;
+    position();
+  }
+  function moving(value) {
+    for (const id of ['tilt-up','tilt-down','step','hs','hs-dir']) get(id).disabled = value;
+    get('move').disabled = get('home').disabled = value || previewTilt!==null;
+    get('tilt-apply').disabled = get('tilt-cancel').disabled = value || previewTilt===null;
+    get('hs').textContent = value ? 'Panning…' : 'Run HS · 2 seconds';
+  }
+  function countdown(seconds) {
+    show('clock',String(Math.floor(seconds/60)).padStart(2,'0') + ':' + String(seconds%60).padStart(2,'0'));
+  }
+  function exit(reason) {
+    clearInterval(timer);
+    deadline = panEnd = 0;
+    previewTilt = null;
+    moving(false);
+    get('controls').hidden = true;
+    get('toggle').setAttribute('aria-expanded','false');
+    show('toggle-label','Enable simulation');
+    show('clock','');
+    show('status',reason + ' · Simulation off. FM would resume real GPS tracking.');
+    get('aim').setAttribute('visibility','hidden');
+    get('map-range').setAttribute('visibility','hidden');
+    resetPath();
+    get('current').setAttribute('visibility','hidden');
+  }
+  function tick() {
+    const now = Date.now();
+    if (now >= deadline) return exit('Timer expired');
+    countdown(Math.ceil((deadline-now)/1000));
+    if (!panEnd) return;
+    const until = Math.min(now,panEnd);
+    angle += (until-panLast)*panSpeed/1000;
+    panLast = until;
+    showAim();
+    if (now>=panEnd) {
+      panEnd = 0;
+      moving(false);
+      updateRate();
+      show('pan','Stopped · holding heading');
+      show('status','HS stopped after 2 s · ' + (panSpeed>0?'CW':'ACW') + ' ' +
+        Math.abs(angle-panStartAngle).toFixed(2) + '°. Target stays at ' + metres(range) + '.');
+    }
+  }
+  function startClock() {
+    if (deadline) {
+      if (Date.now() >= deadline) { exit('Timer expired'); return false; }
+      return true;
+    }
+    if (!get('duration').reportValidity()) return false;
+    deadline = Date.now() + get('duration').valueAsNumber*1000;
+    timer = setInterval(tick,100);
+    tick();
+    return true;
+  }
+  get('toggle').onclick = () => {
+    if (!get('controls').hidden) return exit('Manual exit');
+    get('controls').hidden = false;
+    get('toggle').setAttribute('aria-expanded','true');
+    show('toggle-label','Simulation ON · Press to exit');
+    get('aim').removeAttribute('visibility');
+    get('map-range').removeAttribute('visibility');
+    get('current').removeAttribute('visibility');
+    show('pan','Stopped');
+    show('status','H · Home captured at 150 m.');
+    startClock();
+  };
+  get('duration').onchange = () => {
+    if (!get('duration').reportValidity()) return;
+    clearInterval(timer);
+    deadline = 0;
+    startClock();
+  };
+  get('move').onclick = () => {
+    const id = get('direction').value, d = get('distance').valueAsNumber;
+    if (!(d>0) || !Number.isFinite(d)) return show('status','Enter a positive movement distance in metres.');
+    const last = path[path.length-1];
+    // Round away floating point noise when reversing decimal steps.
+    const side = Number((last.side + (id==='A' ? -d : id==='B' ? d : 0)).toFixed(9));
+    const out = Number((last.out + (id==='C' ? -d : id==='D' ? d : 0)).toFixed(9));
+    if (home+out<=0) return show('status','IN must stop short of the pivot line. Choose less than ' + metres(home+last.out) + '.');
+    if (Math.max(Math.abs(side),Math.abs(out))>Number.MAX_SAFE_INTEGER)
+      return show('status','Choose a shorter distance.');
+    if (!startClock()) return;
+    addMove({side,out},get('direction').selectedOptions[0].text+' '+metres(d));
+  };
+  get('home').onclick = () => {
+    if (!startClock()) return;
+    const last = path[path.length-1];
+    if (last.side || last.out) addMove(origin,'Return to H');
+    else { angle = 0; position(); show('pan','Stopped'); }
+    show('status','H · Home at 150 m. Simulation is still on.');
+  };
+  function tiltStep(direction) {
+    if (!startClock()) return;
+    const delta = direction * get('step').value;
+    const tilt = (previewTilt ?? Math.atan2(height-pivotHeight,range)) + delta*Math.PI/180;
+    if (Math.abs(tilt)>=Math.PI/2) return show('status','Tilt outside the preview range.');
+    previewTilt = tilt;
+    showElevations();
+    moving(false);
+    updateRate();
+    show('status','Unsaved · Tilt ' + (delta>0?'UP ':'DOWN ') + Math.abs(delta) + '° at ' + metres(range));
+  }
+  function finishTilt(apply) {
+    if (previewTilt===null || !startClock()) return;
+    if (apply) height = Math.round((pivotHeight+range*Math.tan(previewTilt))*1000)/1000;
+    previewTilt = null;
+    showElevations();
+    moving(false);
+    updateRate();
+    show('status',apply?'Applied in this preview only.':'Original tilt restored. No change saved.');
+  }
+  get('tilt-up').onclick = () => tiltStep(1);
+  get('tilt-down').onclick = () => tiltStep(-1);
+  get('tilt-apply').onclick = () => finishTilt(true);
+  get('tilt-cancel').onclick = () => finishTilt(false);
+  get('hs').onclick = () => {
+    if (!startClock()) return;
+    panStartAngle = angle;
+    panLast = Date.now();
+    panEnd = panLast+2000;
+    moving(true);
+    updateRate();
+    show('pan','HS · ' + (panSpeed>0?'CW':'ACW'));
+  };
+  position();
+})();
+</script>
 <section aria-labelledby="ltf-settings-review"><h2 id="ltf-settings-review">LTF settings by stage and pan mode</h2>
 <p><strong>FM 0.1.176.</strong> <a href="FM-Design.html#ltf-174">Per-pair tap rules, range rules, references and speed direction switches</a> are JSON only. Missing direction switches default to 1. Set them independently before starting LTF. Changing the live pan branch selects its rule on the next fix. Lead before and after takeoff are independent.</p>
 <table class="settings-audit" aria-labelledby="ltf-settings-review"><thead><tr><th scope="col">Scope</th><th scope="col">Current settings-file key</th><th scope="col">Factory default</th><th scope="col">Display label</th><th scope="col">What it controls</th></tr></thead><tbody>

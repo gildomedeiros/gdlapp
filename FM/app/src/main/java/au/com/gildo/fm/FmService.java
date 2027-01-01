@@ -32,7 +32,7 @@ public final class FmService extends Service {
         LTF_HOLD_TAP=96, LTF_OPPOSITE_GOTOF_RANGE=97, LTF_OPPOSITE_HS_RANGE=98,
         LTF_SAME_GOTOF_RANGE=99, LTF_SAME_HS_RANGE=100, LTF_HOLD_RANGE=101,
         LTF_SAME_GOTOF_REF=102, LTF_SAME_HS_REF=103, LTF_HOLD_REF=104, LTF_TAP_WAVE_KMH=105,
-        LTF_POST_AIM_HOLD=106;
+        LTF_POST_AIM_HOLD=106, LTF_SIM_DISTANCE=107, LTF_SIM_DURATION=108;
     static final String[] KEYS={"GPS IP","GPS port","Listen port","GPS max age (ms)",
         "GTi IP","GTi port","Canon IP","Canon port","Mount latitude","Mount longitude",
         "Pivot elevation (m)","Target elevation (m)","Reference bearing","Reference elevation",
@@ -60,7 +60,8 @@ public final class FmService extends Service {
         "LTF same GOTOF tap range rule", "LTF same HS tap range rule",
         "LTF Hold pan tap range rule", "LTF same GOTOF tap X reference",
         "LTF same HS tap X reference", "LTF Hold pan tap X reference",
-        "LTF wave ride speed threshold after tap (km/h)", "LTF post wave ride aim burst hold (s)"};
+        "LTF wave ride speed threshold after tap (km/h)", "LTF post wave ride aim burst hold (s)",
+        "LTF simulation movement distance (m)", "LTF simulation duration (s)"};
     static final String[] DEFAULTS={"192.168.4.1","5006","5005","2000","192.168.4.2","11880",
         "192.168.4.4","8080","","","3","1","","","","","1","-1","","","2","","30",
         "false",Integer.toString(LiveTracking.DEFAULT_TILT_SPEED),
@@ -72,7 +73,7 @@ public final class FmService extends Service {
         "1", "1", "1", "1", "1",
         "M5", "M5", "X", "X", "X",
         "R1", "R1", "R1", "R1", "R1",
-        "AUTO", "AUTO", "AUTO", "9", "1"};
+        "AUTO", "AUTO", "AUTO", "9", "1", "50", "300"};
 
     private static final String CHANNEL="fm_connected";
     static final String REPLAY_URI="replayCsvUri";
@@ -1310,7 +1311,7 @@ public final class FmService extends Service {
         catch(NumberFormatException invalid) { return false; }
     }
 
-    void adjustTarget(TargetElevationCheck.Action action,double range) {
+    void adjustTarget(TargetElevationCheck.Action action,double range,double enteredTarget) {
         if(!canAdjustTarget()) return;
         TargetElevationCheck.Reading previous=sightReading;
         sightError=null;
@@ -1320,7 +1321,7 @@ public final class FmService extends Service {
             String result;
             try(Trace log=new Trace(this,"FM-elevation-"+id+".jsonl",id)) {
                 try {
-                    result=performElevationAction(action,range,previous,log);
+                    result=performElevationAction(action,range,enteredTarget,previous,log);
                 } catch(Exception e) {
                     log.event("target_elevation_failed","action",action.name(),"reason",e.toString());
                     throw e;
@@ -1333,12 +1334,15 @@ public final class FmService extends Service {
         });
     }
 
-    private String performElevationAction(TargetElevationCheck.Action action,double range,
+    private String performElevationAction(TargetElevationCheck.Action action,double range,double enteredTarget,
                                           TargetElevationCheck.Reading previous,Trace log) throws Exception {
         String[] values=SettingsFile.cached(prefs);
         apply(values);
-        double saved=number(values,TargetElevationCheck.TARGET);
+        // The field is captured at the button press. Never slew to a different value after autosave.
+        if(action==TargetElevationCheck.Action.AIM && enteredTarget!=number(values,TargetElevationCheck.TARGET))
+            throw new IOException("Target elevation changed. Check the field and tap Aim at distance again.");
         if(action==TargetElevationCheck.Action.ACCEPT_SAVED) {
+            double saved=number(values,TargetElevationCheck.TARGET);
             synchronized(settingsIo) {
                 String[] current=readCurrentSettings().values();
                 if(!motionAllowed() || gtiConnection==null || saved!=number(current,TargetElevationCheck.TARGET))
@@ -1351,18 +1355,30 @@ public final class FmService extends Service {
                 return "Target elevation · "+accepted.description();
             }
         }
+        var mount=connectedMount();
+        return runSightCheck(action,range,previous,mount.client(log),mount.setup());
+    }
+
+    String runSightCheck(TargetElevationCheck.Action action,double range,TargetElevationCheck.Reading previous,
+                         GoTo gt,GoTo.MountSetup setup) throws Exception {
         var ref=reference();
-        boolean fixedTilt=tiltDisabled(values);
+        var log=gt.trace;
+        double saved=number(TargetElevationCheck.TARGET);
+        boolean fixedTilt=tiltDisabled(settings);
+        boolean aim=action==TargetElevationCheck.Action.AIM;
+        boolean measure=action==TargetElevationCheck.Action.MEASURE;
+        boolean atDistance=aim || measure;
+        if(fixedTilt && aim) throw new IOException("Enable the tilt motor to aim, or use Measure at distance.");
         if(fixedTilt && (action==TargetElevationCheck.Action.TILT_UP || action==TargetElevationCheck.Action.TILT_DOWN))
             throw new IOException("Tilt nudges require tilt to be enabled");
-        var mount=connectedMount();
-        var gt=mount.client(log);
-        int panCpr=mount.setup().panCpr(),tiltCpr=mount.setup().tiltCpr();
+        int panCpr=setup.panCpr(),tiltCpr=setup.tiltCpr();
         if(!motionAllowed()) throw new IOException("FM stopping");
         boolean pan=action==TargetElevationCheck.Action.PAN_LEFT || action==TargetElevationCheck.Action.PAN_RIGHT;
-        if(!pan && action!=TargetElevationCheck.Action.AIM &&
+        if(atDistance && (!Double.isFinite(range) || range<=0))
+            throw new IllegalArgumentException("Enter a positive horizontal distance");
+        if(!pan && !atDistance &&
                 (previous==null || previous!=sightReading || previous.range()!=range || previous.saved()!=saved))
-            throw new IOException("Aim at the check distance again");
+            throw new IOException("Tap Measure at distance again");
 
         if(action==TargetElevationCheck.Action.SAVE) {
             log.event("target_elevation_action","action",action.name(),"fixedTilt",fixedTilt,"rangeM",range,"savedM",saved);
@@ -1370,49 +1386,62 @@ public final class FmService extends Service {
             return confirmTargetElevation(action,previous,snapshot,log);
         }
 
-        if(!gt.readMotionStatus().stopped()) throw new IOException("Wait for both motors to stop");
-        var enc=gt.captureReference();
+        var enc=TargetElevationCheck.readStopped(gt);
         log.event("target_elevation_action","action",action.name(),"fixedTilt",fixedTilt,"rangeM",range,"savedM",saved,
             "panCount",enc.pan(),"tiltCount",enc.tilt());
         if(!motionAllowed()) throw new IOException("FM stopping");
-        if(!pan && action!=TargetElevationCheck.Action.AIM) {
+        if(!pan && !atDistance) {
             TargetElevationCheck.requireSamePointing(previous,enc,panCpr,tiltCpr);
             if(action==TargetElevationCheck.Action.KEEP)
                 return confirmTargetElevation(action,previous,previous.keepSaved(),log);
         }
-        int axis=pan?1:2,from=pan?enc.pan():enc.tilt(),cpr=pan?panCpr:tiltCpr;
-        int goal=TargetElevationCheck.requestedCount(action,fixedTilt,ref,from,cpr,range,saved);
-        if(action==TargetElevationCheck.Action.AIM) {
+        calibrationSession.beginSightCheck();
+        sightReading=null;
+        if(atDistance) {
             var virtual=Geo.destination(ref.pivot(),GoTo.panHeading(enc.pan(),ref,panCpr),range);
             log.event("target_elevation_virtual_fix","latitude",virtual.lat(),"longitude",virtual.lon(),"rangeM",range);
             if(camera!=null && !manualCamera() && motionAllowed()) camera.zoomOnce("Target elevation check",GoTo.now(),range);
         }
-        calibrationSession.beginSightCheck();
-        sightReading=null;
-        TargetElevationCheck.move(gt,axis,from,goal,cpr,this::motionAllowed);
-        var stopped=gt.captureReference();
+        GoTo.Encoders stopped;
+        if(measure) {
+            // Measure uses the original stopped encoders and never commands a motor.
+            stopped=enc;
+        } else {
+            int axis=pan?1:2,from=pan?enc.pan():enc.tilt(),cpr=pan?panCpr:tiltCpr;
+            int goal;
+            if(aim) {
+                double angle=Geo.elevation(range,ref.pivot().elevation(),saved);
+                goal=GoTo.tiltTarget(angle,ref,tiltCpr);
+                log.event("target_elevation_aim","source","target","rangeM",range,"targetM",saved,
+                    "tiltDeg",angle,"fromCount",from,"targetCount",goal);
+            } else {
+                goal=TargetElevationCheck.requestedCount(action,fixedTilt,ref,from,cpr,range);
+            }
+            TargetElevationCheck.move(gt,axis,from,goal,cpr,this::motionAllowed);
+            stopped=gt.captureReference();
+        }
         mapPan=new MapPan(new LiveTrackingKml.CameraHeading(GoTo.panHeading(stopped.pan(),ref,panCpr),
             stopped.pan(),GoTo.now()),"Stopped");
         synchronized(settingsIo) {
             String[] latest=SettingsFile.cached(prefs);
             if(calibrationSession.reasonFor(latest)!=null || fixedTilt!=tiltDisabled(latest)
                     || saved!=number(latest,TargetElevationCheck.TARGET))
-                throw new IOException("Setup changed. Aim at the check distance again.");
+                throw new IOException("Setup changed. Tap Measure at distance again.");
             if(!pan) sightReading=TargetElevationCheck.measure(stopped,ref,tiltCpr,range,saved);
             if(!pan) log.event("target_elevation_measured","savedM",saved,"proposedM",sightReading.proposed(),
                 "rangeM",range,"panCount",stopped.pan(),"tiltCount",stopped.tilt());
-            return pan?"Pan stopped · Choose the check distance and tap Aim at distance":sightReading.comparison();
+            return pan?"Pan stopped · Enter the distance and choose Measure or Aim":sightReading.description();
         }
     }
 
     private String confirmTargetElevation(TargetElevationCheck.Action action,TargetElevationCheck.Reading previous,
-                                          TargetElevationCheck.Confirmation confirmed,Trace log) throws Exception {
+                                          TargetElevationCheck.Confirmation confirmed,GoTo.Trace log) throws Exception {
         synchronized(settingsIo) {
             var disk=readCurrentSettings();
             String[] merged=disk.values().clone();
             if(previous!=sightReading || calibrationSession.reasonFor(merged)!=null
                     || !sameSightHeight(previous,merged) || !motionAllowed())
-                throw new IOException("Setup changed. Aim at the check distance again.");
+                throw new IOException("Setup changed. Tap Measure at distance again.");
             if(action==TargetElevationCheck.Action.SAVE) {
                 merged[TargetElevationCheck.TARGET]=LiveGpsSource.formatMetres(confirmed.height());
                 storeSettings(disk.withValues(merged),false);
@@ -2030,7 +2059,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Disable tilt motor must be true or false");
     }
 
-    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_POST_AIM_HOLD; }
+    static boolean ltfSetting(int index) { return index >= LTF_LEAD && index <= LTF_SIM_DURATION; }
 
     static String ltfSettingsBlock(String[] values) {
         try {
@@ -2042,6 +2071,8 @@ public final class FmService extends Service {
             validateLtfField(values,LTF_TAP_DISTANCE);
             validateLtfField(values,LTF_RIDE_PAN);
             validateLtfField(values,LTF_GOTO_OPPOSITE);
+            validateLtfField(values,LTF_SIM_DISTANCE);
+            validateLtfField(values,LTF_SIM_DURATION);
             for(int i=LTF_PRESERVE_GOTO_LEAD;i<=LTF_TAP_WAVE_KMH;i++) validateLtfField(values,i);
             if(!Double.isFinite(number(values,LTF_AWAY_TOLERANCE)*number(values,LTF_TOLERANCE)))
                 return KEYS[LTF_AWAY_TOLERANCE]+" must yield a finite tolerance";
@@ -2085,8 +2116,8 @@ public final class FmService extends Service {
                 if(n<0 || n*1000>Integer.MAX_VALUE) throw new IllegalArgumentException(KEYS[index]+" must fit in non-negative milliseconds");
             }
             case LTF_BURST_SPEED -> { if(n!=-1 && n<=0) throw new IllegalArgumentException(KEYS[index]+" must be -1 (off) or positive"); }
-            case LTF_TAP_DISTANCE -> { if(n<=0) throw new IllegalArgumentException(KEYS[index]+" must be positive"); }
-            case LTF_END_HOLD,LTF_TAP_ARM,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD,LTF_POST_AIM_HOLD -> {
+            case LTF_SIM_DISTANCE,LTF_TAP_DISTANCE -> { if(n<=0) throw new IllegalArgumentException(KEYS[index]+" must be positive"); }
+            case LTF_END_HOLD,LTF_TAP_ARM,LTF_BURST_HOLD,LTF_SNAP_HOLD,LTF_ENTRY_HOLD,LTF_POST_AIM_HOLD,LTF_SIM_DURATION -> {
                 if((index==LTF_ENTRY_HOLD || index==LTF_POST_AIM_HOLD) && n==0) return;
                 if(n*1000<1 || n*1000>Integer.MAX_VALUE) throw new IllegalArgumentException(KEYS[index]+" must fit in positive milliseconds");
             }
@@ -2264,6 +2295,8 @@ public final class FmService extends Service {
             if(ltfInputWake!=null) ltfInputWake.wake();
         }
     }
+    boolean ltfPendingTilt() { var c=ltfController; return c!=null && c.pendingTilt(); }
+    boolean ltfHasTilt() { var c=ltfController; return c!=null && c.hasTilt(); }
     boolean ltfCanNudgeTilt() { var c=ltfController; return !ltfStop && c!=null && c.canNudgeTilt(); }
     String ltfTiltMessage() { var c=ltfController; return c==null?"":c.tiltMessage(); }
     synchronized void nudgeLtfTilt(int sign) {
@@ -2272,6 +2305,24 @@ public final class FmService extends Service {
     }
 
     private volatile Ltf ltfController;
+    private volatile LtfSimulation ltfSimulation;
+    LtfSimulation ltfSimulation() {
+        return ltfRunning && !ltfReplayRunning && !ltfStop && gpsPad==null?ltfSimulation:null;
+    }
+    private Void saveSimulationSetting(int index,double value) throws Exception {
+        synchronized(settingsIo) {
+            var disk=readCurrentSettings();
+            var next=disk.values().clone();
+            next[index]=java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+            validateLtfField(next,index);
+            storeSettings(disk.withValues(next),false);
+            var current=settings.clone();
+            current[index]=next[index];
+            settings=current;
+        }
+        main.post(this::publish);
+        return null;
+    }
     private volatile LtfStages liveStages;
     boolean canSkipLtfIntro() {
         var stages=liveStages;
@@ -2287,6 +2338,7 @@ public final class FmService extends Service {
         return switch(stages.stage()) {
             case "S00" -> "Intro";
             case "S06" -> "Post-ride";
+            case "SIM" -> "Simulation";
             default -> null;
         };
     }
@@ -2532,6 +2584,9 @@ public final class FmService extends Service {
         },this::setSettingsFileStatus);
         String snapPendingKey=photos?"ltfSnapPending/"+mount.endpoint.getHostString()+"/"+mount.endpoint.getPort():null;
         LtfInputWake inputWake=run==null?new LtfInputWake(log):null;
+        var simulation=run!=null?null:new LtfSimulation(ref.pivot(),number(values,LIVE_MIN_RANGE),log,
+            number(values,LTF_SIM_DISTANCE),Math.round(1000*number(values,LTF_SIM_DURATION)),speeds,
+            (index,value)->saves.submitSimulation(index,value,()->saveSimulationSetting(index,value)),inputWake::wake);
         boolean snapArmed=false;
         try {
             if(stages!=null) {
@@ -2570,12 +2625,17 @@ public final class FmService extends Service {
                     burst.fix(now,f,kmh,controller.realPhotoGap(f),gps.effectivePanWindow(now,window),log);
                 });
             }
+            if(simulation!=null) {
+                simulation.calibration(point(LandmarkCalibration.LANDMARK_LAT,LandmarkCalibration.LANDMARK_LON,
+                    LandmarkCalibration.LANDMARK_HEIGHT),number(values,TargetElevationCheck.TARGET));
+                controller.simulation(simulation);
+            }
             if(run==null) controller.setKickoffMs(Math.round(1000*number(values,LTF_HS_KICKOFF)));
             if(run==null && tiltPeriod!=null) controller.enableTiltAdjustment(new LtfTiltAdjustment((previous,result)->{
                 synchronized(settingsIo) {
                     var disk=readCurrentSettings();
                     var next=disk.values().clone();
-                    var liveFix=gps.fresh(GoTo.now());
+                    var liveFix=gps.trackingFix(GoTo.now());
                     if(!ltfActive() || gpsPad!=null || liveFix==null || !liveFix.inRange()
                         || tiltDisabled(next) || !targetSetupBlock(next).isEmpty()
                         || Double.compare(number(next,TargetElevationCheck.TARGET),previous)!=0)
@@ -2594,7 +2654,7 @@ public final class FmService extends Service {
                 if(ltfActive() && LtfSnapShutter.receiverEvent(log,burst,gps,line,at,event,outcome))
                     main.post(this::publish);
             };
-            synchronized(this) { ltfController=controller; ltfControls=controls; ltfLeadSaves=saves; ltfMarkers=markers; }
+            synchronized(this) { ltfController=controller; ltfSimulation=simulation; ltfControls=controls; ltfLeadSaves=saves; ltfMarkers=markers; }
             main.post(this::publish);
             Runnable readFixes=()->{
                 if(feed==null) {
@@ -2629,7 +2689,9 @@ public final class FmService extends Service {
                     saves.drain(log);
                     readFixes.run();
                     long now=GoTo.now();
-                    var fix=gps.fresh(now);
+                    var fix=gps.trackingFix(now);
+                    if(gps.simulating() && fix!=null)
+                        fix=new Gpf.Fix(fix.packet(),now,fix.raw(),true,false); // stationary target remains valid until exit
                     synchronized(this) {
                         if(cameraSession!=session) return;
                         long wideUntil=gps.oppositeZoomUntil(window);
@@ -2654,7 +2716,8 @@ public final class FmService extends Service {
             if(!destroyed) lastMovingMount=null;
         } finally {
             try {
-                synchronized(this) { ltfInputWake=null; liveStages=null; }
+                if(simulation!=null) simulation.close();
+                synchronized(this) { ltfInputWake=null; liveStages=null; ltfSimulation=null; }
                 if(inputWake!=null) inputWake.close();
                 liveLtfEvents=null;
                 if(burst!=null) burst.cancel();
@@ -4083,7 +4146,7 @@ public final class FmService extends Service {
         throw new IllegalArgumentException("Enter a valid "+KEYS[index]);
     }
     static void validateEditedField(String[] values,int index) {
-        if(index>=LTF_OPPOSITE_GOTOF_ANY && index<=LTF_POST_AIM_HOLD) { validateLtfField(values,index); return; }
+        if(index>=LTF_OPPOSITE_GOTOF_ANY && index<=LTF_SIM_DURATION) { validateLtfField(values,index); return; }
         if(index>=GPG2_FIRST && index<=GPG2_LAST) gpg2Config(values);
         switch(index) {
             case 0,4 -> {

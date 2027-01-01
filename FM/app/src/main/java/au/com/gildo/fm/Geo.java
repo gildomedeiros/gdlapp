@@ -3,7 +3,7 @@ package au.com.gildo.fm;
 import java.util.List;
 
 final class Geo {
-    private static final double EARTH_RADIUS_M=6_371_000;
+    static final double EARTH_RADIUS_M=6_371_000;
     record FarthestPair(int firstIndex,int secondIndex,double metres) {}
 
     static boolean valid(double lat,double lon) {

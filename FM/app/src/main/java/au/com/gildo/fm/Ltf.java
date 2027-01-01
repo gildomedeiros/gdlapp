@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 
 /** Pan handover and fault recovery for LTF, independent of LT and LTG2. */
 final class Ltf {
-    private enum Pan { IDLE, GOTOF, HS, STOPPING }
+    private enum Pan { IDLE, GOTOF, HS, TEST, STOPPING }
 
     static final long GOTO_STALL_MS = 3_000, GOTO_SAMPLE_MS = 500, ENCODER_RETRY_MS = 1_500;
     private final GoTo mount; // One route-resolving connection and reply-port history for every command.
@@ -71,6 +71,9 @@ final class Ltf {
     private final double tiltToleranceDeg;
     private LtfTiltAdjustment trim;
     void enableTiltAdjustment(LtfTiltAdjustment adjust) { if(tiltPeriod!=null) trim=adjust; }
+    boolean hasTilt() { return trim!=null; }
+    private boolean restoreLiveTilt;
+    boolean pendingTilt() { return trim!=null && trim.pending(); }
     boolean canNudgeTilt() { return trim!=null && trim.available(); }
     String tiltMessage() { return trim==null?"":trim.message(); }
     void nudgeTilt(int sign,long now) { if(trim!=null) trim.request(sign,now,gps); }
@@ -168,6 +171,123 @@ final class Ltf {
         return new GoTo(currentRoute, endpoint, log, LiveTracking.RETAINED_REPLY_PORTS);
     }
 
+    private LtfSimulation simulation;
+    private Gpf.Fix simulationTarget;
+    private long testUntil;
+    private double testRate;
+    void simulation(LtfSimulation sim) {
+        simulation=sim;
+        gps.simulation(sim);
+    }
+    private void simulationCommands() {
+        if(simulation==null) return;
+        LtfSimulation.Command command;
+        while((command=simulation.poll())!=null) {
+            long now=mount.time();
+            if(!simulation.active()) {
+                if(command.action()==LtfSimulation.Action.ENABLE && gps.startSimulation(now) && shutter!=null)
+                    shutter.resetGpsDemand(now);
+                continue;
+            }
+            if(command.action()==LtfSimulation.Action.EXIT) {
+                gps.exitSimulation(now,"manual exit");
+                continue;
+            }
+            if(pan==Pan.TEST || simulation.testSide!=0 || (trim!=null && !trim.available())) {
+                simulation.message("Wait for the current test to finish.");
+                continue;
+            }
+            simulation.message("");
+            switch(command.action()) {
+                case TILT -> {
+                    if(trim!=null && pan==Pan.IDLE && !tiltActive && !tiltStop)
+                        trim.request(command.value()>0?1:-1,now,gps,Math.abs(command.value()));
+                    else simulation.message("Tilt unavailable or mount still moving.");
+                }
+                case APPLY_TILT,CANCEL_TILT -> {
+                    if(pendingTilt() && pan==Pan.IDLE && !tiltActive && !tiltStop)
+                        trim.decide(command.action()==LtfSimulation.Action.APPLY_TILT,now,gps);
+                    else simulation.message("Wait for a tilt preview.");
+                }
+                case HS -> {
+                    if(pan==Pan.IDLE && !tiltActive && !tiltStop && simulationTarget==simulation.target())
+                        simulation.testSide=command.value()>0?1:-1;
+                    else simulation.message("Wait for the mount to stop.");
+                }
+                case OUT,IN,CW,ACW,HOME -> {
+                    if(pendingTilt()) simulation.message("Apply or cancel the tilt preview before moving the target.");
+                    else simulation.move(command.action(),command.value(),now);
+                }
+                default -> {}
+            }
+        }
+    }
+
+    private void updateSimulation() {
+        if(!gps.simulating()) return;
+        String phase=panIssue!=null?panIssue:switch(pan) {
+            case TEST -> "HS test";
+            case STOPPING -> "Stopping";
+            case IDLE -> simulation.hold?"Holding heading":"Stopped";
+            default -> "GOTOF";
+        };
+        double gap=photoEncoder==null || mount.time()-photoEncoder.timeMs()>1000 ? Double.NaN :
+            photoGap(simulation.target(),GoTo.panHeading(photoEncoder.count(),reference,setup.panCpr()));
+        if(tiltPeriod!=null) simulation.updateElevations(reference,setup.tiltCpr(),gps.targetElevation());
+        simulation.status(phase,gap);
+        long deadline=pan==Pan.TEST?Math.min(testUntil,simulation.until()):simulation.until();
+        idleBudgetMs=(int)Math.max(0,Math.min(idleBudgetMs,deadline-mount.time()));
+    }
+
+    // A timed HS test has no ride, kickoff, crossing or automatic return to the target.
+    private void testPan(Gpf.Fix fix) throws IOException {
+        if(fix==null && pan!=Pan.TEST) return;
+        if(pan==Pan.TEST && (mount.time()>=testUntil || !canStart(fix,false))) {
+            requirePanStop("HS simulation complete");
+            return;
+        }
+        if(pan==Pan.IDLE && simulation.hold && simulation.testSide==0) {
+            readObservedPan();
+            return;
+        }
+        var rates=simulation.speeds();
+        double range=rawRange(fix);
+        double rate=rates.rate(true,range);
+        if(pan==Pan.TEST) {
+            if(rate!=testRate) {
+                int period=mount.highSpeedPanPeriod(timing,rate*setup.panCpr()/GoTo.SIDEREAL_DAY_SECONDS);
+                long remaining=Math.min(simulation.until(),testUntil)-mount.time();
+                if(remaining>0) {
+                    mount.testPanPeriod(period,(int)Math.min(700,remaining));
+                    testRate=rate;
+                    mount.trace.event("ltf_sim_hs_rate","multiplier",rates.multiplier(),"hsSidereal",rate,
+                        "period",period,"stopMs",testUntil);
+                }
+            }
+            // Keep the last 700 ms free of encoder queries that could delay Stop.
+            if(Math.min(testUntil,simulation.until())-mount.time()>700) movingEncoder();
+            return;
+        }
+        int side=simulation.testSide;
+        simulation.testSide=0;
+        if(!ensureHsTiming() || mount.panMoving() || !canStart(fix,false)) {
+            simulation.message("HS unavailable. Check timing and standstill, then retry.");
+            return;
+        }
+        int period=mount.highSpeedPanPeriod(timing,rate*setup.panCpr()/GoTo.SIDEREAL_DAY_SECONDS);
+        mount.prepareHighSpeedPan(side*reference.panSign(),period);
+        if(!canStart(fix,false)) return;
+        clearReference("HS simulation");
+        simulation.hold=true;
+        activeTargetFix=fix;
+        pan=Pan.TEST; // A lost Start reply also requires Stop.
+        long ack=mount.startAxis(1,sent->mount.trace.event("ltf_sim_hs_sent","sentMs",sent,"simPacket",fix.packet()));
+        testUntil=ack+2000;
+        testRate=rate;
+        mount.trace.event("ltf_sim_hs_start","ackMs",ack,"stopMs",testUntil,"side",side>0?"CW":"ACW",
+            "rangeM",range,"baselineKmh",rates.baseline(),"multiplier",rates.multiplier(),"hsSidereal",rate,"period",period);
+    }
+
     private LtfSnapShutter shutter;
     private Runnable readFixes;
     private GoTo.IdleWait waitForInput;
@@ -203,7 +323,7 @@ final class Ltf {
                     : gps.tapArmed(mount.time()) ? "Tap armed · waiting for takeoff"
                     : fix == null ? "Waiting for fresh GPS"
                     : pan == Pan.IDLE && gotoHold!=null ? "GOTOF · holding lead"
-                    : pan == Pan.IDLE ? "Holding aim" : pan == Pan.HS ? "Following in HS" : "GOTOF moving";
+                    : pan == Pan.TEST ? "HS simulation" : pan == Pan.IDLE ? "Holding aim" : pan == Pan.HS ? "Following in HS" : "GOTOF moving";
                 if (!Objects.equals(status, message)) {
                     status = message;
                     report.accept("LTF · " + message);
@@ -215,6 +335,7 @@ final class Ltf {
                 else shutter.servicePhoneTapsWhileIdle(idleBudgetMs);
             }
         } finally {
+            gps.exitSimulation(mount.time(),"Stop LTF");
             if(shutter!=null) shutter.cancel();
             mount.trace.event("ltf_input_end");
             report.accept("LTF · Waiting for full stop");
@@ -238,6 +359,8 @@ final class Ltf {
 
     Gpf.Fix tick() {
         if (!active.getAsBoolean()) return null;
+        if(gps.simulating()) gps.advance(mount.time());
+        simulationCommands();
         if(shutter!=null) shutter.pressIfDue();
         Gpf.AimOptions requested = nextOptions.get();
         if (!requested.equals(observedOptions)) {
@@ -272,7 +395,7 @@ final class Ltf {
             wide = nextWide;
             mount.trace.event("ltf_zoom_window", "active", wide, "untilMs", gps.oppositeZoomUntil(windowMs));
         }
-        Gpf.Fix fix = gps.fresh(mount.time());
+        Gpf.Fix fix = gps.trackingFix(mount.time());
         settledEncoder=null;
         try {
             panIssue = null;
@@ -291,17 +414,19 @@ final class Ltf {
             try { stopForNewTap(); }
             catch(IOException failure) { requirePanStop("Cannot confirm pan state after tap"); }
         }
-        boolean allowTilt=encoderMisses==0 && pan!=Pan.STOPPING;
-        boolean manual=trim!=null && trim.poll(mount,gps,reference,setup.tiltCpr(),tiltPeriod,
+        boolean allowTilt=encoderMisses==0 && pan!=Pan.STOPPING && pan!=Pan.TEST;
+        if(pendingTilt() && !gps.simulating()) restoreLiveTilt=true;
+        boolean manual=trim!=null && trim.poll(mount,gps,reference,setup.tiltCpr(),tiltPeriod,simulation,
             !rangeHold && !tiltStop && allowTilt,active,()->{tiltStop=true;tiltActive=true;});
         if (active.getAsBoolean() && (rangeHold || tiltStop || (!manual && allowTilt)))
-            tickTilt(gps.fresh(mount.time()));
+            tickTilt(gps.trackingFix(mount.time()));
         if(shutter!=null) {
             refreshSnap();
             checkPostAim();
             shutter.releaseIfDue();
         }
         idleBudgetMs=logIdleTapAim();
+        updateSimulation();
         return fix;
     }
 
@@ -362,6 +487,22 @@ final class Ltf {
 
     private void tickPan(Gpf.Fix fix, Gpf.AimOptions options) throws IOException {
         if (fix != null) rangeHold = !fix.inRange();
+        var virtual=gps.simulating()?simulation.target():null;
+        if(virtual!=simulationTarget) {
+            boolean boundary=virtual==null || simulationTarget==null;
+            simulationTarget=virtual;
+            if(boundary) {
+                clearReference("Simulation target source changed");
+                rangeHold=fix!=null && !fix.inRange();
+                failedTiltFix=failedPanFix=null;
+                gotoStoppedAt=-1;
+                if(tiltActive) tiltStop=true;
+            }
+            if(pan!=Pan.IDLE && pan!=Pan.STOPPING) {
+                requirePanStop("Simulation target changed");
+                return;
+            }
+        }
         if(gotoHold!=null) {
             String reason=gotoHold.releaseReason(options);
             if(reason!=null) {
@@ -403,6 +544,10 @@ final class Ltf {
         }
         if (armed) {
             captureHeldAim();
+            return;
+        }
+        if(gps.simulating() && (pan==Pan.TEST || simulation.hold || simulation.testSide!=0)) {
+            testPan(fix);
             return;
         }
         boolean hs=wave && options.ridePan().hs();
@@ -579,6 +724,7 @@ final class Ltf {
         String opener=gps.windowSource();
         boolean tapOpened="SINGLE_TAP".equals(opener) || "DOUBLE_TAP".equals(opener);
         boolean tapOrRestart=restart || tapOpened;
+        Speeds speeds=simulation==null?this.speeds:simulation.speeds();
         boolean rangeRate=speeds.usesRange(tapOrRestart);
         double rate=speeds.rate(tapOrRestart,range);
         Integer period=null;
@@ -716,7 +862,7 @@ final class Ltf {
 
     private boolean canStart(Gpf.Fix fix, boolean expectedWave) {
         long now = mount.time();
-        return active.getAsBoolean() && !gps.tapArmed(now) && gps.fresh(now) == fix && !gps.insideMinimum()
+        return active.getAsBoolean() && !gps.tapArmed(now) && fix!=null && gps.trackingFix(now) == fix && (gps.simulating() || !gps.insideMinimum())
             && gps.effectivePanWindow(now, windowMs) == expectedWave;
     }
 
@@ -805,6 +951,7 @@ final class Ltf {
 
     private void requirePanStop(String reason,Integer crossingCount) {
         if (pan != Pan.STOPPING) {
+            if(pan==Pan.TEST) mount.trace.event("ltf_sim_hs_stop","atMs",mount.time(),"reason",reason,"stopMs",testUntil);
             stoppingGoto=pan == Pan.GOTOF;
             if (stoppingGoto) {
                 clearReference(reason);
@@ -827,6 +974,7 @@ final class Ltf {
 
     private void tickTilt(Gpf.Fix fix) {
         if (tiltPeriod == null) return;
+        if(gps.simulating()) simulation.tiltReading(null);
         try {
             if (tiltStop || rangeHold) {
                 if (!tiltActive || !mount.moving(2)) {
@@ -845,13 +993,21 @@ final class Ltf {
             int count = mount.readEncoder(2).count();
             int goal = GoTo.tiltTarget(Geo.elevation(range, pivot.elevation(), gps.targetElevation()), reference, setup.tiltCpr());
             int delta = GoTo.delta(goal, count);
-            if (Math.abs(delta * 360.0 / setup.tiltCpr()) <= tiltToleranceDeg || !canStart(fix, wave)) return;
+            // The last uncommitted step may be smaller than the ordinary tracking tolerance.
+            boolean restore=restoreLiveTilt && !gps.simulating();
+            if(restore && delta==0) { restoreLiveTilt=false; return; }
+            if (!restore && Math.abs(delta * 360.0 / setup.tiltCpr()) <= tiltToleranceDeg) {
+                if(gps.simulating()) simulation.tiltReading(count);
+                return;
+            }
+            if(!canStart(fix,wave)) return;
             mount.setPositionMode(2, "2", delta);
             mount.setStepPeriod(2, tiltPeriod);
             mount.setAbsoluteTarget(2, goal);
             if (!canStart(fix, wave)) return;
             tiltActive = true;
             mount.startAxis(2, sent -> mount.trace.event("ltf_tilt_start_sent", "packet", fix.packet(), "sentMs", sent));
+            if(restore) restoreLiveTilt=false;
         } catch (IOException | IllegalArgumentException failure) {
             failedTiltFix = fix == null ? null : fix.received();
             tiltStop = tiltActive;

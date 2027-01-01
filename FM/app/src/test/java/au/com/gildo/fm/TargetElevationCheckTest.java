@@ -68,7 +68,7 @@ public class TargetElevationCheckTest {
         new LandmarkCalibration(90,-2).saveReference(values,new GoTo.Encoders(100,200));
         var session=new LandmarkCalibration.Session();
         session.captured(values);
-        var reading=new TargetElevationCheck.Reading(200,100,210,1,1.35);
+        var reading=new TargetElevationCheck.Reading(200,100,210,1,1.35,-0.47);
         var kept=reading.keepSaved();
         session.verifiedElevation(values,kept);
         assertEquals(1,session.checkedElevation(values).height(),0);
@@ -78,6 +78,19 @@ public class TargetElevationCheckTest {
         values[TargetElevationCheck.TARGET]="1.35";
         session.checkTargetValue(values);
         assertFalse(session.surferSetupBlock(values).isEmpty());
+    }
+
+    @Test public void measuredHeightUsesEncoderPrecisionEvenWhenNearTheSavedHeight() {
+        var ref=new GoTo.Reference(new GoTo.Point(-28,153,3),90,0,100,1000,1,-1);
+        int cpr=36000;
+        var reading=TargetElevationCheck.measure(new GoTo.Encoders(100,1057),ref,cpr,200,1);
+        assertEquals("-0.57°",reading.tiltText());
+        assertEquals("1.010 m",reading.heightText());
+        assertEquals(1,reading.keepSaved().height(),0);
+        var level=TargetElevationCheck.measure(new GoTo.Encoders(100,1000),ref,cpr,30.5,1);
+        assertEquals("0.00°",level.tiltText());
+        assertEquals("3.000 m",level.heightText());
+        assertEquals("30.5 m",level.rangeText());
     }
 
     @Test public void upwardAdjustmentRaisesHeightForBothSignsAndAcrossEncoderWrap() {
@@ -99,7 +112,7 @@ public class TargetElevationCheckTest {
     @Test public void keptHeightAcceptsRecordedSettling() throws Exception {
         int pan=8708509,cpr=2073600;
         for(int measuredTilt:new int[]{8442045,8434363}) {
-            var reading=new TargetElevationCheck.Reading(200,pan,measuredTilt,1,1.003);
+            var reading=new TargetElevationCheck.Reading(200,pan,measuredTilt,1,1.003,-0.57);
             TargetElevationCheck.requireSamePointing(reading,new GoTo.Encoders(pan,measuredTilt+5),cpr,cpr);
             assertEquals(1,reading.keepSaved().height(),0);
         }
@@ -134,7 +147,7 @@ public class TargetElevationCheckTest {
 
     @Test public void settlingToleranceUsesEachAxisScaleAndEncoderWrap() throws Exception {
         int panCpr=360000,tiltCpr=2073600;
-        var reading=new TargetElevationCheck.Reading(200,2,0xfffffe,1,1.003);
+        var reading=new TargetElevationCheck.Reading(200,2,0xfffffe,1,1.003,-0.57);
         TargetElevationCheck.requireSamePointing(reading,new GoTo.Encoders(0xfffffd,26),panCpr,tiltCpr);
         assertThrows(java.io.IOException.class,()->TargetElevationCheck.requireSamePointing(
             reading,new GoTo.Encoders(0xfffffc,26),panCpr,tiltCpr));
@@ -145,20 +158,14 @@ public class TargetElevationCheckTest {
     @Test public void panOnlySightCheckReadsFixedAngleAndNeverStartsTilt() throws Exception {
         var ref=new GoTo.Reference(new GoTo.Point(-28,153,3),45,0,400,100,1,1);
         int fixed=300;
-        int requested=TargetElevationCheck.requestedCount(TargetElevationCheck.Action.AIM,true,ref,fixed,360000,200,1);
-        var commands=new ArrayList<String>();
-        var model=new GoTo.Model() {
-            public long time(){ return 0; }
-            public String reply(String c,long at){ commands.add(c); return ""; }
-        };
-        TargetElevationCheck.move(new GoTo(model,(name,fields)->{}),2,fixed,requested,360000,()->true);
-        assertTrue(commands.isEmpty());
+        assertThrows(IllegalArgumentException.class,()->TargetElevationCheck.requestedCount(
+            TargetElevationCheck.Action.MEASURE,false,ref,fixed,360000,200));
         assertEquals(3.698,TargetElevationCheck.measure(new GoTo.Encoders(400,fixed),ref,360000,200,1).proposed(),0.001);
         assertThrows(IllegalArgumentException.class,()->TargetElevationCheck.requestedCount(
-            TargetElevationCheck.Action.TILT_UP,true,ref,fixed,360000,200,1));
+            TargetElevationCheck.Action.TILT_UP,true,ref,fixed,360000,200));
     }
 
-    @Test public void distanceAimOnlyCommandsTiltAndWaitsForItsActualMovement() throws Exception {
+    @Test public void manualTiltNudgeOnlyCommandsTiltAndWaitsForItsActualMovement() throws Exception {
         var commands=new ArrayList<String>();
         var model=new GoTo.Model() {
             int polls;
@@ -170,7 +177,10 @@ public class TargetElevationCheckTest {
                 return "";
             }
         };
-        TargetElevationCheck.move(new GoTo(model,(name,fields)->{}),2,100,200,360000,()->true);
+        var ref=new GoTo.Reference(new GoTo.Point(-28,153,3),45,0,400,100,1,1);
+        int goal=TargetElevationCheck.requestedCount(TargetElevationCheck.Action.TILT_UP,false,ref,100,360000,30);
+        assertEquals(200,goal);
+        TargetElevationCheck.move(new GoTo(model,(name,fields)->{}),2,100,goal,360000,()->true);
         assertTrue(commands.contains("J2"));
         assertTrue(commands.stream().allMatch(c->c.charAt(1)=='2'));
         assertEquals(3,model.polls);

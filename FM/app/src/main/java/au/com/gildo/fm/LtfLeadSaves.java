@@ -32,6 +32,18 @@ final class LtfLeadSaves {
                 "useLead",o.useLead(),"enableLeadAfterTakeoff",o.leadAfterTakeoff(),"reason",reason));
         });
     }
+    void submitSimulation(int index,double value,Callable<Void> save) {
+        writer.execute(()->{
+            try {
+                save.call();
+                results.add(log->log.event("ltf_sim_saved","setting",FmService.KEYS[index],"value",value));
+            } catch(Exception failure) {
+                String reason=failure.toString();
+                show.accept(FmService.KEYS[index]+" not saved · "+reason);
+                results.add(log->log.event("ltf_sim_not_saved","setting",FmService.KEYS[index],"value",value,"reason",reason));
+            }
+        });
+    }
     void submitZoom(int slot,int direction,long pressedMs,Callable<String> save) {
         writer.execute(()->{
             try {

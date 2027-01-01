@@ -39,7 +39,7 @@ final class LtfStages {
     boolean inRide() { return stage.equals("S05"); }
     boolean intro() { return stage.equals("S00"); }
     boolean requestSkip() { return intro() && skip.compareAndSet(false,true); }
-    boolean zeroLead() { return intro() || stage.equals("S06") || (stage.equals("S02") && armedWithoutLead); }
+    boolean zeroLead() { return stage.equals("SIM") || intro() || stage.equals("S06") || (stage.equals("S02") && armedWithoutLead); }
     boolean zeroLeadAtTap() { return armedWithoutLead; }
 
     Gpf.AimOptions aim(Gpf.AimOptions selected,boolean wave) {
@@ -93,6 +93,16 @@ final class LtfStages {
         log.event("ltf_intro_distance","packet",fix.packet(),"originPacket",originPacket,
             "distanceM",d,"thresholdM",config.introM(),"ruleId","S00-01");
         if(d+1e-6>=config.introM()) transition(fix.received(),"S01","S00-01","intro distance reached",fix.packet());
+    }
+
+    void simulation(long at,boolean enabled,String reason,Long packet) {
+        cancelPost(at,reason);
+        breakSlow(at,reason);
+        if(inRide()) log.event("ltf_ride_end","atMs",at,"reason",reason,"waveWindowId",rideId,"postDurationMs",0);
+        armedWithoutLead=qualified=false;
+        tap=null;
+        source=null;
+        transition(at,enabled?"SIM":"S01",enabled?"SIM-01":"SIM-07",reason,packet);
     }
 
     private void cancelPost(long at,String reason) {

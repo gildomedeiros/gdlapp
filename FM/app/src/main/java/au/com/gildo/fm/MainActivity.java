@@ -40,6 +40,8 @@ public final class MainActivity extends Activity {
         new TimingColumn("Lead / lag",108),new TimingColumn("Outcome",110)
     };
     private final EditText[] inputs=new EditText[FmService.KEYS.length];
+    private final android.util.SparseArray<EditText> tiltElevationInputs=new android.util.SparseArray<>();
+    private boolean syncingElevation;
     private final ArrayList<Button> buttons=new ArrayList<>();
     private TextView gpsStatus,gtiStatus,result,savedStatus,calibrationStatus,replayFileStatus;
     private TextView replayTotalTime,replayMotion,replayFirstStart;
@@ -75,10 +77,12 @@ public final class MainActivity extends Activity {
     private int pendingLtfSide;
     private boolean pendingLtfPhotos;
     private long videoPermissionPress=-1;
-    private Button checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,acceptSaved,aimSurfer,goToMe;
+    private Button checkMeasure,checkAim,checkPanLeft,checkPanRight,checkUp,checkDown,checkKeep,checkSave,acceptSaved,aimSurfer,goToMe;
     private LinearLayout elevationPanel;
-    private EditText elevationRange;
-    private TextView sightComparison;
+    private EditText elevationTarget, elevationRange;
+    private TextView sightMessage, sightTilt, sightHeight, sightDistance;
+    private LinearLayout sightValues;
+    private TargetElevationCheck.Reading displayedSight;
     private Button replayLtg2Button;
     private TextView replayLtg2Status;
     private Button ltfDirection, ltfSnap, ltfMark, ltfSkipIntro;
@@ -89,6 +93,7 @@ public final class MainActivity extends Activity {
     private final List<ZoomScaleRow> ltfZoomControls=new ArrayList<>();
     private Button ltfLess,ltfMore;
     private TextView ltfMetres,ltfPending,ltfTiltStatus;
+    private LtfSimulationPanel simulationPanel;
     private LinearLayout ltfTiltRow;
     private Button ltfUp,ltfDown;
     private Button cameraPreviewButton, liveStart, ltg2Start, ltfStart, stopFm, discoverCanon, chooseCsv, linkFolder;
@@ -233,7 +238,6 @@ public final class MainActivity extends Activity {
         connectGti=button(mountLink,"Connect GTi",()->afterSettings(()->service.connectGti()));
         connectSx=button(sxLink,"Connect to SX",()->afterSettings(()->service.connectCanon()));
         savedStatus=text(root,"",15);
-        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addElevationSetup(setup.body(Step.TILT));
         liveStart=button(root,"Live Tracking",this::startLiveTracking);
         aimSurfer=button(root,"Aim at Surfer HS",()->afterSettings(()->service.launchAim(SettingsFile.cached(prefs))));
         liveStop=new Button(this);
@@ -276,7 +280,8 @@ public final class MainActivity extends Activity {
         addCaptureControls(pivot,GpsCoordinateCapture.Target.MOUNT);
         addSetting(pivot,values,LandmarkCalibration.PIVOT_ELEVATION);
         addSetting(landmark,values,LandmarkCalibration.LANDMARK_HEIGHT);
-        addSetting(settingsPanel,values,11);
+        if(BuildConfig.TARGET_ELEVATION_SIGHT_CHECK) addElevationSetup(setup.body(Step.TILT),values);
+        addSetting(settingsPanel,values,TargetElevationCheck.TARGET);
         settingsSaveStatus=text(settingsPanel,"Autosave on",14);
         settingsSaveStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         linkFolder=button(settingsPanel,"Link FM settings folder",this::chooseSettingsFolder);
@@ -358,6 +363,8 @@ public final class MainActivity extends Activity {
         addSetting(settingsPanel,values,FmService.LTF_BURST_HOLD);
         addSetting(settingsPanel,values,FmService.LTF_SNAP_HOLD);
         addSetting(settingsPanel,values,FmService.LTF_ENTRY_HOLD);
+        addSetting(settingsPanel,values,FmService.LTF_SIM_DISTANCE);
+        addSetting(settingsPanel,values,FmService.LTF_SIM_DURATION);
         ltfRidePan=button(tracking,"Pan after takeoff",()->chooseRidePan());
         ltfGotoSide=button(tracking,"GOTOF ride direction",()->chooseGotoSide());
         ltfStart=button(tracking,"LTF",()->{
@@ -433,6 +440,8 @@ public final class MainActivity extends Activity {
         ltfUp.setContentDescription("Raise LTF tilt and save target elevation");
         ltfDown.setContentDescription("Lower LTF tilt and save target elevation");
         ltfTiltStatus=text(tracking,"",15);
+        simulationPanel=new LtfSimulationPanel(this);
+        tracking.addView(simulationPanel);
         stopFm=button(root,"Stop FM",()->{ if(service!=null) service.requestStopFm(); });
         reportPanel=collapsibleSection(root,"Report",state!=null && state.getBoolean(REPORT_OPEN));
         chooseCsv=button(reportPanel,"Choose replay CSV",this::chooseReplayCsv);
@@ -553,10 +562,14 @@ public final class MainActivity extends Activity {
         disconnect();
         super.onStop();
     }
-    private void addElevationSetup(LinearLayout root) {
+    private void addElevationSetup(LinearLayout root,String[] values) {
         elevationPanel=new LinearLayout(this);
         elevationPanel.setOrientation(LinearLayout.VERTICAL);
         root.addView(elevationPanel);
+        addSetting(elevationPanel,values,LandmarkCalibration.PIVOT_ELEVATION);
+        addSetting(elevationPanel,values,LandmarkCalibration.LANDMARK_HEIGHT);
+        elevationTarget=addSetting(elevationPanel,values,TargetElevationCheck.TARGET);
+        text(elevationPanel,"Only changes to pivot or landmark elevation require Step 6 calibration.",14);
         text(elevationPanel,"Horizontal distance from mount (m)",14);
         elevationRange=new EditText(this);
         elevationRange.setSingleLine();
@@ -567,16 +580,30 @@ public final class MainActivity extends Activity {
         elevationPanel.addView(panRow);
         checkPanLeft=elevationButton(panRow,"Pan left 10°",TargetElevationCheck.Action.PAN_LEFT);
         checkPanRight=elevationButton(panRow,"Pan right 10°",TargetElevationCheck.Action.PAN_RIGHT);
-        checkAim=elevationButton(elevationPanel,"Aim at distance",TargetElevationCheck.Action.AIM);
+        LinearLayout distanceRow=new LinearLayout(this);
+        elevationPanel.addView(distanceRow);
+        checkMeasure=elevationButton(distanceRow,"Measure at distance",TargetElevationCheck.Action.MEASURE);
+        checkAim=elevationButton(distanceRow,"Aim at distance",TargetElevationCheck.Action.AIM);
+        for(Button b:new Button[]{checkMeasure,checkAim})
+            b.setLayoutParams(new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.MATCH_PARENT,1));
+        text(elevationPanel,"Measure keeps the mount still. Aim tilts to the target elevation entered above.",14);
         LinearLayout tiltRow=new LinearLayout(this);
         elevationPanel.addView(tiltRow);
         checkUp=elevationButton(tiltRow,"Tilt up 0.1°",TargetElevationCheck.Action.TILT_UP);
         checkDown=elevationButton(tiltRow,"Tilt down 0.1°",TargetElevationCheck.Action.TILT_DOWN);
-        sightComparison=text(elevationPanel,"",16);
-        sightComparison.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        sightMessage=text(elevationPanel,"",16);
+        sightMessage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        sightValues=new LinearLayout(this);
+        sightValues.setOrientation(LinearLayout.VERTICAL);
+        sightValues.setVisibility(View.GONE);
+        sightValues.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        elevationPanel.addView(sightValues);
+        sightTilt=sightRow("Measured tilt");
+        sightHeight=sightRow("Calculated target elevation");
+        sightDistance=sightRow("At horizontal distance");
         acceptSaved=elevationButton(elevationPanel,"Use saved elevation and continue",TargetElevationCheck.Action.ACCEPT_SAVED);
         checkKeep=elevationButton(elevationPanel,"Keep saved elevation",TargetElevationCheck.Action.KEEP);
-        checkSave=elevationButton(elevationPanel,"Use measured tilt and confirm",TargetElevationCheck.Action.SAVE);
+        checkSave=elevationButton(elevationPanel,"Save calculated target elevation and confirm",TargetElevationCheck.Action.SAVE);
         elevationRange.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
             public void onTextChanged(CharSequence s,int start,int before,int count) {
@@ -586,8 +613,29 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private TextView sightRow(String label) {
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        sightValues.addView(row);
+        var name=text(row,label,16);
+        name.setLayoutParams(new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+        var value=text(row,"",16);
+        value.setPaddingRelative(dp(8),8,0,8);
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        value.setGravity(Gravity.END);
+        return value;
+    }
+
     private Button elevationButton(LinearLayout parent,String label,TargetElevationCheck.Action action) {
-        return button(parent,label,()->afterSettings(()->service.adjustTarget(action,sightRange())));
+        return button(parent,label,()->{
+            double range=sightRange(), target=sightTarget();
+            afterSettings(()->service.adjustTarget(action,range,target));
+        });
+    }
+
+    private double sightTarget() {
+        try { return Double.parseDouble(elevationTarget.getText().toString()); }
+        catch(NumberFormatException invalid) { return Double.NaN; }
     }
 
     private double sightRange() {
@@ -600,37 +648,52 @@ public final class MainActivity extends Activity {
         elevationRange.setEnabled(available);
         var reading=service==null?null:service.sightReading();
         double range=sightRange();
-        boolean proposed=reading!=null && reading.range()==range;
+        boolean editingTarget=autosave.hasDraft(TargetElevationCheck.TARGET);
+        boolean validTarget=Double.isFinite(sightTarget());
+        boolean proposed=!editingTarget && reading!=null && reading.range()==range;
         checkPanLeft.setEnabled(available);
         checkPanRight.setEnabled(available);
-        checkAim.setEnabled(available && Double.isFinite(range) && range>0);
+        boolean validRange=Double.isFinite(range) && range>0;
         boolean fixedTilt=disableTilt!=null && disableTilt.isChecked();
-        checkAim.setText(fixedTilt?"Check fixed tilt at distance":"Aim at distance");
+        checkMeasure.setEnabled(available && validRange);
+        checkAim.setEnabled(available && validRange && validTarget && !fixedTilt);
         checkUp.setEnabled(available && proposed && !fixedTilt);
         checkDown.setEnabled(available && proposed && !fixedTilt);
         checkKeep.setVisibility(proposed?View.VISIBLE:View.GONE);
         checkKeep.setEnabled(available && proposed);
         checkSave.setVisibility(proposed?View.VISIBLE:View.GONE);
         checkSave.setEnabled(available && proposed);
-        var checked=service==null?null:service.confirmedSightReading();
+        var checked=service==null || editingTarget?null:service.confirmedSightReading();
         boolean manual=manualCamera!=null && manualCamera.isChecked();
         boolean offerSaved=manual && !proposed && checked==null;
         acceptSaved.setVisibility(offerSaved?View.VISIBLE:View.GONE);
         acceptSaved.setEnabled(available && offerSaved);
+        sightValues.setVisibility(proposed?View.VISIBLE:View.GONE);
         String description;
         if(proposed) {
-            description=reading.comparison();
-            checkKeep.setText("Keep saved "+LiveGpsSource.formatMetres(reading.saved())+" m and confirm");
+            description="";
+            if(displayedSight!=reading) {
+                sightTilt.setText(reading.tiltText());
+                sightHeight.setText(reading.heightText());
+                sightDistance.setText(reading.rangeText());
+                checkKeep.setText("Keep saved "+LiveGpsSource.formatMetres(reading.saved())+" m and confirm");
+                displayedSight=reading;
+            }
         } else if(checked!=null) {
             description="Confirmed target elevation · "+checked.description();
         } else {
-            String saved=prefs.getString(FmService.KEYS[TargetElevationCheck.TARGET],FmService.DEFAULTS[TargetElevationCheck.TARGET]);
-            description="Saved target elevation · "+saved+" m\n"+(manual
-                ?"Use the saved height to continue. For a sight check, enter a distance and check the framing on the camera."
-                :Double.isFinite(range) && range>0?"Tap "+checkAim.getText()+", then check the framing.":"Enter a distance greater than zero.");
+            if(!validTarget) description="Enter a valid target elevation.";
+            else if(!validRange) description="Enter a distance greater than zero.";
+            else if(fixedTilt) description="Tilt motor disabled. Use Measure at distance.";
+            else if(editingTarget) description="Target changed. Measure or aim again before confirming.";
+            else if(reading!=null) description="Distance changed. Measure or aim again.";
+            else description="";
+            if(manual) description+=(description.isEmpty()?"":"\n")+"You can continue with the saved height without a sight check.";
         }
-        if(service!=null && service.sightError()!=null) description=service.sightError()+"\n"+description;
-        if(!TextUtils.equals(sightComparison.getText(),description)) sightComparison.setText(description);
+        String error=service==null?null:service.sightError();
+        if(error!=null) description=description.isEmpty()?error:error+"\n"+description;
+        sightMessage.setVisibility(description.isEmpty()?View.GONE:View.VISIBLE);
+        if(!TextUtils.equals(sightMessage.getText(),description)) sightMessage.setText(description);
     }
 
     private void addConnectionFlags(LinearLayout parent) {
@@ -880,7 +943,9 @@ public final class MainActivity extends Activity {
         ltfLess.setEnabled(options!=null && options.leadM()>0);
         ltfMore.setEnabled(options!=null);
         renderLtfZoomScales();
-        boolean liveTilt=options!=null && !service.ltfReplayRunning();
+        simulationPanel.bind(live?service:null);
+        var sim=live?service.ltfSimulation():null;
+        boolean liveTilt=live && (sim==null || !sim.active());
         ltfTiltRow.setVisibility(liveTilt?View.VISIBLE:View.GONE);
         ltfUp.setEnabled(liveTilt && service.ltfCanNudgeTilt());
         ltfDown.setEnabled(liveTilt && service.ltfCanNudgeTilt());
@@ -921,6 +986,7 @@ public final class MainActivity extends Activity {
             controls.status().setVisibility(progress.isEmpty()?View.GONE:View.VISIBLE);
         });
         for(EditText input:inputs) if(input!=null) input.setEnabled(editSettings);
+        for(int i=0;i<tiltElevationInputs.size();i++) tiltElevationInputs.valueAt(i).setEnabled(editSettings);
         disableTilt.setEnabled(editSettings);
         ltfDefaultLead.setEnabled(editSettings);
         hsCancel.setVisibility(service!=null&&service.canCancelHs()?View.VISIBLE:View.GONE);
@@ -1583,6 +1649,9 @@ public final class MainActivity extends Activity {
         if(FmService.ltfSetting(index)||index==FmService.LIVE_MIN_RANGE||index==FmService.CANON_POLL_SECONDS
             ||index==FmService.CANON_RIDE_OFF_MIN||index==FmService.CANON_FHD_MIN||index==FmService.CANON_HEAT_MIN)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        if(index==TargetElevationCheck.TARGET)
+            input.setRawInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                |android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
         if(index==FmService.LTF_BURST_SPEED)
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
                 |android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
@@ -1590,15 +1659,26 @@ public final class MainActivity extends Activity {
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         input.setText(displayValue(values,index));
         root.addView(input);
-        inputs[index]=input;
+        if(root==elevationPanel) tiltElevationInputs.put(index,input);
+        else inputs[index]=input;
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
             @Override public void onTextChanged(CharSequence s,int start,int before,int count) {
+                if(syncingElevation) return;
+                // Each Step 7 elevation shares one draft with its original field in setup or Settings.
+                var other=input==inputs[index]?tiltElevationInputs.get(index):inputs[index];
+                if(other!=null && !TextUtils.equals(other.getText(),s)) {
+                    syncingElevation=true;
+                    try { other.setText(s.toString()); other.setError(null); }
+                    finally { syncingElevation=false; }
+                }
                 if(!restoringSettings && formService!=null) {
                     autosave.edit(index,s.toString().trim());
                     input.setError(null);
                     settingsSaveStatus.setText("Editing · "+settingLabel(index));
+                    if(index==TargetElevationCheck.TARGET && elevationTarget!=null)
+                        renderElevationSetup(service!=null && service.ready() && !autosave.waitingForAction());
                 }
             }
             @Override public void afterTextChanged(Editable s) {}
@@ -1700,6 +1780,8 @@ public final class MainActivity extends Activity {
         if(error!=null) startingLive=false;
         EditText input=inputs[edit.index()];
         if(input!=null) input.setError(error);
+        var mirror=tiltElevationInputs.get(edit.index());
+        if(mirror!=null) mirror.setError(error);
         String message=error==null?"Saved · "+settingLabel(edit.index()):"Settings not saved · "+error;
         settingsSaveStatus.setText(message);
         if(error!=null && bound) Toast.makeText(this,message,Toast.LENGTH_LONG).show();

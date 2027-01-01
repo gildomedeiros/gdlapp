@@ -2,6 +2,12 @@
 
 ## Pending
 
+### LTF simulation · Field check
+
+- [ ] At a fixed simulated range, try two Up steps and one Down. Confirm Cancel returns to the original framing. Repeat with Apply and verify the saved target elevation after reopening FM.
+
+- [ ] Check the mount at H and after two OUT steps. Verify tilt, zoom and return to H, then compare HS speeds and confirm Stop on the GTi. Check that a real Heltec tap resumes normal capture.
+
 ### S06-T · Post-ride alignment
 
 - [ ] Field-check a 1 s burst on the GTi after standstill. Match the photos with the logged test fix. Check S06 expiry without alignment and a new tap during capture.
@@ -17,6 +23,90 @@ In run `478adb90-301`, 693 of 726 accepted S02 fixes lacked a fresh aim reading.
 
 - [x] Log `478adb90-301` confirmed both speed thresholds, 11 km/h while armed and 12 km/h otherwise.
 - [ ] Field-check the 0.1.177 Settings screen on the phone.
+
+## FM 0.1.188 · Built 2 January 2027
+
+[Signed debug APK](FM-0.1.188-debug.apk) · [Step 7 sight check](FM-Design.html#target-elevation-sight-check)
+
+- In **7 Adjust tilt**, renamed **Use measured tilt and confirm** to **Save calculated target elevation and confirm**. The button still takes a fresh tilt reading, saves the calculated target elevation at the entered distance and confirms the sight check.
+
+## FM 0.1.187 · Built 2 January 2027
+
+[Signed debug APK](FM-0.1.187-debug.apk) · [Step 7 sight check](FM-Design.html#target-elevation-sight-check)
+
+- **Step 7 · Adjust tilt** now has an editable **Target elevation (m)** directly below **Landmark elevation (m)**. It shares the saved value with Settings. Changing the target clears the previous sight confirmation and keeps Step 6 calibration valid.
+- **Aim at distance** saves the edit before aiming at the entered target height and horizontal distance. If the saved value differs from the field at the time of the press, FM stops the action before moving. The elevation log records the target in `target_elevation_aim.targetM`.
+- To check the landmark after calibration, enter the same elevation and horizontal distance as the landmark. For a 0 m landmark, replace any previous target such as 15.493 m with 0 before pressing Aim.
+- **Measure at distance** reads the current tilt without moving the mount. **Use measured tilt and confirm** saves the calculated height in both places.
+- All 513 automated tests passed. The debug APK signature matches 0.1.186. The physical GTi test is still outstanding.
+
+## FM 0.1.186 · Built 2 January 2027
+
+[Signed debug APK](FM-0.1.186-debug.apk) · [Step 7 sight check](FM-Design.html#target-elevation-sight-check)
+
+- **Aim at distance** uses the landmark elevation at the entered horizontal distance. Immediately after calibration, aiming at the same landmark distance leaves the mount still. The previous target elevation has no influence on Aim.
+- Adjust framing with **Tilt up/down**. Tap **Measure at distance** to check the result without moving the mount. Pressing Aim again returns tilt to the landmark elevation at that distance.
+- **Use measured tilt and confirm** saves the new height for tracking. **Keep saved** retains the previous height. Neither Aim nor Measure changes the saved setting.
+- The elevation log records the landmark height and requested tilt in `target_elevation_aim`. Pan, auto zoom and LTF tracking rules are unchanged.
+- **Verification** passed all 512 automated tests. The simulated GTi received no move command at the calibrated distance. With the recorded 25.96 m landmark, a 35 m aim raised tilt by 1.69°. The signing certificate matches 0.1.185. Physical GTi testing is pending.
+
+## FM 0.1.185 · Built 2 January 2027
+
+[Signed debug APK](FM-0.1.185-debug.apk) · [Step 7 sight check](FM-Design.html#target-elevation-sight-check)
+
+- **Measure at distance** keeps the mount stationary and calculates the target elevation from the current calibrated tilt and entered horizontal distance.
+- **Aim at distance** restores tilt-only aiming using the saved target elevation. Enter another distance and aim directly to verify framing. Aim leaves pan fixed and displays the actual reading after tilt settles. Disabling the tilt motor also disables Aim.
+- Both actions use the existing auto zoom settings. Neither overwrites the saved height. Choose **Use measured tilt and confirm** to save a fresh reading or **Keep saved** to retain the saved height.
+- **Verification** passed all 510 automated tests. The mock GTi reproduced the 30 m readings and verified tilt at a second distance of 100 m. The signing certificate matches 0.1.184. Physical GTi testing is pending.
+
+## FM 0.1.184 · Built 2 January 2027
+
+[Signed debug APK](FM-0.1.184-debug.apk) · [Step 7 sight check](FM-Design.html#target-elevation-sight-check)
+
+- **Measure at distance** replaces Aim at distance in Step 7. FM checks that both GTi axes are stopped, then reads their encoders once. It sends no pan or tilt commands. Camera auto zoom still follows the existing settings.
+- The entered horizontal distance and calibrated tilt determine the calculated target elevation. The saved target height has no influence on this calculation. The action appears as `MEASURE` in the elevation log.
+- **Tilt up/down** still moves the tilt motor by 0.1° and updates the result when tilt is enabled. **Use measured tilt and confirm** reads the current tilt again and saves the target height. **Keep saved** retains the previous height for tracking.
+- **Verification** passed all 509 automated tests. The recorded landmark angle gave 0.104 m at 30 m for three saved heights, with only GTi status and encoder reads. The signing certificate matches 0.1.183. Physical GTi testing is pending.
+
+## FM 0.1.183 · Built 2 January 2027
+
+[Signed debug APK](FM-0.1.183-debug.apk) · [Step 7 sight check](FM-Design.html#target-elevation-sight-check)
+
+- **7 Adjust tilt** shows Measured tilt, Calculated target elevation and At horizontal distance in three rows after a sight check. The saved height remains on the Keep saved button.
+- FM calculates the elevation from the calibrated tilt encoder and the horizontal distance entered, even when the stopped encoder matches the requested count. Positive tilt points above horizontal. Negative tilt points below it.
+- The two confirmation actions, motor commands and simulation controls are unchanged.
+- **Verification** passed all 508 automated tests, including a replay of the 30 m sight reading. The signing certificate matches 0.1.182. Physical GTi testing is pending.
+
+## FM 0.1.182 · Built 2 January 2027
+
+[Signed debug APK](FM-0.1.182-debug.apk) · [Elevation preview](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#SIM-04)
+
+- **Step 7 · Adjust tilt** shares editable pivot and landmark elevations with Steps 4 and 5. After either elevation changes, repeat Step 6 calibration.
+- **Simulation · Tilt adjustment** compares saved and calculated pivot, landmark and target elevations in metres. After the tilt motor stops, FM uses the encoder and the current simulated range. Each row holds the other two saved elevations fixed. Where two pivot estimates fit, FM uses the one closest to the saved height. A dash indicates unavailable data or no clear solution.
+- **Apply adjustment** still saves only the target elevation. Cancel restores the original tilt. No new settings or motor commands.
+- **Verification** passed all 506 automated tests. The signing certificate matches 0.1.181. Physical GTi testing is pending.
+
+## FM 0.1.181 · Built 2 January 2027
+
+[Signed debug APK](FM-0.1.181-debug.apk) · [Tilt preview and controls](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#SIM-04)
+
+- **Simulation only.** Choose degrees per press and use Tilt Up or Tilt Down repeatedly to check framing. The target stays at the same range and automatic tilt waits while the preview is pending.
+- **Apply adjustment** saves the elevation calculated from the stopped tilt encoder and simulated range. It sends no additional tilt movement. A failed save leaves the preview available to retry or cancel.
+- **Cancel** restores the measured angle from before the first unsaved step. Exiting without Apply discards the preview. Live tracking uses the saved elevation when the next usable real fix arrives.
+- **Live LTF** keeps automatic saving after each tilt nudge. The HS multiplier still saves immediately. No new settings.
+- **Verification** passed all 501 automated tests. The signing certificate matches 0.1.180. Physical GTi testing is pending.
+
+## FM 0.1.180 · Built 1 January 2027
+
+[Signed debug APK](FM-0.1.180-debug.apk) · [Simulation guide and interactive preview](LTF%20SNAP%20ON%20GTI%20-%20Proposed%20Logic.html#ltf-simulation)
+
+- **Live LTF** adds an orange **Enable simulation** button. A fresh, in-range fix becomes H. The phone moves the real mount. Steps accumulate along the original mount–H axes. Return to H keeps the numbered path and timer.
+- **GOTOF** uses zero lead and shows target-to-mount distance, offset from H, measured aim gap and pan status. Tilt and zoom follow the simulated range when enabled. UP or DOWN saves the measured target elevation after standstill.
+- **HS** runs CW or ACW for 2 seconds from Start acknowledgement, then holds the heading. Changing the multiplier updates the remaining test speed without extending the deadline. FM automatically saves the same `LTF range-based HS speed multiplier` used while surfing. A fixed first HS speed remains independent.
+- **Settings** adds `LTF simulation movement distance (m)` at 50 and `LTF simulation duration (s)` at 300. An accepted move saves the step distance.
+- **Exit** restores normal tracking on the latest fresh real fix. The timer, orange button, real Heltec tap or Stop LTF end the simulation. A tap follows normal tap handling. Virtual targets cannot open a ride or trigger a burst.
+- **Logs** separate the SIM stage and `ltf_sim_*` events from background GPS. The LTF Report is unchanged.
+- **Verification** passed all 495 automated tests. The signing certificate matches 0.1.179. Live GTi testing is pending.
 
 ## FM 0.1.179 · Built 31 December 2026
 

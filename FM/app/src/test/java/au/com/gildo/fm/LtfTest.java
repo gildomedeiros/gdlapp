@@ -583,6 +583,305 @@ public class LtfTest {
         assertEquals(1,events.stream().filter("ltf_first_ride_gotof"::equals).count());
     }
 
+    private final ArrayList<String> simSettings=new ArrayList<>();
+    private LtfSimulation simulation(Ltf controller,long duration) {
+        var stages=new LtfStages(new LtfStages.Config(0,4,2000,30000),now,trace,()->options,()->{});
+        gps.liveStages(stages);
+        stages.start();
+        var s=new LtfSimulation(pivot,5,trace,50,duration,new Ltf.Speeds(800,9,1.1),
+            (index,value)->simSettings.add(index+"="+value),()->{});
+        controller.simulation(s);
+        s.request(LtfSimulation.Action.ENABLE,0);
+        controller.tick();
+        return s;
+    }
+
+    @Test public void homeNeedsFreshInRangeGpsAndCumulativeMovesUseFixedAxes() {
+        var s=simulation(ltf,300000);
+        assertFalse(s.active());
+        fix(15,150);
+        now+=2001;
+        s.request(LtfSimulation.Action.ENABLE,0); ltf.tick();
+        assertFalse(s.active());
+        fix(15,150);
+        s.request(LtfSimulation.Action.ENABLE,0); ltf.tick();
+        assertTrue(s.active());
+        long end=s.until();
+        assertEquals(0,gps.moveAim(options,false).appliedM(),0);
+        for(int i=1;i<=2;i++) {
+            now+=100;
+            s.request(LtfSimulation.Action.ACW,50); ltf.tick();
+            var p=s.target().raw();
+            assertEquals(Math.hypot(150,50*i),Geo.distance(pivot.lat(),pivot.lon(),p.lat(),p.lon()),.001);
+            assertEquals(-Math.toDegrees(Math.atan2(50*i,150)),Geo.delta(Geo.bearing(pivot.lat(),pivot.lon(),p.lat(),p.lon()),15),.001);
+        }
+        s.request(LtfSimulation.Action.CW,50); ltf.tick();
+        assertEquals(-50,s.state().last().cw(),0);
+        s.request(LtfSimulation.Action.HOME,0); ltf.tick();
+        assertEquals(5,s.state().path().size());
+        assertEquals(150,s.state().last().range(),.001);
+        s.request(LtfSimulation.Action.IN,148); ltf.tick();
+        assertEquals(5,s.state().path().size());
+        s.request(LtfSimulation.Action.OUT,50); ltf.tick();
+        s.request(LtfSimulation.Action.OUT,50); ltf.tick();
+        assertEquals(250,s.state().last().range(),.001);
+        assertEquals(end,s.until());
+        now=end;
+        assertNull(ltf.tick());
+        assertFalse(s.active());
+        assertTrue(s.state().path().isEmpty());
+        assertEquals(2,gps.moveAim(options,false).appliedM(),0);
+    }
+
+    @Test public void backgroundSpeedCannotTriggerCaptureAndTapResumesAtLatestRealPosition() {
+        fix(0,150);
+        var s=simulation(ltf,300000);
+        gps.observePhotos((f,v)->fail("Unexpected photo fix during simulation"));
+        now+=1000; fix(0,158); ltf.tick();
+        assertEquals(-1,gps.rideUntil());
+        assertEquals(150,s.state().home(),.001);
+        assertEquals(2,gps.fresh(now).packet());
+        assertTrue(gps.trackingFix(now).packet()<0);
+        gps.tapTakeoff(now,"SINGLE_TAP"); ltf.tick();
+        assertFalse(s.active());
+        assertTrue(gps.tapArmed(now));
+        assertEquals("S02",gps.trackingStage());
+        assertSame(gps.fresh(now),gps.trackingFix(now));
+    }
+
+    @Test public void rangeTestRetimesInPlaceAndStopsAtOriginalDeadlineThenHolds() {
+        fix(0,200);
+        var s=simulation(ltf,300000);
+        assertFalse(commands.contains("J1"));
+        now+=200;
+        s.request(LtfSimulation.Action.HS,1); ltf.tick();
+        assertTrue(commands.contains("G130"));
+        var start=last.get("ltf_sim_hs_start");
+        assertEquals(189,(double)start.get("hsSidereal"),.6);
+        assertEquals(now+2000,start.get("stopMs"));
+        now+=950;
+        s.multiplier(1.5);
+        ltf.tick();
+        assertEquals(257,(double)last.get("ltf_sim_hs_rate").get("hsSidereal"),.6);
+        assertEquals(2,commands.stream().filter(c->c.startsWith("I1")).count());
+        assertEquals(FmService.LTF_RESTART_MULT+"=1.5",simSettings.get(0));
+        now+=1049; ltf.tick();
+        assertFalse(commands.contains("K1"));
+        now++; ltf.tick();
+        assertTrue(commands.contains("K1"));
+        now+=200; ltf.tick(); ltf.tick();
+        assertEquals("Holding heading",s.state().pan());
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+        assertEquals(0,ltf.dashboard().confirmedHs());
+        assertEquals(-1,gps.rideUntil());
+        s.request(LtfSimulation.Action.HOME,0); ltf.tick();
+        assertEquals(2,commands.stream().filter("J1"::equals).count());
+    }
+
+    @Test public void realTapHsAfterExitUsesTheNewMultiplier() {
+        fix(0,200);
+        var s=simulation(ltf,300000);
+        s.multiplier(1.5);
+        now+=300;
+        gps.tapTakeoff(now,"SINGLE_TAP");
+        ltf.tick();
+        now+=1000;
+        fix(-.5,199);
+        ltf.tick();
+        assertTrue(ltf.waveWindowOpen());
+        var row=last.get("ltf_pan_start_sent");
+        assertEquals("HS",row.get("mode"));
+        assertEquals(1.5,(double)row.get("appliedMultiplier"),0);
+        assertEquals(AimAtSurfer.siderealForRange(199)*1.5,(double)row.get("hsSidereal"),.001);
+        assertEquals(1,ltf.hsCounts().tapStarts());
+    }
+
+    @Test public void heltecTapWinsOverQueuedEnableAndStopsAnActiveTest() {
+        var s=simulation(ltf,300000);
+        assertFalse(s.active());
+        fix(0,150);
+        s.request(LtfSimulation.Action.ENABLE,0);
+        gps.tapTakeoff(now,"SINGLE_TAP");
+        ltf.tick();
+        assertFalse(s.active());
+        assertTrue(gps.tapArmed(now));
+        now+=5500;
+        fix(0,150);
+        s.request(LtfSimulation.Action.ENABLE,0);
+        ltf.tick();
+        s.request(LtfSimulation.Action.HS,1);
+        ltf.tick();
+        assertTrue(commands.contains("J1"));
+        now+=100;
+        gps.tapTakeoff(now,"DOUBLE_TAP");
+        ltf.tick();
+        assertFalse(s.active());
+        assertTrue(commands.contains("K1"));
+        assertEquals("S02",gps.trackingStage());
+        assertSame(gps.fresh(now),gps.trackingFix(now));
+    }
+
+    @Test public void expiryInterruptsHsBeforeTwoSeconds() {
+        fix(0,150);
+        var s=simulation(ltf,1000);
+        s.request(LtfSimulation.Action.HS,1); ltf.tick();
+        now+=1000;
+        ltf.tick();
+        assertFalse(s.active());
+        assertTrue(commands.contains("K1"));
+        assertEquals("timer expired",last.get("ltf_sim_exit").get("reason"));
+    }
+
+    @Test public void manualExitStopsHsAndRestoresFreshRealFix() {
+        fix(0,150);
+        var s=simulation(ltf,300000);
+        s.request(LtfSimulation.Action.HS,-1); ltf.tick();
+        assertTrue(commands.contains("G131"));
+        now+=400; fix(0,150);
+        s.request(LtfSimulation.Action.EXIT,0);
+        assertSame(gps.fresh(now),ltf.tick());
+        assertTrue(commands.contains("K1"));
+        assertEquals("S01",gps.trackingStage());
+        assertFalse(s.active());
+    }
+
+    @Test public void lostSimulationHsStartReplyRequiresStop() {
+        fix(0,150);
+        var s=simulation(ltf,300000);
+        loseStartReply=true;
+        s.request(LtfSimulation.Action.HS,1); ltf.tick();
+        assertTrue(commands.contains("K1"));
+        now+=200; ltf.tick(); ltf.tick();
+        assertEquals(1,commands.stream().filter("J1"::equals).count());
+    }
+
+    @Test public void tiltUsesMeasuredEncoderWithSimulatedDistanceAndRetainsHeight() {
+        var c=new Ltf(mount,new GoTo.MountSetup(ReplayMount.CPR,ReplayMount.CPR,"",""),
+            new GoTo.Reference(pivot,0,0,MID,MID,1,-1),gps,()->true,()->options,ReplayMount.PAN,
+            new Ltf.Speeds(800,9,1.1),60000,1.5,1.5,100,1);
+        var saved=new ArrayList<TargetElevationCheck.Confirmation>();
+        c.enableTiltAdjustment(new LtfTiltAdjustment((previous,result)->saved.add(result),()->true));
+        fix(0,150);
+        var s=simulation(c,300000);
+        now+=3000;
+        s.request(LtfSimulation.Action.OUT,50); c.tick();
+        s.request(LtfSimulation.Action.TILT,.2); c.tick();
+        now+=1000; c.tick();
+        assertTrue(saved.isEmpty());
+        assertTrue(c.pendingTilt());
+        assertEquals(0,gps.targetElevation(),0);
+        assertTrue(c.tiltMessage().contains("Unsaved"));
+        s.request(LtfSimulation.Action.APPLY_TILT,0); c.tick();
+        assertEquals(1,commands.stream().filter("J2"::equals).count());
+        assertFalse(c.pendingTilt());
+        assertEquals(1,saved.size());
+        assertEquals(200,(double)last.get("ltf_tilt_height_saved").get("rangeM"),.001);
+        assertEquals(2+200*Math.tan(Math.toRadians(.2)),gps.targetElevation(),.002);
+        s.request(LtfSimulation.Action.EXIT,0); c.tick();
+        assertEquals(saved.get(0).height(),gps.targetElevation(),0);
+    }
+
+    private void previewStep(Ltf c,LtfSimulation s,double degrees) {
+        s.request(LtfSimulation.Action.TILT,degrees);
+        c.tick();
+        assertFalse(c.canNudgeTilt());
+        now+=800;
+        c.tick();
+        assertTrue(c.pendingTilt());
+        assertTrue(c.canNudgeTilt());
+    }
+
+    @Test public void cancelRestoresOriginalEncoderAfterMultipleStepsWithoutSaving() throws Exception {
+        var c=trimController((before,after)->fail("Only Apply may save"));
+        fix(0,250);
+        var s=simulation(c,300000);
+        int initial=mount.readEncoder(2).count();
+        previewStep(c,s,.2);
+        previewStep(c,s,.2);
+        previewStep(c,s,-.1);
+        int preview=mount.readEncoder(2).count();
+        assertTrue(preview<initial);
+        now+=3000; c.tick();
+        assertEquals(preview,mount.readEncoder(2).count());
+        s.request(LtfSimulation.Action.OUT,50); c.tick();
+        assertEquals(250,s.state().last().range(),.001);
+        s.request(LtfSimulation.Action.CANCEL_TILT,0); c.tick();
+        assertTrue(c.pendingTilt());
+        now+=1300; c.tick();
+        assertEquals(initial,mount.readEncoder(2).count());
+        assertFalse(c.pendingTilt());
+        assertEquals(0,gps.targetElevation(),0);
+        assertEquals(initial,last.get("ltf_sim_tilt_cancel").get("originalCount"));
+        s.request(LtfSimulation.Action.OUT,50); c.tick();
+        assertEquals(300,s.state().last().range(),.001);
+    }
+
+    @Test public void applySavesFinalStepOnlyAndNextCancelReturnsToAppliedTilt() throws Exception {
+        var saved=new ArrayList<Double>();
+        var c=trimController((before,after)->saved.add(after.height()));
+        fix(0,250);
+        var s=simulation(c,300000);
+        previewStep(c,s,.2);
+        previewStep(c,s,-.1);
+        assertTrue(saved.isEmpty());
+        int adjusted=mount.readEncoder(2).count();
+        s.request(LtfSimulation.Action.APPLY_TILT,0); c.tick();
+        s.request(LtfSimulation.Action.APPLY_TILT,0); c.tick();
+        assertEquals(1,saved.size());
+        assertEquals(2+250*Math.tan(Math.toRadians(.1)),saved.get(0),.002);
+        assertEquals(adjusted,mount.readEncoder(2).count());
+        previewStep(c,s,-.2);
+        s.request(LtfSimulation.Action.CANCEL_TILT,0); c.tick();
+        now+=800; c.tick();
+        assertEquals(adjusted,mount.readEncoder(2).count());
+        assertEquals(1,saved.size());
+        assertEquals(saved.get(0),gps.targetElevation(),0);
+    }
+
+    @Test public void failedApplyLeavesPreviewAvailableForCancel() throws Exception {
+        var c=trimController((before,after)->{throw new IOException("No storage");});
+        fix(0,250);
+        var s=simulation(c,300000);
+        previewStep(c,s,.1);
+        s.request(LtfSimulation.Action.APPLY_TILT,0); c.tick();
+        assertTrue(c.pendingTilt());
+        assertTrue(c.tiltMessage().contains("No storage"));
+        assertEquals(0,gps.targetElevation(),0);
+        s.request(LtfSimulation.Action.CANCEL_TILT,0); c.tick();
+        now+=800; c.tick();
+        assertFalse(c.pendingTilt());
+        assertEquals(MID,mount.readEncoder(2).count());
+    }
+
+    @Test public void expiryDiscardsPreviewAndRestoresLiveTiltEvenWithinTolerance() throws Exception {
+        var c=trimController((before,after)->fail("Expired preview was saved"));
+        gps.setTargetElevation(2);
+        fix(0,250);
+        var s=simulation(c,1500);
+        previewStep(c,s,-.1);
+        assertNotEquals(MID,mount.readEncoder(2).count());
+        now+=700; c.tick();
+        assertFalse(c.pendingTilt());
+        assertFalse(s.active());
+        assertEquals(2,gps.targetElevation(),0);
+        now+=500; c.tick();
+        assertEquals(MID,mount.readEncoder(2).count());
+        assertTrue(events.contains("ltf_sim_tilt_discard"));
+    }
+
+    @Test public void realTapInterruptingPreviewMotionStopsTiltWithoutSaving() {
+        var c=trimController((before,after)->fail("Interrupted preview was saved"));
+        fix(0,250);
+        var s=simulation(c,300000);
+        s.request(LtfSimulation.Action.TILT,.5); c.tick();
+        now+=100;
+        gps.tapTakeoff(now,"SINGLE_TAP"); c.tick();
+        assertTrue(commands.contains("K2"));
+        assertFalse(c.pendingTilt());
+        assertTrue(gps.tapArmed(now));
+        assertEquals(0,gps.targetElevation(),0);
+    }
+
     private void fix(double bearing, double range) {
         var p = Geo.destination(pivot, bearing, range);
         gps.observe(LoRaTelemetry.parse(String.format(Locale.ROOT,

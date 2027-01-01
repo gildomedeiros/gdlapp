@@ -5,6 +5,23 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LtfSettingsTest {
+    @Test public void simulationDefaultsAreAddedToOlderSettingsAndCustomValuesRoundTrip() throws Exception {
+        var fields=new JSONObject().put("LTF range-based HS speed multiplier","1.4");
+        var v=SettingsFile.decode(fields,FmService.DEFAULTS);
+        assertTrue(SettingsFile.upgradeSettingsFields(fields,v));
+        assertEquals("50",fields.getString("LTF simulation movement distance (m)"));
+        assertEquals("300",fields.getString("LTF simulation duration (s)"));
+        assertEquals("1.4",v[FmService.LTF_RESTART_MULT]);
+        for(int i:new int[]{FmService.LTF_SIM_DURATION,FmService.LTF_SIM_DISTANCE}) {
+            v[i]="0";
+            assertThrows(IllegalArgumentException.class,()->FmService.validateEditedField(v,i));
+            v[i]="25.5";
+            FmService.validateEditedField(v,i);
+            var doc=SettingsFile.readSnapshot(fields,v).withValues(v).document();
+            assertEquals("25.5",SettingsFile.fromDocument(SettingsFile.parseDocument(SettingsFile.encode(doc)),FmService.DEFAULTS).values()[i]);
+        }
+    }
+
     @Test public void postAimDefaultsToOneSecondAndOnlyAffectsBurstMode() throws Exception {
         int key=FmService.LTF_POST_AIM_HOLD;
         String name="LTF post wave ride aim burst hold (s)";

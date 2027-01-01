@@ -74,6 +74,8 @@
     "LTF end of wave ride hold (s)": "2",
     "LTF post wave ride no lead duration (s)": "30",
     "LTF post wave ride aim burst hold (s)": "1",
+    "LTF simulation movement distance (m)": "50",
+    "LTF simulation duration (s)": "300",
     "LTF GPS max age (ms)": "2000",
     "LTF first HS pan speed on speed takeoff (× sidereal)": "800",
     "LTF range-based HS speed (km/h at the surfer)": "9",
